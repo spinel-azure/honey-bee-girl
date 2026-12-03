@@ -1,5 +1,7 @@
 # HONEY★BEE★GIRL
 
+**[ゲームで遊ぶ](https://spinel-azure.github.io/honey-bee-girl/)**
+
 ハニーちゃんが花畑を守る、縦画面の弾幕シューティング。ステージ01「FLOWER GARDEN」は、中ボスのフラワーガードと最終ボスのホーネットクイーンが登場します。
 
 ## ローカルで遊ぶ
