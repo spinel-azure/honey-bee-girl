@@ -92,10 +92,10 @@ const bindHoneyBeeInput = (() => {
         const y = current.y - drag.y;
         const distance = Math.hypot(x, y);
         const radius = 36;
-        const deadZone = 6;
-        const magnitude = Math.min(1, Math.max(0, (distance - deadZone) / (radius - deadZone)));
-        drag.dx = magnitude * x / (distance || 1);
-        drag.dy = magnitude * y / (distance || 1);
+        // Ignore fingertip jitter, then apply the selected movement speed immediately.
+        const active = distance > 2;
+        drag.dx = active ? x / distance : 0;
+        drag.dy = active ? y / distance : 0;
         const visual = Math.min(1, radius / (distance || 1)) * 100 / WIDTH;
         knob.style.transform = 'translate(' + x * visual + 'cqw,' + y * visual + 'cqw)';
         return;
