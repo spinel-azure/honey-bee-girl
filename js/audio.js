@@ -12,6 +12,28 @@ function createHoneyBeeAudio() {
     }
   } catch { /* Use session settings when storage is unavailable. */ }
   let musicWanted = false;
+  let context;
+  const clips = new Map();
+  const voices = new Map();
+  function prepareBattleSounds() {
+    if (location.protocol === 'file:' || !window.AudioContext) return;
+    if (!context) {
+      try { context = new AudioContext(); } catch { return; }
+      for (const [name, sound] of effects) {
+        if (name.startsWith('menu-')) continue;
+        fetch(sound.src).then(response => {
+          if (!response.ok) throw new Error(response.statusText);
+          return response.arrayBuffer();
+        }).then(data => context.decodeAudioData(data)).then(buffer => {
+          const gain = context.createGain();
+          gain.connect(context.destination);
+          clips.set(name, { buffer, gain });
+          applyVolumes();
+        }).catch(() => {}); // Retain media-element playback if decoding fails.
+      }
+    }
+    if (context.state !== 'running') context.resume().catch(() => {});
+  }
   function resumeMusic() {
     if (musicWanted && settings.bgm.enabled && music.paused) music.play().catch(() => {});
   }
@@ -42,6 +64,8 @@ function createHoneyBeeAudio() {
     for (const [name, sound] of effects) {
       sound.volume = volumes[name] * settings.se.level / 10;
       sound.muted = !settings.se.enabled;
+      const clip = clips.get(name);
+      if (clip) clip.gain.gain.value = settings.se.enabled ? sound.volume : 0;
     }
   }
   applyVolumes();
@@ -60,6 +84,7 @@ function createHoneyBeeAudio() {
     },
     stopClear() { clearMusic.pause(); },
     startMusic(restart) {
+      prepareBattleSounds();
       clearMusic.pause();
       if (restart) music.currentTime = 0;
       musicWanted = true;
@@ -72,6 +97,22 @@ function createHoneyBeeAudio() {
     play(events) {
       if (!settings.se.enabled) return;
       for (const name of events) {
+        const clip = clips.get(name);
+        if (clip && context.state === 'running') {
+          const previous = voices.get(name);
+          if (name === 'boss-hit' && previous && context.currentTime - previous.start < .075) continue;
+          if (previous) previous.source.stop();
+          const source = context.createBufferSource();
+          source.buffer = clip.buffer;
+          source.connect(clip.gain);
+          voices.set(name, { source, start: context.currentTime });
+          source.onended = () => {
+            source.disconnect();
+            if (voices.get(name)?.source === source) voices.delete(name);
+          };
+          source.start();
+          continue;
+        }
         const effect = effects.get(name);
         if (name === 'boss-hit' && !effect.paused && effect.currentTime < .075) continue;
         effect.currentTime = 0;

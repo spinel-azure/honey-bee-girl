@@ -97,8 +97,14 @@ const HoneyBeeRenderer = (() => {
     const items = gridFrames(itemSheet, 54);
     const blasts = BLAST.map(source => rasterize(effectSheet, source, 180, 180, centered(source, 180, 180 / Math.max(source[2], source[3]))));
     const background = rasterize(garden, [0, 342, garden.width, 1098], WIDTH, TILE_HEIGHT);
+    // Paint enough repeats to cover the field throughout a whole scroll cycle.
+    backdrop.height = Math.ceil((HEIGHT + TILE_HEIGHT) / TILE_HEIGHT) * TILE_HEIGHT;
+    backdrop.style.height = (backdrop.height / HEIGHT * 100) + '%';
     const scenery = backdrop.getContext('2d', { alpha: false });
     scenery.imageSmoothingEnabled = false;
+    for (let y = 0; y < backdrop.height; y += TILE_HEIGHT) scenery.drawImage(background, 0, y);
+    scenery.fillStyle = 'rgba(25,20,44,.10)';
+    scenery.fillRect(0, 0, WIDTH, backdrop.height);
     const ctx = field.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     const titleContext = titleHoney.getContext('2d');
@@ -201,11 +207,7 @@ const HoneyBeeRenderer = (() => {
       const offset = Math.floor(scroll);
       if (offset === previousBackground) return;
       previousBackground = offset;
-      for (let y = offset - TILE_HEIGHT; y < HEIGHT; y += TILE_HEIGHT) {
-        scenery.drawImage(background, 0, y);
-      }
-      scenery.fillStyle = 'rgba(25,20,44,.10)';
-      scenery.fillRect(0, 0, WIDTH, HEIGHT);
+      backdrop.style.transform = 'translate3d(0,' + ((offset - TILE_HEIGHT) / backdrop.height * 100) + '%,0)';
     }
 
     function battle(game, { slow, animationTime, introText, turnFrame, turnRemaining }) {

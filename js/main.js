@@ -73,8 +73,8 @@ async function mountHoneyBeeGirl() {
     setText(speedValue, slow ? 'MOVE:SLOW' : 'MOVE:FAST');
     setText(lifeCount, 'HP ' + game.hp + ' / ' + START_LIFE);
     setHealth(life, game.hp / START_LIFE);
-    bossHud.hidden = !game.boss;
-    stageLabel.hidden = !bossHud.hidden;
+    if (bossHud.hidden !== !game.boss) bossHud.hidden = !game.boss;
+    if (stageLabel.hidden !== Boolean(game.boss)) stageLabel.hidden = Boolean(game.boss);
     if (game.boss) {
       render.portrait(game.boss.kind, game.boss.age);
       if (shownBoss !== game.boss.kind) {
