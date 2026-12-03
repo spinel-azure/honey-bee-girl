@@ -1,0 +1,76 @@
+function createHoneyBeeGamepad(getGamepads = () => navigator.getGamepads?.()) {
+  // Button positions follow the Gamepad API standard mapping.
+  const CONFIRM = 0;
+  const SECONDARY = 1;
+  const SLOW = 4;
+  const PAUSE = 9;
+  const UP = 12;
+  const DOWN = 13;
+  const LEFT = 14;
+  const RIGHT = 15;
+  const DEADZONE = .22;
+  const idle = { dx: 0, dy: 0, slow: false, pause: false, confirm: false, secondary: false, menuStep: 0 };
+  let previous = idle;
+  let suspended = false;
+
+  function firstStandardPad() {
+    try {
+      for (const pad of getGamepads() ?? []) {
+        if (pad?.connected && pad.mapping === 'standard') return pad;
+      }
+    } catch {
+      // The browser may restrict the API in this context.
+    }
+    return null;
+  }
+
+  function poll(enabled = true) {
+    if (!enabled) {
+      suspended = true;
+      return idle;
+    }
+    const pad = firstStandardPad();
+    if (!pad) {
+      previous = idle;
+      suspended = false;
+      return idle;
+    }
+
+    const pressed = index => Boolean(pad.buttons[index]?.pressed);
+    const stickX = pad.axes[0] ?? 0;
+    const stickY = pad.axes[1] ?? 0;
+    const length = Math.hypot(stickX, stickY);
+    const strength = length > DEADZONE ? (Math.min(1, length) - DEADZONE) / (1 - DEADZONE) / length : 0;
+    const dpadX = Number(pressed(RIGHT)) - Number(pressed(LEFT));
+    const dpadY = Number(pressed(DOWN)) - Number(pressed(UP));
+    const state = {
+      dx: dpadX || (dpadY ? 0 : stickX * strength),
+      dy: dpadY || (dpadX ? 0 : stickY * strength),
+      slow: pressed(SLOW),
+      pause: pressed(PAUSE),
+      confirm: pressed(CONFIRM),
+      secondary: pressed(SECONDARY),
+      menuStep: dpadY || (Math.abs(stickY) >= .6 ? Math.sign(stickY) : 0),
+    };
+    const last = previous;
+    previous = state;
+    if (suspended) {
+      suspended = Boolean(state.dx || state.dy || state.slow || state.pause || state.confirm || state.secondary || state.menuStep);
+      return idle;
+    }
+    return {
+      ...state,
+      pause: state.pause && !last.pause,
+      confirm: state.confirm && !last.confirm,
+      secondary: state.secondary && !last.secondary,
+      menuStep: state.menuStep !== last.menuStep ? state.menuStep : 0,
+    };
+  }
+
+  return {
+    poll,
+    suspend() { suspended = true; },
+  };
+}
+
+if (typeof module !== 'undefined') module.exports = createHoneyBeeGamepad;

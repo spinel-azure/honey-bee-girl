@@ -1,0 +1,338 @@
+const HoneyBeeGame = (() => {
+  const WIDTH = 540;
+  const HEIGHT = 960;
+  const TOP = 0;
+  const BOTTOM = HEIGHT;
+  const TILE_HEIGHT = 630;
+  const ENEMY_FIRE_Y = 93;
+  const FLOWER_GUARD = 2;
+  const HORNET_QUEEN = 3;
+  const BOSS_BLAST_DURATION = .6;
+  const PLAYER_SIZE = 100;
+  const PLAYER_RADIUS = 4;
+  const START_LIFE = 10;
+  const START_BOMBS = 3;
+  const BULLET_LIMIT = 1500;
+
+  const TAU = Math.PI * 2;
+  const ENEMIES = [
+    { hp: 5, radius: 22, size: 64, speed: 100, points: 100 },
+    { hp: 19, radius: 31, size: 90, speed: 67, points: 400 },
+    { hp: 550, radius: 65, size: 180, speed: 80, points: 5000 },
+    { hp: 600, radius: 54, size: 180, speed: 80, points: 10000 },
+  ];
+
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const random = (min, max) => min + Math.random() * (max - min);
+
+  function overlaps(a, b, radius) {
+    return (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < radius ** 2;
+  }
+
+  class Game {
+    constructor() {
+      this.reset();
+    }
+
+    reset() {
+      this.outcome = null;
+      this.elapsed = 0;
+      this.scroll = 0;
+      this.score = 0;
+      this.hp = START_LIFE;
+      this.bombs = START_BOMBS;
+      this.player = { x: 270, y: 790, invincible: 0, lean: 0, horizontalMotion: 0 };
+      this.shots = [];
+      this.enemies = [];
+      this.bullets = [];
+      this.particles = [];
+      this.sounds = new Set();
+      this.bossBlasts = [];
+      this.boss = null;
+      this.nextBoss = FLOWER_GUARD;
+      this.bossDelay = 0;
+      this.recovery = null;
+      this.victory = 0;
+      this.wave = 0;
+      this.shotTimer = 0;
+      this.waveTimer = 0;
+      this.warning = 0;
+      this.burst = 0;
+      this.flash = 0;
+    }
+
+    move(dx, dy) {
+      const margin = PLAYER_SIZE / 2;
+      const previousX = this.player.x;
+      this.player.x = clamp(previousX + dx, margin, WIDTH - margin);
+      this.player.y = clamp(this.player.y + dy, TOP + margin, BOTTOM - margin);
+      this.player.horizontalMotion += this.player.x - previousX;
+    }
+
+    moveWithInput(dt, { dx = 0, dy = 0, slow = false }) {
+      const speed = (slow ? 145 : 330) * dt / Math.max(1, Math.hypot(dx, dy));
+      this.move(dx * speed, dy * speed);
+      const target = clamp(this.player.horizontalMotion / Math.max(1, 180 * dt), -1, 1);
+      this.player.lean += (target - this.player.lean) * Math.min(1, dt * 18);
+      this.player.horizontalMotion = 0;
+    }
+
+    explosion(x, y, count, color = '#ffdb67') {
+      for (let i = 0; i < count; i++) {
+        const angle = random(0, TAU);
+        const speed = random(35, 220);
+        this.particles.push({
+          x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+          life: random(.2, .65), color, size: random(2, 5),
+        });
+      }
+    }
+
+    bomb() {
+      if (this.outcome || this.victory || this.bombs === 0) return;
+      this.bombs--;
+      this.burst = 1.1;
+      this.flash = .42;
+      this.player.invincible = Math.max(this.player.invincible, 2);
+      this.score += this.bullets.length * 5;
+      this.bullets.length = 0;
+      this.explosion(this.player.x, this.player.y, 36);
+      for (const enemy of this.enemies) {
+        enemy.hp -= enemy.kind >= FLOWER_GUARD ? 100 : 1000;
+        this.explosion(enemy.x, enemy.y, 10);
+      }
+      this.resolveKills();
+    }
+
+    spawn(kind, x, y = -60, phase = 0) {
+      const spec = ENEMIES[kind];
+      const enemy = {
+        kind, x, y, base: x, age: 0, phase, hp: spec.hp, maxHp: spec.hp,
+        fire: kind >= FLOWER_GUARD ? 1.1 : random(.8, 1.6),
+        radius: spec.radius, size: spec.size, turn: 0,
+      };
+      this.enemies.push(enemy);
+      return enemy;
+    }
+
+    enemyBullet(x, y, angle, speed, radius, color) {
+      if (this.bullets.length < BULLET_LIMIT) {
+        this.bullets.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, radius, color });
+      }
+    }
+
+    shootEnemy(enemy) {
+      const { x, y } = enemy;
+      const aim = Math.atan2(this.player.y - y, this.player.x - x);
+      if (enemy.kind === 0) {
+        this.enemyBullet(x, y + 15, aim, 155, 6, '#f47fbb');
+        enemy.fire += 1.8;
+      } else if (enemy.kind === 1) {
+        for (let i = -2; i <= 2; i++) this.enemyBullet(x, y + 27, aim + i * .19, 180, 6, '#ac83ff');
+        enemy.fire += 1.55;
+      } else {
+        this.sounds.add('boss-shot');
+        const queen = enemy.kind === HORNET_QUEEN;
+        const hard = enemy.hp < enemy.maxHp * .45;
+        const count = (hard ? 24 : 18) + (queen ? 4 : 0);
+        for (let i = 0; i < count; i++) {
+          this.enemyBullet(x, y + 20, i * TAU / count + enemy.turn, hard ? 170 : 135, 7, hard ? '#f4589c' : '#bd72f4');
+        }
+        enemy.turn += queen ? -.31 : .27;
+        for (let i = -2; i <= 2; i++) this.enemyBullet(x, y + 55, aim + i * .14, 220, 5, '#ff9957');
+        enemy.fire += hard ? .46 : .76;
+      }
+    }
+
+    shootPlayer(slow) {
+      this.sounds.add('player-shot');
+      const { x, y } = this.player;
+      this.shots.push({ x: x - 12, y: y - 38, vx: 0, vy: -780 }, { x: x + 12, y: y - 38, vx: 0, vy: -780 });
+      if (!slow) {
+        this.shots.push({ x: x - 24, y: y - 28, vx: -75, vy: -740 }, { x: x + 24, y: y - 28, vx: 75, vy: -740 });
+      }
+    }
+
+    updateStage(dt) {
+      if (this.elapsed >= 33) {
+        if (this.boss || this.nextBoss === null) return;
+        this.bossDelay -= dt;
+        if (this.bossDelay <= 0) {
+          this.boss = this.spawn(this.nextBoss, 270, -110);
+          this.nextBoss = this.nextBoss === FLOWER_GUARD ? HORNET_QUEEN : null;
+          this.warning = 2.5;
+          return;
+        }
+      }
+      this.waveTimer -= dt;
+      if (this.waveTimer > 0) return;
+      this.waveTimer += 2.7;
+      this.wave++;
+      if (this.wave % 3 === 0) {
+        this.spawn(1, 135);
+        this.spawn(1, 405, -95, 2);
+      } else {
+        for (let i = 0; i < 5; i++) this.spawn(0, 70 + i * 100, -40 - i * 26, (this.wave + i) * .9);
+      }
+    }
+
+    advanceEnemies(dt) {
+      for (const enemy of this.enemies) {
+        enemy.age += dt;
+        const speed = ENEMIES[enemy.kind].speed;
+        if (enemy.kind === HORNET_QUEEN) {
+          const centerY = 205;
+          const entrance = (centerY + 110) / speed;
+          if (enemy.age < entrance) {
+            enemy.y = -110 + enemy.age * speed;
+          } else {
+            const phase = (enemy.age - entrance) * TAU / 14;
+            enemy.x = WIDTH / 2 + 140 * Math.sin(phase);
+            enemy.y = centerY + 64 * Math.sin(phase * 2);
+          }
+        } else if (enemy.kind === FLOWER_GUARD) {
+          enemy.x = 270 + Math.sin(enemy.age * .8) * 95;
+          enemy.y = Math.min(235, enemy.y + speed * dt);
+        } else {
+          enemy.x = clamp(enemy.base + Math.sin(enemy.age * 1.8 + enemy.phase) * 48, 30, 510);
+          enemy.y += speed * dt;
+        }
+        if (enemy.y > ENEMY_FIRE_Y) {
+          enemy.fire -= dt;
+          if (enemy.fire <= 0) this.shootEnemy(enemy);
+        }
+      }
+    }
+
+    advanceShots(dt) {
+      this.shots = this.shots.filter(shot => {
+        shot.x += shot.vx * dt;
+        shot.y += shot.vy * dt;
+        for (const enemy of this.enemies) {
+          if (enemy.hp > 0 && overlaps(shot, enemy, enemy.radius)) {
+            enemy.hp--;
+            if (enemy.kind >= FLOWER_GUARD) this.sounds.add('boss-hit');
+            return false;
+          }
+        }
+        return shot.y > TOP - 20 && shot.x > 0 && shot.x < WIDTH;
+      });
+    }
+
+    resolveKills() {
+      this.enemies = this.enemies.filter(enemy => {
+        if (enemy.hp > 0) return enemy.y < BOTTOM + 120;
+        this.score += ENEMIES[enemy.kind].points;
+        if (enemy.kind >= FLOWER_GUARD) this.defeatBoss(enemy);
+        else {
+          this.sounds.add('enemy-defeat');
+          this.explosion(enemy.x, enemy.y, 18);
+        }
+        return false;
+      });
+    }
+
+    defeatBoss(enemy) {
+      this.sounds.add('boss-defeat');
+      this.bullets.length = 0;
+      this.warning = 0;
+      const { x, y } = enemy;
+      this.bossBlasts.push(
+        { x: x - 24, y: y - 15, size: 105, age: 0 },
+        { x: x + 34, y: y + 18, size: 130, age: -.16 },
+        { x, y, size: enemy.kind === HORNET_QUEEN ? 255 : 190, age: -.36 },
+      );
+      this.explosion(x, y, 36);
+      if (enemy.kind === FLOWER_GUARD) {
+        this.boss = null;
+        this.bossDelay = 16;
+        this.waveTimer = 1;
+        this.recovery = { x, y: Math.max(25, y), origin: clamp(x, 42, WIDTH - 42), age: 0 };
+      } else {
+        this.victory = 1.2;
+      }
+    }
+
+    advanceEffects(dt) {
+      this.bossBlasts = this.bossBlasts.filter(blast => {
+        blast.age += dt;
+        return blast.age < BOSS_BLAST_DURATION;
+      });
+      this.particles = this.particles.filter(particle => {
+        particle.x += particle.vx * dt;
+        particle.y += particle.vy * dt;
+        particle.life -= dt;
+        return particle.life > 0;
+      });
+    }
+
+    hit() {
+      this.sounds.add('player-hit');
+      this.hp--;
+      this.player.invincible = 2.1;
+      this.explosion(this.player.x, this.player.y, 32, '#ff83b1');
+      this.bullets = this.bullets.filter(bullet => !overlaps(bullet, this.player, 105));
+      if (this.hp === 0) this.outcome = 'over';
+    }
+
+    advanceHazards(dt) {
+      const { player } = this;
+      this.bullets = this.bullets.filter(bullet => {
+        bullet.x += bullet.vx * dt;
+        bullet.y += bullet.vy * dt;
+        return bullet.x > -30 && bullet.x < WIDTH + 30 && bullet.y > TOP - 100 && bullet.y < BOTTOM + 30;
+      });
+      if (player.invincible > 0) return;
+      const touchingEnemy = this.enemies.some(enemy => overlaps(enemy, player, enemy.radius + PLAYER_RADIUS));
+      if (touchingEnemy || this.bullets.some(bullet => overlaps(bullet, player, bullet.radius + PLAYER_RADIUS))) {
+        this.hit();
+      }
+    }
+
+    update(dt, input = {}) {
+      if (this.outcome) return;
+      this.advanceEffects(dt);
+      this.warning = Math.max(0, this.warning - dt);
+      this.burst = Math.max(0, this.burst - dt);
+      this.flash = Math.max(0, this.flash - dt);
+      if (this.victory > 0) {
+        this.victory = Math.max(0, this.victory - dt);
+        if (this.victory === 0) this.outcome = 'clear';
+        return;
+      }
+      this.elapsed += dt;
+      const speed = this.boss?.kind === HORNET_QUEEN ? 152 : 76;
+      this.scroll = (this.scroll + speed * dt) % TILE_HEIGHT;
+      this.player.invincible = Math.max(0, this.player.invincible - dt);
+      this.moveWithInput(dt, input);
+      const item = this.recovery;
+      if (item) {
+        item.age += dt;
+        item.y += 90 * dt;
+        item.x = item.origin + 40 * Math.sin(item.age * 2);
+        if (overlaps(item, this.player, 32)) {
+          this.hp = Math.min(START_LIFE, this.hp + 5);
+          this.recovery = null;
+        } else if (item.y > HEIGHT + 28) this.recovery = null;
+      }
+
+      this.shotTimer -= dt;
+      if (this.shotTimer <= 0) {
+        this.shootPlayer(input.slow);
+        this.shotTimer += .115;
+      }
+      this.updateStage(dt);
+      this.advanceEnemies(dt);
+      this.advanceShots(dt);
+      this.resolveKills();
+      if (!this.victory) this.advanceHazards(dt);
+    }
+  }
+
+  return {
+    Game, WIDTH, HEIGHT, TOP, BOTTOM, TILE_HEIGHT, PLAYER_SIZE, PLAYER_RADIUS, START_LIFE, BULLET_LIMIT,
+    FLOWER_GUARD, HORNET_QUEEN, BOSS_BLAST_DURATION,
+  };
+})();
+
+if (typeof module !== 'undefined') module.exports = HoneyBeeGame;

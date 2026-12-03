@@ -1,0 +1,184 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import rules from '../js/game.js';
+
+const { Game, WIDTH, HEIGHT, TOP, BOTTOM, PLAYER_SIZE, BULLET_LIMIT, FLOWER_GUARD, HORNET_QUEEN } = rules;
+
+const STEP = 1 / 60;
+
+function tick(game, count, input) {
+  for (let i = 0; i < count; i++) game.update(STEP, input);
+}
+
+test('normalizes keyboard movement, keeps the sprite inside the field and switches shot spread', () => {
+  const game = new Game();
+  const start = { ...game.player };
+  game.update(STEP, { dx: 1, dy: -1 });
+  assert.ok(Math.abs(Math.hypot(game.player.x - start.x, game.player.y - start.y) - 330 * STEP) < 1e-9);
+  assert.equal(game.shots.length, 4);
+  game.reset();
+  game.update(STEP, { dx: 1, slow: true });
+  assert.ok(Math.abs(game.player.x - start.x - 145 * STEP) < 1e-9);
+  assert.equal(game.shots.length, 2);
+  game.reset();
+  game.update(STEP, { dx: .5 });
+  assert.ok(Math.abs(game.player.x - start.x - .5 * 330 * STEP) < 1e-9);
+  game.move(-1000, -1000);
+  assert.deepEqual([game.player.x, game.player.y], [PLAYER_SIZE / 2, TOP + PLAYER_SIZE / 2]);
+  game.move(1000, 1000);
+  assert.deepEqual([game.player.x, game.player.y], [WIDTH - PLAYER_SIZE / 2, BOTTOM - PLAYER_SIZE / 2]);
+  assert.deepEqual([TOP, BOTTOM], [0, HEIGHT]);
+});
+
+test('horizontal movement tilts the player, including drag, and recenters after release', () => {
+  const game = new Game();
+  tick(game, 12, { dx: -1 });
+  assert.ok(game.player.lean < -.9);
+  const x = game.player.x;
+  tick(game, 24);
+  assert.ok(Math.abs(game.player.lean) < .01);
+  assert.equal(game.player.x, x);
+  game.move(20, 0);
+  game.update(STEP);
+  assert.ok(game.player.lean > 0);
+});
+
+test('introduces all three enemies and keeps the warning independent of the bomb timer', () => {
+  const game = new Game();
+  game.player.invincible = 60;
+  const seen = new Set();
+  for (let i = 0; i < 1981; i++) {
+    game.update(STEP);
+    for (const enemy of game.enemies) seen.add(enemy.kind);
+    if (i === 1978) assert.equal(game.boss, null);
+  }
+  assert.deepEqual([...seen], [0, 1, 2]);
+  assert.ok(game.warning > 2.45);
+  const before = game.warning;
+  game.bomb();
+  assert.equal(game.warning, before);
+  assert.equal(game.burst, 1.1);
+  const quieter = new Game();
+  quieter.elapsed = 33;
+  quieter.update(STEP);
+  tick(quieter, 90);
+  assert.ok(quieter.warning > 0);
+  assert.equal(quieter.burst, 0);
+});
+
+test('retains the prototype boss bullet patterns and enemy bullet limit', () => {
+  const game = new Game();
+  const boss = game.spawn(2, 270, 235);
+  game.shootEnemy(boss);
+  assert.equal(game.bullets.length, 23);
+  boss.hp = 200;
+  game.shootEnemy(boss);
+  assert.equal(game.bullets.length, 52);
+  for (let i = 0; i < BULLET_LIMIT; i++) game.enemyBullet(0, 0, 0, 1, 1, 'red');
+  assert.equal(game.bullets.length, BULLET_LIMIT);
+});
+
+test('bomb scores cancelled bullets and midboss defeat leads to the animated final boss', () => {
+  const game = new Game();
+  game.elapsed = 33;
+  game.update(STEP);
+  const boss = game.boss;
+  boss.hp = 100;
+  game.spawn(0, 270, 320);
+  game.enemyBullet(270, 400, 0, 1, 6, 'red');
+  game.bomb();
+  assert.equal(game.score, 5105);
+  assert.equal(game.bombs, 2);
+  assert.equal(game.player.invincible, 2);
+  assert.equal(game.bullets.length, 0);
+  assert.equal(game.enemies.length, 0);
+  assert.equal(game.outcome, null);
+  assert.equal(game.boss, null);
+  assert.equal(game.bossBlasts.length, 3);
+  assert.ok(game.sounds.has('boss-defeat'));
+  game.hp = 3;
+  game.player.x = game.recovery.origin;
+  game.player.y = 50;
+  game.update(STEP);
+  assert.equal(game.hp, 8);
+  assert.equal(game.recovery, null);
+  tick(game, 92);
+  assert.equal(game.boss, null);
+  assert.ok(game.enemies.length > 0);
+  game.player.invincible = 60;
+  tick(game, 870);
+  assert.equal(game.boss.kind, HORNET_QUEEN);
+  assert.equal(game.bossBlasts.length, 0);
+  assert.equal(game.outcome, null);
+});
+
+test('Hornet Queen crosses the middle of her figure eight and stage clear waits for her explosion', () => {
+  const game = new Game();
+  game.elapsed = 33;
+  game.update(STEP);
+  assert.equal(game.boss.kind, FLOWER_GUARD);
+  game.boss.hp = 1;
+  game.bomb();
+  game.bossDelay = 1.5;
+  game.waveTimer = 2;
+  tick(game, 92);
+  const queen = game.boss;
+  const entrance = (205 + 110) / 80;
+  for (const [seconds, x, y] of [[0, 270, 205], [1.75, 369, 269], [3.5, 410, 205], [7, 270, 205], [10.5, 130, 205]]) {
+    queen.age = entrance + seconds;
+    game.advanceEnemies(0);
+    assert.ok(Math.abs(queen.x - x) < 1);
+    assert.ok(Math.abs(queen.y - y) < 1);
+  }
+  queen.hp = 100;
+  game.bomb();
+  assert.equal(game.score, 15000);
+  assert.equal(game.outcome, null);
+  assert.ok(game.victory > 0);
+  assert.equal(game.bossBlasts.length, 3);
+  const finalTime = game.elapsed;
+  tick(game, 73);
+  assert.equal(game.outcome, 'clear');
+  assert.equal(game.elapsed, finalTime);
+});
+
+test('shots deal damage and award a kill exactly once', () => {
+  const game = new Game();
+  game.waveTimer = 2;
+  const target = game.spawn(0, 258, 739);
+  target.hp = 1;
+  game.update(STEP, { slow: true });
+  assert.equal(game.enemies.length, 0);
+  assert.equal(game.score, 100);
+  assert.ok(game.sounds.has('player-shot'));
+  assert.ok(game.sounds.has('enemy-defeat'));
+  game.update(STEP);
+  assert.equal(game.score, 100);
+});
+
+test('hit protection expires, game over freezes updates, and retry resets the run', () => {
+  const game = new Game();
+  const initial = new Game();
+  function collide() {
+    game.enemyBullet(game.player.x, game.player.y, 0, 0, 6, 'red');
+    game.update(STEP);
+  }
+  collide();
+  assert.equal(game.hp, 9);
+  assert.ok(game.sounds.has('player-hit'));
+  collide();
+  assert.equal(game.hp, 9);
+  for (let remaining = 8; remaining >= 0; remaining--) {
+    game.player.invincible = .01;
+    tick(game, 1);
+    collide();
+    assert.equal(game.hp, remaining);
+  }
+  assert.equal(game.hp, 0);
+  assert.equal(game.outcome, 'over');
+  const finalTime = game.elapsed;
+  game.update(STEP);
+  assert.equal(game.elapsed, finalTime);
+  game.reset();
+  assert.deepEqual(game, initial);
+});

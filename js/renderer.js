@@ -1,0 +1,320 @@
+const HoneyBeeRenderer = (() => {
+  const { WIDTH, HEIGHT, TILE_HEIGHT, PLAYER_SIZE, PLAYER_RADIUS, HORNET_QUEEN, BOSS_BLAST_DURATION } = HoneyBeeGame;
+  const art = './assets/images/avif/';
+
+  // Preserve the prototype's padding and body alignment when cutting the AVIF sheets.
+  const FLIGHT = [
+    { source: [157, 13, 236, 455], target: [27, 4, 47, 92] },
+    { source: [619, 16, 306, 452], target: [20, 5, 61, 90] },
+    { source: [1080, 15, 380, 453], target: [12, 5, 76, 90] },
+    { source: [105, 528, 333, 452], target: [17, 5, 66, 90] },
+    { source: [626, 528, 285, 453], target: [22, 5, 57, 90] },
+    { source: [1155, 528, 220, 454], target: [27, 5, 44, 91] },
+  ];
+  const ENEMIES = [
+    { size: 64, source: [33, 242, 321, 283], target: [2, 5, 60, 53] },
+    { size: 90, source: [418, 141, 389, 443], target: [7, 2, 76, 86] },
+    { size: 180, source: [875, 47, 617, 603], target: [2, 4, 176, 172] },
+  ];
+  const TURN = [
+    [126, 13, 286, 452], [615, 15, 288, 455], [1128, 14, 253, 455],
+    [151, 526, 241, 455], [636, 528, 257, 453], [1119, 528, 289, 453],
+  ];
+  const QUEEN = [
+    { source: [38, 34, 328, 521] },
+    { source: [381, 30, 355, 479], masks: [[709, 30, 27, 180]] },
+    { source: [709, 25, 411, 462], masks: [[709, 210, 27, 277], [1095, 216, 25, 271]] },
+    { source: [1095, 32, 351, 480], masks: [[1095, 32, 25, 183]] },
+    { source: [1459, 45, 327, 499] },
+    { source: [1815, 46, 317, 514] },
+  ];
+  const BLAST = [
+    [323, 478, 71, 72], [399, 464, 122, 98], [2, 567, 150, 104],
+    [157, 562, 167, 109], [334, 571, 137, 103], [478, 581, 142, 87],
+  ];
+
+  function flightFrame(seconds) {
+    return Math.floor(seconds / .06) % FLIGHT.length;
+  }
+
+  function loadImage(url) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('Image load failed: ' + url));
+      image.src = url;
+    });
+  }
+
+  function rasterize(image, source, width, height, target = [0, 0, width, height], masks = []) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(image, ...source, ...target);
+    // The edges of three adjacent queen poses share columns in the source sheet.
+    const scaleX = target[2] / source[2];
+    const scaleY = target[3] / source[3];
+    for (const [x, y, w, h] of masks) {
+      ctx.clearRect(target[0] + (x - source[0]) * scaleX, target[1] + (y - source[1]) * scaleY, w * scaleX, h * scaleY);
+    }
+    return canvas;
+  }
+
+  function centered(source, size, scale, top) {
+    const width = Math.round(source[2] * scale);
+    const height = Math.round(source[3] * scale);
+    return [Math.round((size - width) / 2), top ?? Math.round((size - height) / 2), width, height];
+  }
+
+  async function createRenderer({ field, backdrop, titleHoney, bossPortrait, honeyPortrait }) {
+    const [pilotSheet, turnSheet, enemySheet, queenSheet, effectSheet, garden, blinkSheet, titleSheet, faceSheet, itemSheet] = await Promise.all([
+      loadImage(art + 'honey_bee_girl.avif'),
+      loadImage(art + 'honey_bee_girl_02.avif'),
+      loadImage(art + 'enemy_prototype.avif'),
+      loadImage(art + 'hornet_queen_01.avif'),
+      loadImage(art + 'effects_01.avif'),
+      loadImage(art + 'background_01.avif'),
+      loadImage(art + 'honey_blink_01.avif'),
+      loadImage(art + 'honey_title_blink.avif'),
+      loadImage(art + 'hornet_face_01.avif'),
+      loadImage(art + 'item_01.avif'),
+    ]);
+    const playerFrames = FLIGHT.map(({ source, target }) => rasterize(pilotSheet, source, PLAYER_SIZE, PLAYER_SIZE, target));
+    const turnFrames = TURN.map(source => rasterize(turnSheet, source, PLAYER_SIZE, PLAYER_SIZE, centered(source, PLAYER_SIZE, .2, 4)));
+    const enemies = ENEMIES.map(({ source, target, size }) => rasterize(enemySheet, source, size, size, target));
+    const queenFrames = QUEEN.map(({ source, masks }) => rasterize(queenSheet, source, 180, 180, centered(source, 180, .31, 9), masks));
+    function gridFrames(sheet, size) {
+      const w = sheet.width / 3, h = sheet.height / 2;
+      const scale = size / Math.max(w, h);
+      return Array.from({ length: 6 }, (_, n) => {
+        const rect = [(n % 3) * w, Math.floor(n / 3) * h, w, h];
+        return rasterize(sheet, rect, size, size, centered(rect, size, scale));
+      });
+    }
+    const faces = gridFrames(faceSheet, 512);
+    const items = gridFrames(itemSheet, 54);
+    const blasts = BLAST.map(source => rasterize(effectSheet, source, 180, 180, centered(source, 180, 180 / Math.max(source[2], source[3]))));
+    const background = rasterize(garden, [0, 342, garden.width, 1098], WIDTH, TILE_HEIGHT);
+    const scenery = backdrop.getContext('2d', { alpha: false });
+    scenery.imageSmoothingEnabled = false;
+    const ctx = field.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    const titleContext = titleHoney.getContext('2d');
+    titleContext.imageSmoothingEnabled = false;
+    const titleFrames = Array.from({ length: 6 }, (_, index) => {
+      const left = [58, 541, 1023][index % 3];
+      return rasterize(titleSheet, [left, Math.floor(index / 3) * 512, 448, 500], 448, 500);
+    });
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    let lastTitleFrame = -1;
+    let lastBounce = 0;
+    const portraitContext = bossPortrait.getContext('2d');
+    portraitContext.imageSmoothingEnabled = false;
+    const bulletSprites = new Map();
+    let previousBackground = -1;
+    const face = honeyPortrait.getContext('2d');
+    face.imageSmoothingEnabled = false;
+    let previousBlink = -1;
+
+    function drawBlink(time) {
+      const phase = time % 2.6;
+      const frame = phase < 2.3 ? 0 : Math.min(5, 1 + Math.floor((phase - 2.3) / .06));
+      if (frame === previousBlink) return;
+      previousBlink = frame;
+      face.clearRect(0, 0, 362, 362);
+      face.drawImage(blinkSheet, 0, 0, 362, 362, 0, 0, 362, 362);
+      if (!frame) return;
+      // Align the eyes to the open pose and replace only the eyelids and irises.
+      const sourceX = [0, 362, 724, 1080, 1446, 1810][frame];
+      face.save();
+      face.beginPath();
+      face.ellipse(159, 223, 28, 22, -.18, 0, Math.PI * 2);
+      face.moveTo(259, 212);
+      face.ellipse(230, 212, 29, 22, -.18, 0, Math.PI * 2);
+      face.clip();
+      face.drawImage(blinkSheet, sourceX, 186, 362, 64, 0, 186, 362, 64);
+      face.restore();
+    }
+
+    function sprite(image, x, y, size) {
+      ctx.drawImage(image, Math.round(x - size / 2), Math.round(y - size / 2), size, size);
+    }
+
+    function drawQueen(enemy) {
+      const image = queenFrames[Math.floor(enemy.age / .11) % queenFrames.length];
+      const x = Math.round(enemy.x - enemy.size / 2);
+      const y = Math.round(enemy.y - enemy.size / 2);
+      ctx.drawImage(image, x, y);
+
+      const drift = Math.round(1.45 * Math.sin(enemy.age * 11 - .8) + .45 * Math.sin(enemy.age * 2.5));
+      if (!drift) return;
+      // Stretch the two halves around a moving center while keeping the torso edges anchored.
+      for (const [left, width, shift] of [[73, 5, Math.sign(drift)], [78, 24, drift], [102, 5, Math.sign(drift)]]) {
+        ctx.drawImage(image, left, 53, width, 13, x + left, y + 53, width, 13 + shift);
+        ctx.drawImage(image, left, 66, width, 13, x + left, y + 66 + shift, width, 13 - shift);
+      }
+    }
+
+    function drawPlayer(image, player, lean) {
+      if (Math.abs(lean) < .01) {
+        sprite(image, player.x, player.y, PLAYER_SIZE);
+        return;
+      }
+      ctx.save();
+      ctx.translate(Math.round(player.x), Math.round(player.y));
+      ctx.rotate(lean * Math.PI / 30);
+      ctx.drawImage(image, -PLAYER_SIZE / 2, -PLAYER_SIZE / 2);
+      ctx.restore();
+    }
+
+    function bulletSprite({ radius, color }) {
+      if (bulletSprites.has(color)) return bulletSprites.get(color);
+      const image = document.createElement('canvas');
+      const edge = radius + 2;
+      image.width = image.height = edge * 2;
+      const paint = image.getContext('2d');
+      for (const [size, fill] of [[edge, '#39213d'], [radius, color], [radius * .43, '#fff1f8']]) {
+        paint.beginPath();
+        paint.arc(edge, edge, size, 0, Math.PI * 2);
+        paint.fillStyle = fill;
+        paint.fill();
+      }
+      bulletSprites.set(color, image);
+      return image;
+    }
+
+    function announcement(text, y, color) {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '35px "THS VRAM", monospace';
+      ctx.strokeStyle = '#321529';
+      ctx.lineWidth = 7;
+      ctx.lineJoin = 'round';
+      ctx.strokeText(text, WIDTH / 2, y);
+      ctx.fillStyle = color;
+      ctx.fillText(text, WIDTH / 2, y);
+    }
+
+    function renderBackground(scroll) {
+      const offset = Math.floor(scroll);
+      if (offset === previousBackground) return;
+      previousBackground = offset;
+      for (let y = offset - TILE_HEIGHT; y < HEIGHT; y += TILE_HEIGHT) {
+        scenery.drawImage(background, 0, y);
+      }
+      scenery.fillStyle = 'rgba(25,20,44,.10)';
+      scenery.fillRect(0, 0, WIDTH, HEIGHT);
+    }
+
+    function battle(game, { slow, animationTime, introText, turnFrame, turnRemaining }) {
+      drawBlink(animationTime);
+      renderBackground(game.scroll);
+      ctx.clearRect(0, 0, WIDTH, HEIGHT);
+      if (game.recovery) {
+        const { age, x, y } = game.recovery;
+        ctx.save();
+        ctx.translate(Math.round(x), Math.round(y));
+        ctx.rotate(.13 * Math.sin(age * 2));
+        ctx.drawImage(items[Math.floor(age * 8) % 6], -27, -27);
+        ctx.restore();
+      }
+
+      for (const shot of game.shots) {
+        ctx.fillStyle = '#b36b10';
+        ctx.fillRect(Math.round(shot.x) - 4, Math.round(shot.y) - 10, 8, 21);
+        ctx.fillStyle = '#fff6a5';
+        ctx.fillRect(Math.round(shot.x) - 2, Math.round(shot.y) - 9, 4, 17);
+      }
+      for (const enemy of game.enemies) {
+        if (enemy.kind === HORNET_QUEEN) drawQueen(enemy);
+        else sprite(enemies[enemy.kind], enemy.x, enemy.y, enemy.size);
+        if (enemy.kind === 1) {
+          ctx.fillStyle = '#36243f';
+          ctx.fillRect(enemy.x - 22, enemy.y + 49, 44, 5);
+          ctx.fillStyle = '#ffce58';
+          ctx.fillRect(enemy.x - 22, enemy.y + 49, 44 * enemy.hp / enemy.maxHp, 5);
+        }
+      }
+      const { player } = game;
+      if (Math.floor(player.invincible * 14) % 2 === 0) {
+        if (turnFrame >= 0) {
+          const ease = turnRemaining * turnRemaining * (3 - 2 * turnRemaining);
+          sprite(turnFrames[turnFrame], player.x, player.y, Math.round(PLAYER_SIZE * (1 + .45 * ease)));
+        } else {
+          drawPlayer(playerFrames[flightFrame(animationTime)], player, player.lean);
+        }
+      }
+      for (const bullet of game.bullets) {
+        const image = bulletSprite(bullet);
+        sprite(image, bullet.x, bullet.y, image.width);
+      }
+      for (const particle of game.particles) {
+        ctx.globalAlpha = Math.min(1, particle.life * 3);
+        ctx.fillStyle = particle.color;
+        ctx.fillRect(particle.x, particle.y, particle.size, particle.size);
+      }
+      ctx.globalAlpha = 1;
+      for (const blast of game.bossBlasts) {
+        if (blast.age < 0) continue;
+        const frame = Math.floor(blast.age / BOSS_BLAST_DURATION * blasts.length);
+        sprite(blasts[frame], blast.x, blast.y, blast.size);
+      }
+      if (game.flash > 0) {
+        ctx.fillStyle = 'rgba(255,229,115,' + game.flash * .9 + ')';
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      }
+      if (slow && !game.outcome) {
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, PLAYER_RADIUS, 0, Math.PI * 2);
+        ctx.strokeStyle = '#ed3552';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.fill();
+      }
+      if (game.warning > 0) {
+        ctx.globalAlpha = reducedMotion.matches ? 1 : .55 + .45 * Math.cos(game.warning * Math.PI * 4);
+        announcement('WARNING!', 410, '#ffcf77');
+        ctx.globalAlpha = 1;
+      }
+      if (game.burst > 0) announcement('HONEY BURST!', game.warning > 0 ? 459 : 410, '#fff0a5');
+      if (introText) announcement(introText, HEIGHT / 2, '#fff0a5');
+    }
+
+    function title(time) {
+      const phase = time % 2.6;
+      const frame = phase < 2.25 ? 0 : Math.min(5, 1 + Math.floor((phase - 2.25) / .07));
+      // The wings lift in pose three. Let the torso follow and settle across the loop.
+      const sinceLift = (phase + 2.6 - 2.32) % 2.6;
+      const bounce = reducedMotion.matches ? 0 : Math.round(10 * Math.exp(-6 * sinceLift) * Math.sin(25 * sinceLift));
+      if (frame === lastTitleFrame && bounce === lastBounce) return;
+      lastTitleFrame = frame;
+      lastBounce = bounce;
+      const image = titleFrames[frame];
+      titleContext.clearRect(0, 0, titleHoney.width, titleHoney.height);
+      titleContext.drawImage(image, 0, 0);
+      // Taper the breathing motion to zero at the sides and anchor the collar and waist.
+      for (let x = 144; x < 320; x += 4) {
+        const shift = Math.round(bounce * Math.sin(Math.PI * (x + 2 - 144) / 176));
+        if (shift === 0) continue;
+        titleContext.drawImage(image, x, 240, 4, 50, x, 240, 4, 50 + shift);
+        titleContext.drawImage(image, x, 290, 4, 50, x, 290 + shift, 4, 50 - shift);
+      }
+    }
+
+    let lastPortrait = -2;
+    function portrait(kind, age) {
+      const frame = kind === HORNET_QUEEN ? Math.floor(age * 6) % 6 : -1;
+      if (frame === lastPortrait) return;
+      lastPortrait = frame;
+      portraitContext.clearRect(0, 0, bossPortrait.width, bossPortrait.height);
+      portraitContext.drawImage(frame >= 0 ? faces[frame] : enemies[2], 0, 0, bossPortrait.width, bossPortrait.height);
+    }
+
+    return { battle, title, portrait };
+  }
+
+  return { createRenderer };
+})();

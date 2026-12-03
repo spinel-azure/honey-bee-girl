@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100608">
+  <title>HONEY★BEE★GIRL</title>
+  <link rel="stylesheet" href="./css/style.css">
+  <script defer src="./js/game.js"></script>
+  <script defer src="./js/input.js"></script>
+  <script defer src="./js/gamepad.js"></script>
+  <script defer src="./js/audio.js"></script>
+  <script defer src="./js/renderer.js"></script>
+  <script defer src="./js/main.js"></script>
+</head>
+<body>
+  <main id="game">
+    <canvas id="backdrop" width="540" height="960" aria-hidden="true" hidden></canvas>
+    <canvas id="field" width="540" height="960" aria-label="花畑の戦闘フィールド" hidden></canvas>
+
+    <div id="hud" hidden>
+      <header class="top-hud">
+        <div id="stage-label" class="stage">
+          STAGE 01 <span>FLOWER GARDEN</span>
+          <div class="best">BEST <b id="best">00000000</b></div>
+        </div>
+        <div id="boss-hud" hidden>
+          <div class="meter boss-meter"><div id="boss-hp" class="fill"></div></div>
+          <span id="boss-name" class="boss-name">BOSS: FLOWER GUARD</span>
+          <canvas id="boss-portrait" class="boss-portrait" width="512" height="512" aria-hidden="true"></canvas>
+        </div>
+      </header>
+      <footer class="lower-hud">
+        <canvas id="honey-portrait" class="honey-portrait" width="362" height="362" aria-hidden="true"></canvas>
+        <div class="pilot-data">
+          <div class="score-row">SCORE:<b id="score">00000000</b></div>
+          <div class="pilot-row"><span>BOMB:<b id="bomb-count">3</b></span><span id="speed">MOVE:FAST</span></div>
+          <div class="meter life-meter"><div id="life" class="fill"></div><span id="life-count">HP 10 / 10</span></div>
+        </div>
+      </footer>
+    </div>
+
+    <div id="controls" hidden>
+      <button id="pause" class="pause" type="button" aria-label="ポーズ">Ⅱ</button>
+      <div class="touch-controls">
+        <span class="touch-pad" aria-hidden="true">✥</span>
+        <button id="bomb" class="touch bomb" type="button">BOMB</button>
+        <button id="slow" class="touch slow" type="button" aria-pressed="false">SLOW</button>
+      </div>
+    </div>
+
+    <section id="title" aria-label="タイトル画面">
+      <div class="title-brand">
+        <h1><img class="logo" src="./assets/images/avif/title_logo.avif" alt="HONEY★BEE★GIRL"></h1>
+        <p>PLAYABLE DEMO</p>
+      </div>
+      <canvas id="title-honey" class="title-honey" width="448" height="500" aria-hidden="true"></canvas>
+      <nav class="title-menu" aria-label="メインメニュー">
+        <button id="start" class="primary" type="button" disabled>読み込み中…</button>
+        <button id="help" type="button">HOW TO PLAY</button>
+        <button id="options" type="button">OPTION</button>
+      </nav>
+      <p id="load-error" role="alert" hidden>ゲームの読み込みに失敗しました。index.html を js と assets があるフォルダーで開いてください。</p>
+      <noscript><p>プレイするにはブラウザでJavaScriptを有効にしてください。</p></noscript>
+      <footer class="credits"><span>© 2026 Spinel azure</span></footer>
+    </section>
+
+    <section id="overlay" aria-labelledby="overlay-heading" hidden>
+      <div class="panel">
+        <h2 id="overlay-heading"></h2>
+        <p id="overlay-text"></p>
+        <div id="sound-options" hidden>
+          <div class="option-row" data-channel="bgm"><button class="toggle">BGM ON</button><button data-delta="-1" aria-label="BGM音量を下げる">−</button><output></output><button data-delta="1" aria-label="BGM音量を上げる">＋</button></div>
+          <div class="option-row" data-channel="se"><button class="toggle">SE ON</button><button data-delta="-1" aria-label="SE音量を下げる">−</button><output></output><button data-delta="1" aria-label="SE音量を上げる">＋</button></div>
+        </div>
+        <button id="primary-action" class="primary" type="button"></button>
+        <button id="back-title" type="button">TITLE</button>
+      </div>
+    </section>
+  </main>
+  <script>
+    function showHoneyBeeLoadError(error) {
+      if (error) console.error(error);
+      document.getElementById('load-error').hidden = false;
+      document.getElementById('start').textContent = '読み込み失敗';
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+      if (typeof mountHoneyBeeGirl !== 'function') showHoneyBeeLoadError();
+    }, { once: true });
+  </script>
+</body>
+</html>
