@@ -19,6 +19,8 @@ const bindHoneyBeeInput = (() => {
   return function bindInput({ canvas, field, slowButton, bombButton, pauseButton, canPlay, onMove, onPauseKey, onAutoPause, onBomb }) {
     const keys = new Set();
     let drag = null;
+    const pad = field.querySelector('#touch-pad');
+    const knob = pad.firstElementChild;
     let touchSlow = false;
     const isSlow = () => touchSlow || keys.has('shift');
 
@@ -32,6 +34,7 @@ const bindHoneyBeeInput = (() => {
       setTouchSlow(false);
       const pointerId = drag?.id;
       drag = null;
+      pad.hidden = true;
       if (pointerId !== undefined && canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
     }
 
@@ -70,12 +73,33 @@ const bindHoneyBeeInput = (() => {
       if (!canPlay() || drag || event.button !== 0) return;
       const start = point(event);
       if (start.y < TOP || start.y > BOTTOM) return;
-      drag = { id: event.pointerId, ...start };
+      const floating = event.pointerType === 'touch' || event.pointerType === 'pen';
+      drag = { id: event.pointerId, ...start, floating, dx: 0, dy: 0 };
+      if (floating) {
+        field.dataset.touch = '';
+        pad.style.left = (start.x / WIDTH * 100) + '%';
+        pad.style.top = (start.y / HEIGHT * 100) + '%';
+        knob.style.transform = '';
+        pad.hidden = false;
+      }
       canvas.setPointerCapture(event.pointerId);
     });
     canvas.addEventListener('pointermove', event => {
       if (drag?.id !== event.pointerId || !canPlay()) return;
       const current = point(event);
+      if (drag.floating) {
+        const x = current.x - drag.x;
+        const y = current.y - drag.y;
+        const distance = Math.hypot(x, y);
+        const radius = 36;
+        const deadZone = 6;
+        const magnitude = Math.min(1, Math.max(0, (distance - deadZone) / (radius - deadZone)));
+        drag.dx = magnitude * x / (distance || 1);
+        drag.dy = magnitude * y / (distance || 1);
+        const visual = Math.min(1, radius / (distance || 1)) * 100 / WIDTH;
+        knob.style.transform = 'translate(' + x * visual + 'cqw,' + y * visual + 'cqw)';
+        return;
+      }
       const scale = isSlow() ? .48 : 1;
       onMove((current.x - drag.x) * scale, (current.y - drag.y) * scale);
       drag.x = current.x;
@@ -83,7 +107,10 @@ const bindHoneyBeeInput = (() => {
     });
     for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) {
       canvas.addEventListener(eventName, event => {
-        if (drag?.id === event.pointerId) drag = null;
+        if (drag?.id === event.pointerId) {
+          drag = null;
+          pad.hidden = true;
+        }
       });
     }
 
@@ -98,6 +125,7 @@ const bindHoneyBeeInput = (() => {
       read() {
         const horizontal = Number(keys.has('arrowright') || keys.has('d')) - Number(keys.has('arrowleft') || keys.has('a'));
         const vertical = Number(keys.has('arrowdown') || keys.has('s')) - Number(keys.has('arrowup') || keys.has('w'));
+        if (!horizontal && !vertical && drag?.floating) return { dx: drag.dx, dy: drag.dy, slow: isSlow() };
         return { dx: horizontal, dy: vertical, slow: isSlow() };
       },
     };

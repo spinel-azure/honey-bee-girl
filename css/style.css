@@ -161,7 +161,8 @@ canvas, img, .meter, .honey-portrait { image-rendering: pixelated; }
   text-shadow: 1px 1px #180f13;
 }
 
-.touch-pad { position: absolute; left: 5%; bottom: 21%; width: 19cqw; font-size: 7cqw; opacity: .65; }
+.touch-pad { position: absolute; width: 19cqw; transform: translate(-50%, -50%); opacity: .8; }
+.touch-pad span { width: 5.5cqw; height: 5.5cqw; border-radius: 50%; background: #ffdb82cf; border: 1px solid #fff3c8; }
 .touch { font-size: 3cqw; }
 .touch[aria-pressed="true"], .touch:active { background: #bd7b24d9; }
 .bomb { right: 3%; bottom: 19%; }

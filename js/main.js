@@ -193,7 +193,7 @@ async function mountHoneyBeeGirl() {
   }
   byId('help').addEventListener('click', () => showPanel(
     'help', 'HOW TO PLAY',
-    'PC　方向キー / WASD で移動\nShift で低速、X でボム、P / Esc でポーズ\n\nゲームパッド　左スティック / 十字キーで移動\nLB / L1 で低速、B / ○ でボム\nMenu / OPTIONS でポーズ、A / × で決定\n\nスマートフォン　画面をドラッグして移動\nSLOW で速度切替、BOMB でボム\n\nショットは自動で発射します。',
+    'PC　方向キー / WASD で移動\nShift で低速、X でボム、P / Esc でポーズ\n\nゲームパッド　左スティック / 十字キーで移動\nLB / L1 で低速、B / ○ でボム\nMenu / OPTIONS でポーズ、A / × で決定\n\nスマートフォン　指を置いてスティックを倒すと移動\nSLOW で速度切替、BOMB でボム\n\nショットは自動で発射します。',
     'BACK',
   ));
   for (const row of byId('sound-options').querySelectorAll('.option-row')) {
