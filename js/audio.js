@@ -8,19 +8,24 @@ function createHoneyBeeAudio() {
     for (const channel of Object.keys(settings)) {
       const value = stored?.[channel];
       if (typeof value?.enabled === 'boolean') settings[channel].enabled = value.enabled;
-      if (Number.isInteger(value?.level) && value.level >= 1 && value.level <= 10) settings[channel].level = value.level;
+      if (Number.isInteger(value?.level) && value.level >= 0 && value.level <= 10) settings[channel].level = value.level;
     }
   } catch { /* Use session settings when storage is unavailable. */ }
   let musicWanted = false;
   let context;
   const clips = new Map();
   const voices = new Map();
-  function prepareBattleSounds() {
+  function prepareSounds() {
     if (location.protocol === 'file:' || !window.AudioContext) return;
     if (!context) {
       try { context = new AudioContext(); } catch { return; }
+      // Start the output path within the gesture, before the WAV downloads finish.
+      const prime = context.createBufferSource();
+      prime.buffer = context.createBuffer(1, 1, context.sampleRate);
+      prime.connect(context.destination);
+      prime.onended = () => prime.disconnect();
+      prime.start();
       for (const [name, sound] of effects) {
-        if (name.startsWith('menu-')) continue;
         fetch(sound.src).then(response => {
           if (!response.ok) throw new Error(response.statusText);
           return response.arrayBuffer();
@@ -37,9 +42,16 @@ function createHoneyBeeAudio() {
   function resumeMusic() {
     if (musicWanted && settings.bgm.enabled && music.paused) music.play().catch(() => {});
   }
-  // A controller-only launch may need a subsequent browser activation.
-  window.addEventListener('pointerup', resumeMusic);
-  window.addEventListener('keydown', resumeMusic);
+  function activateAudio() {
+    try {
+      if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback';
+    } catch { /* Some embedded browsers restrict audio session control. */ }
+    prepareSounds();
+    resumeMusic();
+  }
+  for (const event of ['pointerup', 'touchend', 'keydown']) {
+    window.addEventListener(event, activateAudio, { capture: true, passive: true });
+  }
   const volumes = {
     'menu-cursor': .55,
     'menu-confirm': .62,
@@ -60,12 +72,13 @@ function createHoneyBeeAudio() {
 
   function applyVolumes() {
     music.volume = clearMusic.volume = settings.bgm.level / 10;
-    music.muted = clearMusic.muted = !settings.bgm.enabled;
+    music.muted = clearMusic.muted = !settings.bgm.enabled || settings.bgm.level === 0;
     for (const [name, sound] of effects) {
-      sound.volume = volumes[name] * settings.se.level / 10;
-      sound.muted = !settings.se.enabled;
+      const level = volumes[name] * Math.sqrt(settings.se.level / 10);
+      sound.volume = level;
+      sound.muted = !settings.se.enabled || settings.se.level === 0;
       const clip = clips.get(name);
-      if (clip) clip.gain.gain.value = settings.se.enabled ? sound.volume : 0;
+      if (clip) clip.gain.gain.value = settings.se.enabled ? level : 0;
     }
   }
   applyVolumes();
@@ -74,7 +87,7 @@ function createHoneyBeeAudio() {
     adjust(channel, delta) {
       const option = settings[channel];
       if (delta === 0) option.enabled = !option.enabled;
-      else option.level = Math.max(1, Math.min(10, option.level + delta));
+      else option.level = Math.max(0, Math.min(10, option.level + delta));
       applyVolumes();
       try { localStorage.setItem('honey-audio', JSON.stringify(settings)); } catch { /* Session only. */ }
     },
@@ -84,7 +97,7 @@ function createHoneyBeeAudio() {
     },
     stopClear() { clearMusic.pause(); },
     startMusic(restart) {
-      prepareBattleSounds();
+      prepareSounds();
       clearMusic.pause();
       if (restart) music.currentTime = 0;
       musicWanted = true;
@@ -95,7 +108,7 @@ function createHoneyBeeAudio() {
       music.pause();
     },
     play(events) {
-      if (!settings.se.enabled) return;
+      if (!settings.se.enabled || settings.se.level === 0) return;
       for (const name of events) {
         const clip = clips.get(name);
         if (clip && context.state === 'running') {
