@@ -311,6 +311,7 @@ async function mountHoneyBeeGirl() {
         }
         accumulator -= STEP;
       }
+      if (game.sounds.has('boss-warning') && game.boss?.kind === HORNET_QUEEN) audio.startQueenMusic();
       audio.play(game.sounds);
       game.sounds.clear();
       if (game.outcome) finish();

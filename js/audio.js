@@ -1,5 +1,7 @@
 function createHoneyBeeAudio() {
-  const music = new Audio('./assets/bgm/garden_dash.mp3');
+  const stageTrack = './assets/bgm/garden_dash.mp3';
+  const queenTrack = './assets/bgm/hornet_queen.mp3';
+  const music = new Audio(stageTrack);
   music.loop = true;
   const clearMusic = new Audio('./assets/bgm/stage_clear_01.mp3');
   const gameOverMusic = new Audio('./assets/bgm/game_over.mp3');
@@ -105,10 +107,17 @@ function createHoneyBeeAudio() {
       if (settings.bgm.enabled) jingle.play().catch(() => {});
     },
     stopJingle,
+    startQueenMusic() {
+      music.src = queenTrack;
+      resumeMusic();
+    },
     startMusic(restart) {
       prepareSounds();
       stopJingle();
-      if (restart) music.currentTime = 0;
+      if (restart) {
+        if (music.getAttribute('src') !== stageTrack) music.src = stageTrack;
+        else music.currentTime = 0;
+      }
       musicWanted = true;
       resumeMusic();
     },
