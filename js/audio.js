@@ -62,6 +62,7 @@ function createHoneyBeeAudio() {
     'boss-defeat': .56,
     'boss-shot': .31,
     'boss-hit': .36,
+    'boss-warning': .52,
   };
   const effects = new Map(Object.entries(volumes).map(([name, volume]) => {
     const sound = new Audio('./assets/se/' + name + '.wav');

@@ -191,10 +191,10 @@ const HoneyBeeRenderer = (() => {
       return image;
     }
 
-    function announcement(text, y, color) {
+    function announcement(text, y, color, size = 35) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = '35px "THS VRAM", monospace';
+      ctx.font = size + 'px "THS VRAM", monospace';
       ctx.strokeStyle = '#321529';
       ctx.lineWidth = 7;
       ctx.lineJoin = 'round';
@@ -278,11 +278,15 @@ const HoneyBeeRenderer = (() => {
       }
       if (game.warning > 0) {
         ctx.globalAlpha = reducedMotion.matches ? 1 : .55 + .45 * Math.cos(game.warning * Math.PI * 4);
-        announcement('WARNING!', 410, '#ffcf77');
+        announcement('WARNING!', 410, '#ffcf77', 44);
         ctx.globalAlpha = 1;
       }
       if (game.burst > 0) announcement('HONEY BURST!', game.warning > 0 ? 459 : 410, '#fff0a5');
-      if (introText) announcement(introText, HEIGHT / 2, '#fff0a5');
+      if (introText) {
+        announcement('STAGE01', HEIGHT / 2 - 94, '#ffdf8b', 22);
+        announcement('FLOWER GARDEN', HEIGHT / 2 - 57, '#fff4d0', 29);
+        announcement(introText, HEIGHT / 2, '#fff0a5');
+      }
     }
 
     function title(time) {

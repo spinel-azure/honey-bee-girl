@@ -13,6 +13,7 @@ const HoneyBeeGame = (() => {
   const START_LIFE = 10;
   const START_BOMBS = 3;
   const BULLET_LIMIT = 1500;
+  const COMBO_POINTS = [100, 300, 500, 800, 1000];
 
   const TAU = Math.PI * 2;
   const ENEMIES = [
@@ -39,6 +40,8 @@ const HoneyBeeGame = (() => {
       this.elapsed = 0;
       this.scroll = 0;
       this.score = 0;
+      this.killChain = { step: 0, expires: -1 };
+      this.hitChain = { step: 0, expires: -1 };
       this.clearBonus = null;
       this.hp = START_LIFE;
       this.bombs = START_BOMBS;
@@ -106,6 +109,12 @@ const HoneyBeeGame = (() => {
       }
     }
 
+    awardCombo(chain, windowSeconds) {
+      chain.step = this.elapsed <= chain.expires ? Math.min(chain.step + 1, COMBO_POINTS.length - 1) : 0;
+      chain.expires = this.elapsed + windowSeconds;
+      this.score += COMBO_POINTS[chain.step];
+    }
+
     bomb() {
       if (this.outcome || this.victory || this.bombs === 0) return;
       this.bombs--;
@@ -116,6 +125,7 @@ const HoneyBeeGame = (() => {
       this.bullets.length = 0;
       this.explosion(this.player.x, this.player.y, 36);
       for (const enemy of this.enemies) {
+        if (enemy.kind >= FLOWER_GUARD && enemy.hp > 0) this.awardCombo(this.hitChain, .5);
         enemy.hp -= enemy.kind >= FLOWER_GUARD ? 100 : 1000;
         this.explosion(enemy.x, enemy.y, 10);
       }
@@ -179,6 +189,8 @@ const HoneyBeeGame = (() => {
           this.boss = this.spawn(this.nextBoss, 270, -110);
           this.nextBoss = this.nextBoss === FLOWER_GUARD ? HORNET_QUEEN : null;
           this.warning = 2.5;
+          this.sounds.add('boss-warning');
+          this.hitChain.expires = -1;
           return;
         }
       }
@@ -229,7 +241,10 @@ const HoneyBeeGame = (() => {
         for (const enemy of this.enemies) {
           if (enemy.hp > 0 && overlaps(shot, enemy, enemy.radius)) {
             enemy.hp--;
-            if (enemy.kind >= FLOWER_GUARD) this.sounds.add('boss-hit');
+            if (enemy.kind >= FLOWER_GUARD) {
+              this.sounds.add('boss-hit');
+              this.awardCombo(this.hitChain, .5);
+            }
             return false;
           }
         }
@@ -244,6 +259,7 @@ const HoneyBeeGame = (() => {
         if (enemy.kind >= FLOWER_GUARD) this.defeatBoss(enemy);
         else {
           this.sounds.add('enemy-defeat');
+          this.awardCombo(this.killChain, 1.5);
           this.explosion(enemy.x, enemy.y, 18);
         }
         return false;

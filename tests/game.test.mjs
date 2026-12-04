@@ -6,6 +6,41 @@ const { Game, WIDTH, HEIGHT, TOP, BOTTOM, PLAYER_SIZE, BULLET_LIMIT, FLOWER_GUAR
 
 const STEP = 1 / 60;
 
+test('kill and boss-hit chains climb independently, cap, and expire during play', () => {
+  const game = new Game();
+  game.elapsed = 33;
+  game.updateStage(0);
+  assert.ok(game.sounds.delete('boss-warning'));
+  game.updateStage(0);
+  assert.equal(game.sounds.has('boss-warning'), false);
+  const boss = game.boss;
+  function hitBoss() {
+    game.shots.push({ x: boss.x, y: boss.y, vx: 0, vy: 0 });
+    game.advanceShots(0);
+  }
+  function kill() {
+    game.spawn(0, 100, 100).hp = 0;
+    game.resolveKills();
+  }
+  for (const bonus of [100, 300, 500, 800, 1000, 1000]) {
+    const before = game.score;
+    hitBoss();
+    assert.equal(game.score - before, bonus);
+    kill();
+    assert.equal(game.score - before, bonus * 2 + 100);
+    game.elapsed += .2;
+  }
+  game.elapsed += .4;
+  let before = game.score;
+  hitBoss();
+  kill();
+  assert.equal(game.score - before, 100 + 1000 + 100);
+  game.elapsed += 1.6;
+  before = game.score;
+  kill();
+  assert.equal(game.score - before, 200);
+});
+
 test('stage clear awards remaining HP and bombs exactly once and resets for retry', () => {
   for (const [hp, bombs] of [[1, 0], [6, 2], [10, 3]]) {
     const game = new Game();
@@ -102,7 +137,7 @@ test('bomb scores cancelled bullets and midboss defeat leads to the animated fin
   game.spawn(0, 270, 320);
   game.enemyBullet(270, 400, 0, 1, 6, 'red');
   game.bomb();
-  assert.equal(game.score, 5105);
+  assert.equal(game.score, 5305);
   assert.equal(game.bombs, 2);
   assert.equal(game.player.invincible, 2);
   assert.equal(game.bullets.length, 0);
@@ -147,7 +182,7 @@ test('Hornet Queen crosses the middle of her figure eight and stage clear waits 
   }
   queen.hp = 100;
   game.bomb();
-  assert.equal(game.score, 15000);
+  assert.equal(game.score, 15200);
   assert.equal(game.outcome, null);
   assert.ok(game.victory > 0);
   assert.equal(game.bossBlasts.length, 3);
@@ -164,11 +199,11 @@ test('shots deal damage and award a kill exactly once', () => {
   target.hp = 1;
   game.update(STEP, { slow: true });
   assert.equal(game.enemies.length, 0);
-  assert.equal(game.score, 100);
+  assert.equal(game.score, 200);
   assert.ok(game.sounds.has('player-shot'));
   assert.ok(game.sounds.has('enemy-defeat'));
   game.update(STEP);
-  assert.equal(game.score, 100);
+  assert.equal(game.score, 200);
 });
 
 test('hit protection expires, game over freezes updates, and retry resets the run', () => {
