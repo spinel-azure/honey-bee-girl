@@ -96,7 +96,7 @@ const HoneyBeeRenderer = (() => {
     }
     const faces = gridFrames(faceSheet, 512);
     const items = gridFrames(itemSheet, 54);
-    const gemSprite = rasterize(gemArt, [0, 0, gemArt.width, gemArt.height], 15, 15);
+    const gemSprite = rasterize(gemArt, [0, 0, gemArt.width, gemArt.height], 18, 18);
     const blasts = BLAST.map(source => rasterize(effectSheet, source, 180, 180, centered(source, 180, 180 / Math.max(source[2], source[3]))));
     const background = rasterize(garden, [0, 342, garden.width, 1098], WIDTH, TILE_HEIGHT);
     // Paint enough repeats to cover the field throughout a whole scroll cycle.
@@ -216,7 +216,7 @@ const HoneyBeeRenderer = (() => {
       drawBlink(animationTime);
       renderBackground(game.scroll);
       ctx.clearRect(0, 0, WIDTH, HEIGHT);
-      for (const gem of game.gems) sprite(gemSprite, gem.x, gem.y, 15);
+      for (const gem of game.gems) sprite(gemSprite, gem.x, gem.y, gemSprite.width);
       if (game.recovery) {
         const { age, x, y } = game.recovery;
         ctx.save();
