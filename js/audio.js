@@ -20,12 +20,26 @@ function createHoneyBeeAudio() {
   } catch { /* Use session settings when storage is unavailable. */ }
   let musicWanted = false;
   let context;
+  let musicGain;
+  let queenIntro = false;
+  let introTime = 0;
+  let silentAlarm = false;
+  let alarmSource = null;
+  let alarmStart = 0;
+  let lastGem = -Infinity;
+  let gemStep = 0;
   const clips = new Map();
   const voices = new Map();
   function prepareSounds() {
     if (location.protocol === 'file:' || !window.AudioContext) return;
     if (!context) {
       try { context = new AudioContext(); } catch { return; }
+      if (context.createMediaElementSource) {
+        musicGain = context.createGain();
+        context.createMediaElementSource(music).connect(musicGain);
+        musicGain.connect(context.destination);
+      }
+      setMusicLevel();
       // Start the output path within the gesture, before the WAV downloads finish.
       const prime = context.createBufferSource();
       prime.buffer = context.createBuffer(1, 1, context.sampleRate);
@@ -72,6 +86,7 @@ function createHoneyBeeAudio() {
     'boss-warning': .52,
     'hp-recovery': .46,
     'special-bonus': .53,
+    'gem-pickup': .42,
   };
   const effects = new Map(Object.entries(volumes).map(([name, volume]) => {
     const sound = new Audio('./assets/se/' + name + '.wav');
@@ -80,8 +95,53 @@ function createHoneyBeeAudio() {
     return [name, sound];
   }));
 
+  const alarm = effects.get('boss-warning');
+  function finishQueenIntro() {
+    if (!queenIntro || !musicWanted) return;
+    queenIntro = false;
+    music.src = queenTrack;
+    setMusicLevel();
+    resumeMusic();
+  }
+  alarm.addEventListener('ended', finishQueenIntro);
+  function pauseIntroAlarm() {
+    if (alarmSource) {
+      introTime = context.currentTime - alarmStart;
+      alarmSource.onended = null;
+      alarmSource.stop();
+      alarmSource.disconnect();
+      alarmSource = null;
+    }
+    alarm.pause();
+  }
+  function playIntroAlarm() {
+    if (silentAlarm) return;
+    const clip = clips.get('boss-warning');
+    if (clip && context.state === 'running') {
+      alarmSource = context.createBufferSource();
+      alarmSource.buffer = clip.buffer;
+      alarmSource.connect(clip.gain);
+      alarmSource.onended = () => {
+        alarmSource.disconnect();
+        alarmSource = null;
+        finishQueenIntro();
+      };
+      alarmStart = context.currentTime - introTime;
+      alarmSource.start(0, introTime);
+    } else {
+      alarm.currentTime = introTime;
+      alarm.play().catch(() => { silentAlarm = true; });
+    }
+  }
+  function setMusicLevel() {
+    const fade = queenIntro ? Math.max(0, 1 - introTime / 1.9) : 1;
+    const level = settings.bgm.level / 10 * fade;
+    if (musicGain) musicGain.gain.value = level;
+    music.volume = musicGain ? 1 : level;
+  }
   function applyVolumes() {
-    music.volume = clearMusic.volume = gameOverMusic.volume = settings.bgm.level / 10;
+    setMusicLevel();
+    clearMusic.volume = gameOverMusic.volume = settings.bgm.level / 10;
     music.muted = clearMusic.muted = gameOverMusic.muted = !settings.bgm.enabled || settings.bgm.level === 0;
     for (const [name, sound] of effects) {
       const level = volumes[name] * Math.sqrt(settings.se.level / 10);
@@ -102,32 +162,59 @@ function createHoneyBeeAudio() {
       try { localStorage.setItem('honey-audio', JSON.stringify(settings)); } catch { /* Session only. */ }
     },
     playResult(clear) {
+      if (queenIntro) pauseIntroAlarm();
+      queenIntro = false;
       const jingle = clear ? clearMusic : gameOverMusic;
       jingle.currentTime = 0;
       if (settings.bgm.enabled) jingle.play().catch(() => {});
     },
     stopJingle,
     startQueenMusic() {
-      music.src = queenTrack;
-      resumeMusic();
+      queenIntro = true;
+      introTime = 0;
+      silentAlarm = !settings.se.enabled || settings.se.level === 0;
+      alarm.currentTime = 0;
+      playIntroAlarm();
+    },
+    advanceQueenIntro(dt) {
+      if (!queenIntro) return;
+      if (silentAlarm) introTime += dt;
+      else introTime = alarmSource ? context.currentTime - alarmStart : alarm.currentTime;
+      setMusicLevel();
+      if (silentAlarm && introTime >= 2.19) finishQueenIntro();
     },
     startMusic(restart) {
       prepareSounds();
       stopJingle();
       if (restart) {
+        queenIntro = false;
+        alarm.pause();
+        lastGem = -Infinity;
+        setMusicLevel();
         if (music.getAttribute('src') !== stageTrack) music.src = stageTrack;
         else music.currentTime = 0;
       }
       musicWanted = true;
       resumeMusic();
+      if (queenIntro) playIntroAlarm();
     },
     pauseMusic() {
       musicWanted = false;
       music.pause();
+      if (queenIntro) pauseIntroAlarm();
     },
     play(events) {
       if (!settings.se.enabled || settings.se.level === 0) return;
       for (const name of events) {
+        if (queenIntro && name === 'boss-warning') continue;
+        let pitch = 1;
+        if (name === 'gem-pickup') {
+          const now = performance.now();
+          if (now - lastGem < 45) continue;
+          gemStep = now - lastGem < 400 ? Math.min(7, gemStep + 1) : 0;
+          lastGem = now;
+          pitch = 2 ** (gemStep / 12);
+        }
         const clip = clips.get(name);
         if (clip && context.state === 'running') {
           const previous = voices.get(name);
@@ -135,6 +222,7 @@ function createHoneyBeeAudio() {
           if (previous) previous.source.stop();
           const source = context.createBufferSource();
           source.buffer = clip.buffer;
+          source.playbackRate.value = pitch;
           source.connect(clip.gain);
           voices.set(name, { source, start: context.currentTime });
           source.onended = () => {
@@ -145,6 +233,10 @@ function createHoneyBeeAudio() {
           continue;
         }
         const effect = effects.get(name);
+        if (name === 'gem-pickup') {
+          effect.preservesPitch = false;
+          effect.playbackRate = pitch;
+        }
         if (name === 'boss-hit' && !effect.paused && effect.currentTime < .075) continue;
         effect.currentTime = 0;
         effect.play().catch(() => {

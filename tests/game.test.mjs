@@ -6,6 +6,32 @@ const { Game, WIDTH, HEIGHT, TOP, BOTTOM, PLAYER_SIZE, BULLET_LIMIT, FLOWER_GUAR
 
 const STEP = 1 / 60;
 
+test('gem drops scatter, home in, score once and settle before the clear tally', () => {
+  for (const [kind, count] of [1, 3, 30, 100].entries()) {
+    const game = new Game();
+    const enemy = game.spawn(kind, 250, 170);
+    enemy.hp = 0;
+    game.resolveKills();
+    assert.equal(game.gems.length, count);
+    assert.equal(Boolean(game.recovery), kind === FLOWER_GUARD);
+    const before = game.score;
+    game.advanceGems(STEP);
+    assert.ok(game.gems.every(gem => gem.x !== 250 || gem.y !== 170));
+    if (kind === HORNET_QUEEN) {
+      tick(game, 73);
+      assert.equal(game.outcome, 'clear');
+      assert.equal(game.score - before - game.clearBonus.life - game.clearBonus.bomb, count * 500);
+    } else {
+      game.player.x = 250;
+      game.player.y = 170;
+      for (let i = 0; i < 100; i++) game.advanceGems(STEP);
+      assert.equal(game.score - before, count * 500);
+    }
+    assert.equal(game.gems.length, 0);
+    assert.ok(game.sounds.has('gem-pickup'));
+  }
+});
+
 test('recovery awards the special bonus only when already at full health', () => {
   for (const [hp, expectedHp, bonus] of [[10, 10, 50000], [9, 10, 0], [3, 8, 0]]) {
     const game = new Game();

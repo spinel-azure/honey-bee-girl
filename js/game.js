@@ -56,6 +56,7 @@ const HoneyBeeGame = (() => {
       this.nextBoss = FLOWER_GUARD;
       this.bossDelay = 0;
       this.recovery = null;
+      this.gems = [];
       this.specialBonusTimer = 0;
       this.victory = 0;
       this.wave = 0;
@@ -258,6 +259,7 @@ const HoneyBeeGame = (() => {
       this.enemies = this.enemies.filter(enemy => {
         if (enemy.hp > 0) return enemy.y < BOTTOM + 120;
         this.score += ENEMIES[enemy.kind].points;
+        this.dropGems(enemy);
         if (enemy.kind >= FLOWER_GUARD) this.defeatBoss(enemy);
         else {
           this.sounds.add('enemy-defeat');
@@ -265,6 +267,43 @@ const HoneyBeeGame = (() => {
           this.explosion(enemy.x, enemy.y, 18);
         }
         return false;
+      });
+    }
+
+    dropGems(enemy) {
+      const count = [1, 3, 30, 100][enemy.kind];
+      const rotation = random(0, TAU);
+      for (let i = 0; i < count; i++) {
+        const angle = rotation + i * TAU / count;
+        const speed = random(95, 290);
+        this.gems.push({ x: enemy.x, y: enemy.y, vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed, age: 0, attracted: false });
+      }
+    }
+
+    advanceGems(dt) {
+      const drag = Math.exp(-3 * dt);
+      this.gems = this.gems.filter(gem => {
+        gem.age += dt;
+        const dx = this.player.x - gem.x, dy = this.player.y - gem.y;
+        const distance = Math.hypot(dx, dy);
+        if (gem.age >= .24 && (distance < 105 || this.victory > 0)) gem.attracted = true;
+        if (gem.attracted) {
+          const step = (this.victory > 0 ? 1800 : 660) * dt;
+          if (distance <= step + 14) {
+            this.score += 500;
+            this.sounds.add('gem-pickup');
+            return false;
+          }
+          gem.x += dx / distance * step;
+          gem.y += dy / distance * step;
+        } else {
+          gem.vx *= drag;
+          gem.vy = 100 + (gem.vy - 100) * drag;
+          gem.x = clamp(gem.x + gem.vx * dt, 8, WIDTH - 8);
+          gem.y += gem.vy * dt;
+        }
+        return gem.y < HEIGHT + 24 || gem.attracted;
       });
     }
 
@@ -333,6 +372,7 @@ const HoneyBeeGame = (() => {
       this.burst = Math.max(0, this.burst - dt);
       this.flash = Math.max(0, this.flash - dt);
       if (this.victory > 0) {
+        this.advanceGems(dt);
         this.victory = Math.max(0, this.victory - dt);
         if (this.victory === 0) {
           this.clearBonus = { life: this.hp * 2000, bomb: this.bombs * 10000 };
@@ -346,6 +386,7 @@ const HoneyBeeGame = (() => {
       this.scroll = (this.scroll + speed * dt) % TILE_HEIGHT;
       this.player.invincible = Math.max(0, this.player.invincible - dt);
       this.moveWithInput(dt, input);
+      if (this.gems.length) this.advanceGems(dt);
       const item = this.recovery;
       if (item) {
         item.age += dt;

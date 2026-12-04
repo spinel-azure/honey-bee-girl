@@ -69,7 +69,7 @@ const HoneyBeeRenderer = (() => {
   }
 
   async function createRenderer({ field, backdrop, titleHoney, bossPortrait, honeyPortrait }) {
-    const [pilotSheet, turnSheet, enemySheet, queenSheet, effectSheet, garden, blinkSheet, titleSheet, faceSheet, itemSheet] = await Promise.all([
+    const [pilotSheet, turnSheet, enemySheet, queenSheet, effectSheet, garden, blinkSheet, titleSheet, faceSheet, itemSheet, gemArt] = await Promise.all([
       loadImage(art + 'honey_bee_girl.avif'),
       loadImage(art + 'honey_bee_girl_02.avif'),
       loadImage(art + 'enemy_prototype.avif'),
@@ -80,6 +80,7 @@ const HoneyBeeRenderer = (() => {
       loadImage(art + 'honey_title_blink.avif'),
       loadImage(art + 'hornet_face_01.avif'),
       loadImage(art + 'item_01.avif'),
+      loadImage(art + 'honey_gem.avif'),
     ]);
     const playerFrames = FLIGHT.map(({ source, target }) => rasterize(pilotSheet, source, PLAYER_SIZE, PLAYER_SIZE, target));
     const turnFrames = TURN.map(source => rasterize(turnSheet, source, PLAYER_SIZE, PLAYER_SIZE, centered(source, PLAYER_SIZE, .2, 4)));
@@ -95,6 +96,7 @@ const HoneyBeeRenderer = (() => {
     }
     const faces = gridFrames(faceSheet, 512);
     const items = gridFrames(itemSheet, 54);
+    const gemSprite = rasterize(gemArt, [0, 0, gemArt.width, gemArt.height], 15, 15);
     const blasts = BLAST.map(source => rasterize(effectSheet, source, 180, 180, centered(source, 180, 180 / Math.max(source[2], source[3]))));
     const background = rasterize(garden, [0, 342, garden.width, 1098], WIDTH, TILE_HEIGHT);
     // Paint enough repeats to cover the field throughout a whole scroll cycle.
@@ -214,6 +216,7 @@ const HoneyBeeRenderer = (() => {
       drawBlink(animationTime);
       renderBackground(game.scroll);
       ctx.clearRect(0, 0, WIDTH, HEIGHT);
+      for (const gem of game.gems) sprite(gemSprite, gem.x, gem.y, 15);
       if (game.recovery) {
         const { age, x, y } = game.recovery;
         ctx.save();
