@@ -21,6 +21,7 @@ async function mountHoneyBeeGirl() {
   const start = byId('start');
   const gamepadStatus = byId('gamepad-status');
   const primary = byId('primary-action');
+  const resultArt = byId('result-art');
   const backTitle = byId('back-title');
   const scoreValue = byId('score');
   const killCombo = byId('kill-combo');
@@ -99,6 +100,7 @@ async function mountHoneyBeeGirl() {
 
   function showPanel(kind, heading, message, action) {
     overlay.dataset.screen = kind;
+    resultArt.hidden = true;
     screen = kind;
     overlay.hidden = false;
     controls.hidden = true;
@@ -160,11 +162,23 @@ async function mountHoneyBeeGirl() {
     paint(false);
     const clear = game.outcome === 'clear';
     if (clear) audio.playClear();
+    screen = overlay.dataset.screen = 'art';
+    controls.hidden = true;
+    overlay.hidden = resultArt.hidden = false;
+    byId('overlay-heading').textContent = clear ? 'STAGE CLEAR!' : 'GAME OVER';
+    const illustration = resultArt.querySelector('img');
+    illustration.alt = clear ? 'ステージクリア！ ハニービー姉妹からのありがとう' : 'ゲームオーバー';
+    illustration.src = './assets/images/avif/' + (clear ? 'demo_ending.avif' : 'gameover.avif');
+    resultArt.focus();
+  }
+
+  resultArt.addEventListener('click', () => {
+    const clear = game.outcome === 'clear';
     const bonus = clear ? 'HP × ' + game.hp + '   +' + game.clearBonus.life.toLocaleString('en-US')
       + '\nBOMB × ' + game.bombs + '   +' + game.clearBonus.bomb.toLocaleString('en-US') + '\n\n' : '';
     const message = bonus + 'SCORE  ' + padded(game.score) + '\nBEST   ' + padded(best);
     showPanel(game.outcome, clear ? 'STAGE CLEAR!' : 'GAME OVER', message, 'RETRY');
-  }
+  });
 
   function useBomb() {
     if (screen === 'play' && introSteps === 0) game.bomb();

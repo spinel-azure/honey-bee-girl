@@ -91,8 +91,8 @@ canvas, img, .meter, .honey-portrait { image-rendering: pixelated; }
 }
 
 .pilot-data { position: absolute; inset: .6cqw 2.5cqw 0 36.5cqw; font-variant-numeric: tabular-nums; }
-.combo-readouts { position: absolute; bottom: 1cqw; left: 1cqw; width: 33.5cqw; font: bold 2.9cqw/1.3 "DotGothic16", monospace; }
-.combo-readouts div { padding: .35cqw .55cqw; background: #221223ef; color: #ffe69a; text-align: center; white-space: nowrap; }
+.combo-readouts { position: absolute; bottom: 100%; left: 0; display: grid; justify-items: start; font: 2.65cqw/1.4 "THS VRAM", monospace; }
+.combo-readouts div { padding: 0 .5cqw; background: #221223da; color: #ffe69a; white-space: nowrap; }
 #hit-combo { color: #ffd1ec; }
 .score-row { font-size: 4cqw; line-height: 1.05; white-space: nowrap; }
 .pilot-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 3.15cqw; white-space: nowrap; }
@@ -211,6 +211,10 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 #load-error { position: absolute; bottom: 6%; margin: 0 8%; text-align: center; font: 3cqw "DotGothic16", sans-serif; }
 
 #overlay { display: grid; place-items: center; background: #120b17b8; }
+#result-art { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: #110608; color: white; }
+#result-art img { width: 100%; height: 100%; object-fit: contain; display: block; }
+#result-art span { position: absolute; bottom: 1.5%; right: 2%; background: #211222df; padding: .6cqw 1.6cqw; border-radius: 1cqw; font: 3cqw "DotGothic16", sans-serif; }
+#overlay[data-screen="art"] .panel { display: none; }
 .panel {
   width: 82%;
   display: grid;
