@@ -20,6 +20,7 @@ async function mountHoneyBeeGirl() {
   const stageLabel = byId('stage-label');
   const controls = byId('controls');
   const start = byId('start');
+  const gamepadStatus = byId('gamepad-status');
   const primary = byId('primary-action');
   const backTitle = byId('back-title');
   const scoreValue = byId('score');
@@ -264,6 +265,7 @@ async function mountHoneyBeeGirl() {
     last = now;
     const wasPlaying = screen === 'play';
     const pad = gamepad.poll(document.hasFocus());
+    if (gamepadStatus.hidden === gamepad.connected) gamepadStatus.hidden = !gamepad.connected;
     handleGamepad(pad);
     if (screen === 'play') {
       // Catch up after short stalls without simulating a long backlog.

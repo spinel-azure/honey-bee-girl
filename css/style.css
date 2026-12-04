@@ -183,8 +183,10 @@ canvas, img, .meter, .honey-portrait { image-rendering: pixelated; }
     50% { filter: drop-shadow(0 0 7px #43c9c859) drop-shadow(0 0 11px #36adac3a); }
   }
 }
-.title-honey { width: 59cqw; align-self: end; margin-bottom: -.7cqw; filter: drop-shadow(0 0 3cqw #ffd76d58); }
-.title-menu { display: grid; width: 62%; align-self: start; gap: 2.2cqw; }
+#gamepad-status { position: absolute; top: 1%; color: #ffe39a; font: 3cqw "DotGothic16", sans-serif; }
+.title-honey { width: 64.5cqw; align-self: end; margin-bottom: -2.6cqw; pointer-events: none; filter: drop-shadow(0 0 3cqw #ffd76d58); }
+.title-menu { position: relative; display: grid; width: 62%; align-self: start; gap: 2.2cqw; }
+.title-menu button { border-radius: 2.78cqw; }
 .option-row { display: grid; grid-template-columns: 1fr auto 4ch auto; align-items: center; gap: 1cqw; margin-bottom: 2cqw; font-size: 3cqw; }
 .title-menu button, .panel button {
   color: #fff3d0;

@@ -12,6 +12,7 @@ function createHoneyBeeGamepad(getGamepads = () => navigator.getGamepads?.()) {
   const idle = { dx: 0, dy: 0, slow: false, pause: false, confirm: false, secondary: false, menuStep: 0 };
   let previous = idle;
   let suspended = false;
+  let connected = false;
 
   function firstPad() {
     try {
@@ -35,6 +36,7 @@ function createHoneyBeeGamepad(getGamepads = () => navigator.getGamepads?.()) {
       return idle;
     }
     const pad = firstPad();
+    connected = Boolean(pad);
     if (!pad) {
       previous = idle;
       suspended = false;
@@ -74,6 +76,7 @@ function createHoneyBeeGamepad(getGamepads = () => navigator.getGamepads?.()) {
 
   return {
     poll,
+    get connected() { return connected; },
     suspend() { suspended = true; },
   };
 }

@@ -290,7 +290,7 @@ const HoneyBeeRenderer = (() => {
       const frame = phase < 2.25 ? 0 : Math.min(5, 1 + Math.floor((phase - 2.25) / .07));
       // The wings lift in pose three. Let the torso follow and settle across the loop.
       const sinceLift = (phase + 2.6 - 2.32) % 2.6;
-      const bounce = reducedMotion.matches ? 0 : Math.round(10 * Math.exp(-6 * sinceLift) * Math.sin(25 * sinceLift));
+      const bounce = reducedMotion.matches ? 0 : Math.round(16 * Math.exp(-5.5 * sinceLift) * Math.sin(23 * sinceLift));
       if (frame === lastTitleFrame && bounce === lastBounce) return;
       lastTitleFrame = frame;
       lastBounce = bounce;
