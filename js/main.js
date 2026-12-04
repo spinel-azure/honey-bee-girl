@@ -162,8 +162,10 @@ async function mountHoneyBeeGirl() {
     bombButton: byId('bomb'),
     pauseButton: byId('pause'),
     canPlay: () => screen === 'play',
-    onMove: (dx, dy) => {
-      if (!game.victory) game.move(dx, dy);
+    onMove: (dx, dy, touch) => {
+      if (game.victory || game.outcome) return;
+      if (touch && introSteps === 0) game.dragMove(dx, dy);
+      else game.move(dx, dy);
     },
     onAutoPause() {
       gamepad.suspend();
@@ -193,7 +195,7 @@ async function mountHoneyBeeGirl() {
   }
   byId('help').addEventListener('click', () => showPanel(
     'help', 'HOW TO PLAY',
-    'PC　方向キー / WASD で移動\nShift で低速、X でボム、P / Esc でポーズ\n\nゲームパッド　左スティック / 十字キーで移動\nLB / L1 で低速、B / ○ でボム\nMenu / OPTIONS でポーズ、A / × で決定\n\nスマートフォン　指を置いてスティックを倒すと移動\nSLOW で速度切替、BOMB でボム\n\nショットは自動で発射します。',
+    'PC　方向キー / WASD で移動\nShift で低速、X でボム、P / Esc でポーズ\n\nゲームパッド　左スティック / 十字キーで移動\nLB / L1 で低速、B / ○ でボム\nMenu / OPTIONS でポーズ、A / × で決定\n\nスマートフォン　指を動かした分だけ自機が移動します。\n指を止めると自機も停止します。\nSLOW で速度切替、BOMB でボム\n\nショットは自動で発射します。',
     'BACK',
   ));
   for (const row of byId('sound-options').querySelectorAll('.option-row')) {

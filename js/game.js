@@ -69,6 +69,23 @@ const HoneyBeeGame = (() => {
       this.player.horizontalMotion += this.player.x - previousX;
     }
 
+    dragMove(dx, dy) {
+      const { x, y } = this.player;
+      this.move(dx, dy);
+      const travelX = this.player.x - x;
+      const travelY = this.player.y - y;
+      const lengthSquared = travelX * travelX + travelY * travelY;
+      if (!lengthSquared || this.player.invincible > 0) return;
+
+      // Check the closest point along the clamped drag, even between simulation ticks.
+      const crosses = hazard => {
+        const t = clamp(((hazard.x - x) * travelX + (hazard.y - y) * travelY) / lengthSquared, 0, 1);
+        return (x + t * travelX - hazard.x) ** 2 + (y + t * travelY - hazard.y) ** 2
+          < (PLAYER_RADIUS + hazard.radius) ** 2;
+      };
+      if (this.bullets.some(crosses) || this.enemies.some(crosses)) this.hit();
+    }
+
     moveWithInput(dt, { dx = 0, dy = 0, slow = false }) {
       const speed = (slow ? 145 : 330) * dt / Math.max(1, Math.hypot(dx, dy));
       this.move(dx * speed, dy * speed);

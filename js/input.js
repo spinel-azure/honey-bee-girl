@@ -1,5 +1,6 @@
 const bindHoneyBeeInput = (() => {
   const { WIDTH, HEIGHT, TOP, BOTTOM } = HoneyBeeGame;
+  const TOUCH_DRAG_SCALE = { normal: 1.0, slow: 0.44 };
 
   const directions = new Set(['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's', 'shift']);
 
@@ -19,8 +20,6 @@ const bindHoneyBeeInput = (() => {
   return function bindInput({ canvas, field, slowButton, bombButton, pauseButton, canPlay, onMove, onPauseKey, onAutoPause, onBomb }) {
     const keys = new Set();
     let drag = null;
-    const pad = field.querySelector('#touch-pad');
-    const knob = pad.firstElementChild;
     let touchSlow = false;
     const isSlow = () => touchSlow || keys.has('shift');
 
@@ -34,7 +33,6 @@ const bindHoneyBeeInput = (() => {
       setTouchSlow(false);
       const pointerId = drag?.id;
       drag = null;
-      pad.hidden = true;
       if (pointerId !== undefined && canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
     }
 
@@ -73,35 +71,18 @@ const bindHoneyBeeInput = (() => {
       if (!canPlay() || drag || event.button !== 0) return;
       const start = point(event);
       if (start.y < TOP || start.y > BOTTOM) return;
-      const floating = event.pointerType === 'touch' || event.pointerType === 'pen';
-      drag = { id: event.pointerId, ...start, floating, dx: 0, dy: 0 };
-      if (floating) {
-        field.dataset.touch = '';
-        pad.style.left = (start.x / WIDTH * 100) + '%';
-        pad.style.top = (start.y / HEIGHT * 100) + '%';
-        knob.style.transform = '';
-        pad.hidden = false;
-      }
+      const touch = event.pointerType === 'touch' || event.pointerType === 'pen';
+      drag = { id: event.pointerId, ...start, touch };
+      if (touch) field.dataset.touch = '';
       canvas.setPointerCapture(event.pointerId);
     });
     canvas.addEventListener('pointermove', event => {
       if (drag?.id !== event.pointerId || !canPlay()) return;
       const current = point(event);
-      if (drag.floating) {
-        const x = current.x - drag.x;
-        const y = current.y - drag.y;
-        const distance = Math.hypot(x, y);
-        const radius = 36;
-        // Ignore fingertip jitter, then apply the selected movement speed immediately.
-        const active = distance > 2;
-        drag.dx = active ? x / distance : 0;
-        drag.dy = active ? y / distance : 0;
-        const visual = Math.min(1, radius / (distance || 1)) * 100 / WIDTH;
-        knob.style.transform = 'translate(' + x * visual + 'cqw,' + y * visual + 'cqw)';
-        return;
-      }
-      const scale = isSlow() ? .48 : 1;
-      onMove((current.x - drag.x) * scale, (current.y - drag.y) * scale);
+      const scale = drag.touch
+        ? TOUCH_DRAG_SCALE[isSlow() ? 'slow' : 'normal']
+        : (isSlow() ? .48 : 1);
+      onMove((current.x - drag.x) * scale, (current.y - drag.y) * scale, drag.touch);
       drag.x = current.x;
       drag.y = current.y;
     });
@@ -109,7 +90,6 @@ const bindHoneyBeeInput = (() => {
       canvas.addEventListener(eventName, event => {
         if (drag?.id === event.pointerId) {
           drag = null;
-          pad.hidden = true;
         }
       });
     }
@@ -125,7 +105,6 @@ const bindHoneyBeeInput = (() => {
       read() {
         const horizontal = Number(keys.has('arrowright') || keys.has('d')) - Number(keys.has('arrowleft') || keys.has('a'));
         const vertical = Number(keys.has('arrowdown') || keys.has('s')) - Number(keys.has('arrowup') || keys.has('w'));
-        if (!horizontal && !vertical && drag?.floating) return { dx: drag.dx, dy: drag.dy, slow: isSlow() };
         return { dx: horizontal, dy: vertical, slow: isSlow() };
       },
     };
