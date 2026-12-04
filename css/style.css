@@ -91,6 +91,9 @@ canvas, img, .meter, .honey-portrait { image-rendering: pixelated; }
 }
 
 .pilot-data { position: absolute; inset: .6cqw 2.5cqw 0 36.5cqw; font-variant-numeric: tabular-nums; }
+.combo-readouts { position: absolute; bottom: 1cqw; left: 1cqw; width: 33.5cqw; font: bold 2.9cqw/1.3 "DotGothic16", monospace; }
+.combo-readouts div { padding: .35cqw .55cqw; background: #221223ef; color: #ffe69a; text-align: center; white-space: nowrap; }
+#hit-combo { color: #ffd1ec; }
 .score-row { font-size: 4cqw; line-height: 1.05; white-space: nowrap; }
 .pilot-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 3.15cqw; white-space: nowrap; }
 

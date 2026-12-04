@@ -50,10 +50,14 @@ test('kill and boss-hit chains climb independently, cap, and expire during play'
     game.elapsed += .2;
   }
   game.elapsed += .4;
+  assert.equal(game.hitChain.count, 6);
+  assert.equal(game.killChain.count, 6);
   let before = game.score;
   hitBoss();
   kill();
   assert.equal(game.score - before, 100 + 1000 + 100);
+  assert.deepEqual([game.hitChain.count, game.hitChain.points], [1, 100]);
+  assert.deepEqual([game.killChain.count, game.killChain.points], [7, 1000]);
   game.elapsed += 1.6;
   before = game.score;
   kill();

@@ -23,6 +23,8 @@ async function mountHoneyBeeGirl() {
   const primary = byId('primary-action');
   const backTitle = byId('back-title');
   const scoreValue = byId('score');
+  const killCombo = byId('kill-combo');
+  const hitCombo = byId('hit-combo');
   const speedValue = byId('speed');
   const bombCount = byId('bomb-count');
   const life = byId('life');
@@ -57,6 +59,15 @@ async function mountHoneyBeeGirl() {
     if (element.style.getPropertyValue('--health') !== value) element.style.setProperty('--health', value);
   }
 
+  function showCombo(element, chain, label) {
+    const visible = chain.count > 0 && game.elapsed <= chain.expires && !game.victory && !game.outcome;
+    if (element.hidden === visible) element.hidden = !visible;
+    if (visible && element.dataset.count !== String(chain.count)) {
+      element.dataset.count = String(chain.count);
+      setText(element, chain.count + ' ' + label + '  +' + chain.points.toLocaleString('en-US') + 'pts');
+    }
+  }
+
   function paint(slow) {
     const ready = introSteps > GO_STEPS;
     render.battle(game, {
@@ -67,6 +78,8 @@ async function mountHoneyBeeGirl() {
       turnRemaining: ready ? (introSteps - GO_STEPS) / TURN_STEPS : 0,
     });
     setText(scoreValue, padded(game.score));
+    showCombo(killCombo, game.killChain, 'KILL');
+    showCombo(hitCombo, game.hitChain, 'HIT');
     setText(bombCount, game.bombs);
     setText(speedValue, slow ? 'MOVE:SLOW' : 'MOVE:FAST');
     setText(lifeCount, 'HP ' + game.hp + ' / ' + START_LIFE);

@@ -40,8 +40,8 @@ const HoneyBeeGame = (() => {
       this.elapsed = 0;
       this.scroll = 0;
       this.score = 0;
-      this.killChain = { step: 0, expires: -1 };
-      this.hitChain = { step: 0, expires: -1 };
+      this.killChain = { count: 0, points: 0, expires: -1 };
+      this.hitChain = { count: 0, points: 0, expires: -1 };
       this.clearBonus = null;
       this.hp = START_LIFE;
       this.bombs = START_BOMBS;
@@ -111,9 +111,10 @@ const HoneyBeeGame = (() => {
     }
 
     awardCombo(chain, windowSeconds) {
-      chain.step = this.elapsed <= chain.expires ? Math.min(chain.step + 1, COMBO_POINTS.length - 1) : 0;
+      chain.count = this.elapsed <= chain.expires ? chain.count + 1 : 1;
+      chain.points = COMBO_POINTS[Math.min(chain.count, COMBO_POINTS.length) - 1];
       chain.expires = this.elapsed + windowSeconds;
-      this.score += COMBO_POINTS[chain.step];
+      this.score += chain.points;
     }
 
     bomb() {
