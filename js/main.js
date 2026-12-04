@@ -17,14 +17,12 @@ async function mountHoneyBeeGirl() {
   const hud = byId('hud');
   const bossHud = byId('boss-hud');
   const bossName = byId('boss-name');
-  const stageLabel = byId('stage-label');
   const controls = byId('controls');
   const start = byId('start');
   const gamepadStatus = byId('gamepad-status');
   const primary = byId('primary-action');
   const backTitle = byId('back-title');
   const scoreValue = byId('score');
-  const bestValue = byId('best');
   const speedValue = byId('speed');
   const bombCount = byId('bomb-count');
   const life = byId('life');
@@ -69,19 +67,19 @@ async function mountHoneyBeeGirl() {
       turnRemaining: ready ? (introSteps - GO_STEPS) / TURN_STEPS : 0,
     });
     setText(scoreValue, padded(game.score));
-    setText(bestValue, padded(Math.max(best, game.score)));
     setText(bombCount, game.bombs);
     setText(speedValue, slow ? 'MOVE:SLOW' : 'MOVE:FAST');
     setText(lifeCount, 'HP ' + game.hp + ' / ' + START_LIFE);
     setHealth(life, game.hp / START_LIFE);
-    if (bossHud.hidden !== !game.boss) bossHud.hidden = !game.boss;
-    if (stageLabel.hidden !== Boolean(game.boss)) stageLabel.hidden = Boolean(game.boss);
-    if (game.boss) {
+    const activeBoss = game.boss && game.boss.hp > 0 ? game.boss : null;
+    if ((activeBoss?.kind ?? null) !== shownBoss) {
+      shownBoss = activeBoss?.kind ?? null;
+      bossHud.setAttribute('aria-hidden', String(!activeBoss));
+      if (activeBoss) bossName.textContent = shownBoss === HORNET_QUEEN ? 'BOSS:HORNET QUEEN' : 'BOSS:FLOWER GUARD';
+      else setHealth(bossHp, 0);
+    }
+    if (activeBoss) {
       render.portrait(game.boss.kind, game.boss.age);
-      if (shownBoss !== game.boss.kind) {
-        shownBoss = game.boss.kind;
-        bossName.textContent = shownBoss === HORNET_QUEEN ? 'BOSS:HORNET QUEEN' : 'BOSS:FLOWER GUARD';
-      }
       setHealth(bossHp, Math.max(0, game.boss.hp / game.boss.maxHp));
     }
   }
@@ -126,6 +124,7 @@ async function mountHoneyBeeGirl() {
     title.hidden = overlay.hidden = true;
     canvas.hidden = backdrop.hidden = hud.hidden = controls.hidden = false;
     paint(false);
+    if (retry) bossHud.getAnimations().forEach(animation => animation.finish());
   }
 
   function pause() {

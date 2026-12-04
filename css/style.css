@@ -57,21 +57,14 @@ canvas, img, .meter, .honey-portrait { image-rendering: pixelated; }
 .top-hud {
   top: 0;
   height: 12.3%;
+  /* The portrait extends below the black band. Stow both above the field. */
+  transform: translateY(-32cqw);
+  transition: transform .72s cubic-bezier(.22,.68,.18,1);
 }
-
-.stage {
-  position: absolute;
-  top: 5cqw;
-  left: 4cqw;
-  right: 4cqw;
-  color: #ffde8e;
-  font-size: 3.5cqw;
-  font-weight: bold;
+.top-hud[aria-hidden="false"] { transform: translateY(0); }
+@media (prefers-reduced-motion: reduce) {
+  .top-hud { transition: none; }
 }
-
-.stage span { display: block; margin-top: 1.4cqw; color: #fff4d0; }
-.best { position: absolute; right: 10cqw; top: -2.2cqw; font-size: 2cqw; color: #ffe1a4; }
-#boss-hud { position: absolute; inset: 0; }
 .boss-name { position: absolute; bottom: 1.6cqw; left: 7.5cqw; font-size: 3.25cqw; white-space: nowrap; }
 .boss-portrait {
   position: absolute;
