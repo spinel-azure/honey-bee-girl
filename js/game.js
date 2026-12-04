@@ -56,6 +56,7 @@ const HoneyBeeGame = (() => {
       this.nextBoss = FLOWER_GUARD;
       this.bossDelay = 0;
       this.recovery = null;
+      this.specialBonusTimer = 0;
       this.victory = 0;
       this.wave = 0;
       this.shotTimer = 0;
@@ -326,6 +327,7 @@ const HoneyBeeGame = (() => {
     update(dt, input = {}) {
       if (this.outcome) return;
       this.advanceEffects(dt);
+      this.specialBonusTimer = Math.max(0, this.specialBonusTimer - dt);
       this.warning = Math.max(0, this.warning - dt);
       this.burst = Math.max(0, this.burst - dt);
       this.flash = Math.max(0, this.flash - dt);
@@ -349,7 +351,12 @@ const HoneyBeeGame = (() => {
         item.y += 90 * dt;
         item.x = item.origin + 40 * Math.sin(item.age * 2);
         if (overlaps(item, this.player, 32)) {
-          this.hp = Math.min(START_LIFE, this.hp + 5);
+          if (this.hp === START_LIFE) {
+            this.score += 50000;
+            this.specialBonusTimer = 2;
+          } else {
+            this.hp = Math.min(START_LIFE, this.hp + 5);
+          }
           this.recovery = null;
         } else if (item.y > HEIGHT + 28) this.recovery = null;
       }

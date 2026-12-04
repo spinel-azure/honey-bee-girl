@@ -282,6 +282,10 @@ const HoneyBeeRenderer = (() => {
         ctx.globalAlpha = 1;
       }
       if (game.burst > 0) announcement('HONEY BURST!', game.warning > 0 ? 459 : 410, '#fff0a5');
+      if (game.specialBonusTimer > 0) {
+        announcement('SPECIAL BONUS', HEIGHT / 2 + 30, '#ffdf8b', 28);
+        announcement('50,000pts', HEIGHT / 2 + 68, '#fff4d0', 25);
+      }
       if (introText) {
         announcement('STAGE01', HEIGHT / 2 - 94, '#ffdf8b', 22);
         announcement('FLOWER GARDEN', HEIGHT / 2 - 57, '#fff4d0', 29);

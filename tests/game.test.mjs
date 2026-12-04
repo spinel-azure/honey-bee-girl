@@ -6,6 +6,23 @@ const { Game, WIDTH, HEIGHT, TOP, BOTTOM, PLAYER_SIZE, BULLET_LIMIT, FLOWER_GUAR
 
 const STEP = 1 / 60;
 
+test('recovery awards the special bonus only when already at full health', () => {
+  for (const [hp, expectedHp, bonus] of [[10, 10, 50000], [9, 10, 0], [3, 8, 0]]) {
+    const game = new Game();
+    game.hp = hp;
+    game.score = 1200;
+    game.waveTimer = 10;
+    game.recovery = { origin: game.player.x, y: game.player.y, age: 0 };
+    game.update(STEP);
+    assert.equal(game.recovery, null);
+    assert.equal(game.hp, expectedHp);
+    assert.equal(game.specialBonusTimer > 0, bonus > 0);
+    tick(game, 121);
+    assert.equal(game.score, 1200 + bonus);
+    assert.equal(game.specialBonusTimer, 0);
+  }
+});
+
 test('kill and boss-hit chains climb independently, cap, and expire during play', () => {
   const game = new Game();
   game.elapsed = 33;
