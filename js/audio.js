@@ -2,6 +2,11 @@ function createHoneyBeeAudio() {
   const music = new Audio('./assets/bgm/garden_dash.mp3');
   music.loop = true;
   const clearMusic = new Audio('./assets/bgm/stage_clear_01.mp3');
+  const gameOverMusic = new Audio('./assets/bgm/game_over.mp3');
+  function stopJingle() {
+    clearMusic.pause();
+    gameOverMusic.pause();
+  }
   const settings = { bgm: { enabled: true, level: 1 }, se: { enabled: true, level: 2 } };
   try {
     const stored = JSON.parse(localStorage.getItem('honey-audio'));
@@ -74,8 +79,8 @@ function createHoneyBeeAudio() {
   }));
 
   function applyVolumes() {
-    music.volume = clearMusic.volume = settings.bgm.level / 10;
-    music.muted = clearMusic.muted = !settings.bgm.enabled || settings.bgm.level === 0;
+    music.volume = clearMusic.volume = gameOverMusic.volume = settings.bgm.level / 10;
+    music.muted = clearMusic.muted = gameOverMusic.muted = !settings.bgm.enabled || settings.bgm.level === 0;
     for (const [name, sound] of effects) {
       const level = volumes[name] * Math.sqrt(settings.se.level / 10);
       sound.volume = level;
@@ -94,14 +99,15 @@ function createHoneyBeeAudio() {
       applyVolumes();
       try { localStorage.setItem('honey-audio', JSON.stringify(settings)); } catch { /* Session only. */ }
     },
-    playClear() {
-      clearMusic.currentTime = 0;
-      if (settings.bgm.enabled) clearMusic.play().catch(() => {});
+    playResult(clear) {
+      const jingle = clear ? clearMusic : gameOverMusic;
+      jingle.currentTime = 0;
+      if (settings.bgm.enabled) jingle.play().catch(() => {});
     },
-    stopClear() { clearMusic.pause(); },
+    stopJingle,
     startMusic(restart) {
       prepareSounds();
-      clearMusic.pause();
+      stopJingle();
       if (restart) music.currentTime = 0;
       musicWanted = true;
       resumeMusic();

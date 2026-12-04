@@ -116,7 +116,7 @@ async function mountHoneyBeeGirl() {
 
   function showTitle(focus = start) {
     audio.play(['menu-cancel']);
-    audio.stopClear();
+    audio.stopJingle();
     screen = 'title';
     input.reset();
     overlay.hidden = hud.hidden = controls.hidden = canvas.hidden = backdrop.hidden = true;
@@ -161,7 +161,7 @@ async function mountHoneyBeeGirl() {
     input.reset();
     paint(false);
     const clear = game.outcome === 'clear';
-    if (clear) audio.playClear();
+    audio.playResult(clear);
     screen = overlay.dataset.screen = 'art';
     controls.hidden = true;
     overlay.hidden = resultArt.hidden = false;
