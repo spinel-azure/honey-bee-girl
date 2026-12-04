@@ -13,11 +13,16 @@ function createHoneyBeeGamepad(getGamepads = () => navigator.getGamepads?.()) {
   let previous = idle;
   let suspended = false;
 
-  function firstStandardPad() {
+  function firstPad() {
     try {
+      let unmapped = null;
       for (const pad of getGamepads() ?? []) {
-        if (pad?.connected && pad.mapping === 'standard') return pad;
+        if (!pad?.connected) continue;
+        if (pad.mapping === 'standard') return pad;
+        // Some USB/Bluetooth pads expose a conventional left stick without a mapping.
+        if (!unmapped && pad.mapping === '' && pad.axes.length >= 2 && pad.buttons.length >= 2) unmapped = pad;
       }
+      return unmapped;
     } catch {
       // The browser may restrict the API in this context.
     }
@@ -29,7 +34,7 @@ function createHoneyBeeGamepad(getGamepads = () => navigator.getGamepads?.()) {
       suspended = true;
       return idle;
     }
-    const pad = firstStandardPad();
+    const pad = firstPad();
     if (!pad) {
       previous = idle;
       suspended = false;

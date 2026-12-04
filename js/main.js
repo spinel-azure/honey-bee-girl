@@ -147,7 +147,9 @@ async function mountHoneyBeeGirl() {
     paint(false);
     const clear = game.outcome === 'clear';
     if (clear) audio.playClear();
-    const message = 'SCORE  ' + padded(game.score) + '\nBEST   ' + padded(best);
+    const bonus = clear ? 'HP × ' + game.hp + '   +' + game.clearBonus.life.toLocaleString('en-US')
+      + '\nBOMB × ' + game.bombs + '   +' + game.clearBonus.bomb.toLocaleString('en-US') + '\n\n' : '';
+    const message = bonus + 'SCORE  ' + padded(game.score) + '\nBEST   ' + padded(best);
     showPanel(game.outcome, clear ? 'STAGE CLEAR!' : 'GAME OVER', message, 'RETRY');
   }
 
@@ -195,7 +197,7 @@ async function mountHoneyBeeGirl() {
   }
   byId('help').addEventListener('click', () => showPanel(
     'help', 'HOW TO PLAY',
-    'PC　方向キー / WASD で移動\nShift で低速、X でボム、P / Esc でポーズ\n\nゲームパッド　左スティック / 十字キーで移動\nLB / L1 で低速、B / ○ でボム\nMenu / OPTIONS でポーズ、A / × で決定\n\nスマートフォン　指を動かした分だけ自機が移動します。\n指を止めると自機も停止します。\nSLOW で速度切替、BOMB でボム\n\nショットは自動で発射します。',
+    'PC　方向キー / WASD で移動\nShift で低速、X でボム、P / Esc でポーズ\n\nゲームパッド（スマホもUSB・Bluetooth対応）\n接続後、画面をタップしてパッドのボタンを押す\n左スティック / 十字キーで移動\nLB / L1 で低速、B / ○ でボム\nMenu / OPTIONS でポーズ、A / × で決定\n\nスマートフォン　指を動かした分だけ自機が移動します。\n指を止めると自機も停止します。\nSLOW で速度切替、BOMB でボム\n\nショットは自動で発射します。',
     'BACK',
   ));
   for (const row of byId('sound-options').querySelectorAll('.option-row')) {

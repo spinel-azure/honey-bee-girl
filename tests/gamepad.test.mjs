@@ -12,6 +12,24 @@ function fixture() {
   return { pad, controller: createGamepad(() => [null, pad]) };
 }
 
+test('discovers an unmapped controller after connection and prefers a standard pad', () => {
+  const raw = fixture().pad;
+  raw.mapping = '';
+  raw.axes[0] = 1;
+  raw.buttons[1].pressed = true;
+  const standard = fixture().pad;
+  const devices = [];
+  const controller = createGamepad(() => devices);
+  assert.equal(controller.poll().dx, 0);
+  devices.push(raw);
+  assert.equal(controller.poll().secondary, true);
+  assert.equal(controller.poll().dx, 1);
+  devices.push(standard);
+  assert.equal(controller.poll().dx, 0);
+  raw.connected = standard.connected = false;
+  assert.equal(controller.poll().dx, 0);
+});
+
 test('standard pad applies a stick dead zone, preserves analog speed and prioritizes the D-pad', () => {
   const { pad, controller } = fixture();
   pad.axes[0] = .1;

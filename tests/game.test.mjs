@@ -6,6 +6,21 @@ const { Game, WIDTH, HEIGHT, TOP, BOTTOM, PLAYER_SIZE, BULLET_LIMIT, FLOWER_GUAR
 
 const STEP = 1 / 60;
 
+test('stage clear awards remaining HP and bombs exactly once and resets for retry', () => {
+  for (const [hp, bombs] of [[1, 0], [6, 2], [10, 3]]) {
+    const game = new Game();
+    Object.assign(game, { hp, bombs, score: 15000, victory: STEP });
+    game.update(STEP);
+    assert.equal(game.outcome, 'clear');
+    assert.deepEqual(game.clearBonus, { life: hp * 2000, bomb: bombs * 10000 });
+    game.update(STEP);
+    assert.equal(game.score, 15000 + hp * 2000 + bombs * 10000);
+    game.reset();
+    assert.equal(game.score, 0);
+    assert.equal(game.clearBonus, null);
+  }
+});
+
 function tick(game, count, input) {
   for (let i = 0; i < count; i++) game.update(STEP, input);
 }

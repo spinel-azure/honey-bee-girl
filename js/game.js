@@ -39,6 +39,7 @@ const HoneyBeeGame = (() => {
       this.elapsed = 0;
       this.scroll = 0;
       this.score = 0;
+      this.clearBonus = null;
       this.hp = START_LIFE;
       this.bombs = START_BOMBS;
       this.player = { x: 270, y: 790, invincible: 0, lean: 0, horizontalMotion: 0 };
@@ -314,7 +315,11 @@ const HoneyBeeGame = (() => {
       this.flash = Math.max(0, this.flash - dt);
       if (this.victory > 0) {
         this.victory = Math.max(0, this.victory - dt);
-        if (this.victory === 0) this.outcome = 'clear';
+        if (this.victory === 0) {
+          this.clearBonus = { life: this.hp * 2000, bomb: this.bombs * 10000 };
+          this.score += this.clearBonus.life + this.clearBonus.bomb;
+          this.outcome = 'clear';
+        }
         return;
       }
       this.elapsed += dt;
