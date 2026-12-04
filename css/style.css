@@ -92,7 +92,7 @@ canvas, img, .meter, .honey-portrait { image-rendering: pixelated; }
 
 .pilot-data { position: absolute; inset: .6cqw 2.5cqw 0 36.5cqw; font-variant-numeric: tabular-nums; }
 .combo-readouts { position: absolute; bottom: 100%; left: 0; display: grid; justify-items: start; font: 2.65cqw/1.4 "THS VRAM", monospace; }
-.combo-readouts div { padding: 0 .5cqw; background: #221223da; color: #ffe69a; white-space: nowrap; }
+.combo-readouts div { padding: 0 .5cqw; color: #ffe69a; white-space: nowrap; }
 #hit-combo { color: #ffd1ec; }
 .score-row { font-size: 4cqw; line-height: 1.05; white-space: nowrap; }
 .pilot-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 3.15cqw; white-space: nowrap; }
