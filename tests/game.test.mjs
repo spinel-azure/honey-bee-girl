@@ -17,6 +17,8 @@ test('recovery awards the special bonus only when already at full health', () =>
     assert.equal(game.recovery, null);
     assert.equal(game.hp, expectedHp);
     assert.equal(game.specialBonusTimer > 0, bonus > 0);
+    assert.equal(game.sounds.has('special-bonus'), bonus > 0);
+    assert.equal(game.sounds.has('hp-recovery'), bonus === 0);
     tick(game, 121);
     assert.equal(game.score, 1200 + bonus);
     assert.equal(game.specialBonusTimer, 0);

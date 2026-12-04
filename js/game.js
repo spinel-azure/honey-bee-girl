@@ -341,7 +341,7 @@ const HoneyBeeGame = (() => {
         return;
       }
       this.elapsed += dt;
-      const speed = this.boss?.kind === HORNET_QUEEN ? 152 : 76;
+      const speed = this.boss?.kind === HORNET_QUEEN ? 190 : 76;
       this.scroll = (this.scroll + speed * dt) % TILE_HEIGHT;
       this.player.invincible = Math.max(0, this.player.invincible - dt);
       this.moveWithInput(dt, input);
@@ -354,8 +354,10 @@ const HoneyBeeGame = (() => {
           if (this.hp === START_LIFE) {
             this.score += 50000;
             this.specialBonusTimer = 2;
+            this.sounds.add('special-bonus');
           } else {
             this.hp = Math.min(START_LIFE, this.hp + 5);
+            this.sounds.add('hp-recovery');
           }
           this.recovery = null;
         } else if (item.y > HEIGHT + 28) this.recovery = null;
