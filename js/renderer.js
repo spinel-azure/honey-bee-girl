@@ -97,6 +97,20 @@ const HoneyBeeRenderer = (() => {
     const faces = gridFrames(faceSheet, 512);
     const items = gridFrames(itemSheet, 54);
     const gemSprite = rasterize(gemArt, [0, 0, gemArt.width, gemArt.height], 18, 18);
+    // Cache the narrow diagonal reflection inside the original silhouette.
+    const gemGlints = Array.from({ length: 8 }, (_, step) => {
+      const frame = rasterize(gemSprite, [0, 0, 18, 18], 18, 18);
+      const brush = frame.getContext('2d');
+      brush.globalCompositeOperation = 'source-atop';
+      for (let y = 0; y < 18; y++) {
+        const x = step * 4 - Math.floor(y / 2);
+        brush.fillStyle = '#fff8c866';
+        brush.fillRect(x - 1, y, 4, 1);
+        brush.fillStyle = '#fffff5db';
+        brush.fillRect(x, y, 2, 1);
+      }
+      return frame;
+    });
     const blasts = BLAST.map(source => rasterize(effectSheet, source, 180, 180, centered(source, 180, 180 / Math.max(source[2], source[3]))));
     const background = rasterize(garden, [0, 342, garden.width, 1098], WIDTH, TILE_HEIGHT);
     // Paint enough repeats to cover the field throughout a whole scroll cycle.
@@ -216,7 +230,11 @@ const HoneyBeeRenderer = (() => {
       drawBlink(animationTime);
       renderBackground(game.scroll);
       ctx.clearRect(0, 0, WIDTH, HEIGHT);
-      for (const gem of game.gems) sprite(gemSprite, gem.x, gem.y, gemSprite.width);
+      for (const gem of game.gems) {
+        const phase = (gem.age / 1.5 + gem.glintPhase) % 1;
+        const frame = reducedMotion.matches ? gemGlints[2] : gemGlints[Math.floor(phase * 32)] || gemSprite;
+        sprite(frame, gem.x, gem.y, gemSprite.width);
+      }
       if (game.recovery) {
         const { age, x, y } = game.recovery;
         ctx.save();

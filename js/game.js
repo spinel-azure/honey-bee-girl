@@ -277,7 +277,7 @@ const HoneyBeeGame = (() => {
         const angle = rotation + i * TAU / count;
         const speed = random(95, 290);
         this.gems.push({ x: enemy.x, y: enemy.y, vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed, age: 0, attracted: false });
+          vy: Math.sin(angle) * speed, age: 0, glintPhase: angle / TAU, attracted: false });
       }
     }
 
