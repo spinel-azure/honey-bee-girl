@@ -163,6 +163,29 @@ function createHoneyBeeAudio() {
   applyVolumes();
   return {
     settings,
+    startSelection(seconds) {
+      prepareSounds();
+      musicWanted = true;
+      music.loop = false;
+      music.src = './assets/bgm/honey_select.mp3';
+      music.preservesPitch = true;
+      music.onloadedmetadata = () => {
+        if (Number.isFinite(music.duration) && music.duration > 0) music.playbackRate = music.duration / seconds;
+      };
+      setMusicLevel();
+      resumeMusic();
+    },
+    selectionVisibility(hidden) {
+      musicWanted = !hidden;
+      if (hidden) music.pause();
+      else resumeMusic();
+    },
+    stopSelection() {
+      musicWanted = false;
+      music.onloadedmetadata = null;
+      music.pause();
+      music.playbackRate = 1;
+    },
     async playRanking(elapsed) {
       if (!rankingWanted) {
         music.src = "./assets/bgm/ranking.mp3";

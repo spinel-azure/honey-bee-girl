@@ -321,7 +321,12 @@ async function mountHoneyBeeGirl() {
     onBomb: useBomb,
   });
 
-  start.addEventListener('click', () => play(true));
+  const picker = createCharacterSelect(byId('character-select'), titleHoney, audio, () => play(true), () => showTitle());
+  start.addEventListener('click', () => {
+    screen = 'select';
+    title.hidden = true;
+    picker.open();
+  });
   for (const menu of [title, overlay]) {
     menu.addEventListener('pointerover', event => {
       const button = event.target.closest('button:enabled');
@@ -394,6 +399,10 @@ async function mountHoneyBeeGirl() {
     const horizontal = Math.abs(pad.dx) > .6 ? Math.sign(pad.dx) : 0;
     const stepX = horizontal !== previousHorizontal ? horizontal : 0;
     previousHorizontal = horizontal;
+    if (screen === 'select') {
+      picker.pad(stepX, pad);
+      return;
+    }
     if (screen === 'defeat') {
       if (pad.confirm) advanceDefeat(DEFEAT_TIMING.ready);
       return;
@@ -496,6 +505,9 @@ async function mountHoneyBeeGirl() {
         ? Math.max(defeatTime, DEFEAT_TIMING.sound + position)
         : defeatTime + delta;
       advanceDefeat(next);
+    } else if (screen === 'select') {
+      render.title(now / 1000);
+      picker.tick(document.hidden ? 0 : delta);
     } else if (screen === 'title' && !attract.active) {
       render.title(now / 1000);
     }

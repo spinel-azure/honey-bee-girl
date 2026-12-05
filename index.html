@@ -15,6 +15,7 @@
   <script defer src="./js/name-entry.js"></script>
   <script defer src="./js/attract.js"></script>
   <script defer src="./js/game-over.js"></script>
+  <script defer src="./js/character-select.js"></script>
   <script defer src="./js/main.js"></script>
 </head>
 <body>
@@ -67,6 +68,20 @@
       <footer class="credits"><span>© 2026 Spinel azure</span></footer>
     </section>
 
+    <section id="character-select" aria-label="SELECT YOUR GIRL!" hidden>
+      <button type="button" class="girl-card honey" aria-label="ハニーちゃんを選択">
+        <span class="girl-portrait"></span><span class="girl-name">HONEY-chan</span><span class="girl-type">Balanced</span>
+      </button>
+      <button type="button" class="girl-card sister" aria-label="ハニーシスター、近日登場" aria-disabled="true">
+        <span class="girl-portrait"><img src="./assets/images/avif/honey_sister_01.avif" alt=""><b>COMING SOON</b></span>
+        <span class="girl-name">HONEY SISTER</span><span class="girl-type">High Speed</span>
+      </button>
+      <img class="select-icon" src="./assets/images/avif/select_icon.avif" alt="1P">
+      <div class="select-prompt"><span id="select-message">SELECT HONEY</span>
+        <div id="select-choices" hidden><button type="button">YES</button><button type="button">NO</button></div>
+      </div>
+      <div class="select-time">TIME : <span>30</span></div>
+    </section>
     <canvas id="ranking-screen" width="540" height="960" aria-label="スコアランキング" hidden></canvas>
     <button id="ranking-sound" type="button" hidden>♪ ランキング曲を再生</button>
     <section id="name-entry" aria-labelledby="entry-title" hidden>
