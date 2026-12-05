@@ -379,7 +379,7 @@ async function mountHoneyBeeGirl() {
         e.preventDefault(); e.stopImmediatePropagation(); return;
       }
       if (attract.active) {
-        if (type === 'pointermove' || type === 'keyup') return;
+        if (type === 'pointermove' || type === 'keyup' || type === 'wheel') return;
         leaveRanking();
         swallowClick = type === 'pointerdown';
         if (type === 'keydown') swallowedKey = e.key;

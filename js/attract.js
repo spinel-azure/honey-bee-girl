@@ -29,7 +29,7 @@ const HbgRanking = (() => {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let world = [], updated = '---', board = -1, time = 0, rows = [], last = -1;
     let fadeIn = 0;
-    let boardSeconds = RANKING_SECONDS / titles.length;
+    const boardSeconds = RANKING_SECONDS / titles.length;
     if (location.protocol !== 'file:') fetch('./ranking.json', {cache:'no-cache'}).then(r => {
       if (!r.ok) throw Error();
       return r.json();
@@ -179,16 +179,11 @@ const HbgRanking = (() => {
           fadeIn=Math.max(0,fadeIn-dt);
           const opacity=clamp(Math.min((TITLE_SECONDS-time)/FADE,1-fadeIn/FADE));
           title.style.opacity=opacity===1?'':String(opacity);
-          if(time>=TITLE_SECONDS){boardSeconds=RANKING_SECONDS/titles.length;enter(0);}
+          if(time>=TITLE_SECONDS)enter(0);
         }else{
-          const track=current==='ranking' ? tracks.ranking : null;
-          const synced=track && Number.isFinite(track.duration) && track.duration>0 && (!track.paused || track.ended);
-          let elapsed=board*boardSeconds+time;
-          if(synced){
-            boardSeconds=track.duration/titles.length;
-            // A delayed audio start must not replay landing cues already shown.
-            elapsed=track.ended ? track.duration : Math.max(board*boardSeconds+last,track.currentTime);
-          }
+          // Keep the four boards on the soundtrack's measured 71.56-second schedule.
+          // Media state can be stale while a mobile browser starts or resumes playback.
+          const elapsed=board*boardSeconds+time;
           const next=Math.floor(elapsed/boardSeconds);
           if(next>=titles.length){exit();title.style.opacity='0';return;}
           if(next!==board){audio.stopRankingEffects();enter(next);}
