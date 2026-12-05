@@ -1,5 +1,53 @@
+function createSisterSilhouette(canvas) {
+  const ctx = canvas.getContext('2d');
+  const sheet = new Image();
+  const poses = [];
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const wings = new Path2D();
+  // Limit the quick changes to the wings outside the shoulders and waist.
+  wings.moveTo(0,243); wings.lineTo(157,277); wings.lineTo(158,359);
+  wings.lineTo(110,442); wings.lineTo(0,454); wings.closePath();
+  wings.moveTo(357,287); wings.lineTo(512,234); wings.lineTo(512,455);
+  wings.lineTo(389,448); wings.lineTo(331,365); wings.closePath();
+  sheet.onload = () => {
+    const offsets = [[0,0],[3,-6],[4,-11],[3,-8],[3,-2],[1,2]];
+    offsets.forEach(([dx,dy],i) => {
+      const cel = document.createElement('canvas');
+      cel.width = cel.height = 512;
+      const p = cel.getContext('2d');
+      p.drawImage(sheet,i%3*512,Math.floor(i/3)*512,512,512,-dx,-dy,512,512);
+      p.globalCompositeOperation = 'source-in';
+      p.fillRect(0,0,512,512);
+      poses.push(cel);
+    });
+  };
+  sheet.src = './assets/images/avif/honey_sister_02.avif';
+  let lastTick = -1;
+  return elapsed => {
+    const tick = reduced.matches ? 0 : Math.floor(elapsed*30);
+    if (!poses.length || tick === lastTick) return;
+    lastTick = tick;
+    const time = tick/30, phase = time*2*Math.PI/2.8;
+    const wing = poses[Math.floor(time/.055)%6];
+    ctx.clearRect(0,0,512,512);
+    ctx.save();
+    ctx.translate(0,Math.round(3*Math.sin(phase)));
+    // Piecewise stretches meet at the same boundary so the silhouette stays solid.
+    const head = 90 + 4*Math.sin(phase-.45);
+    const chest = 345 + 3*Math.sin(phase-.65);
+    ctx.drawImage(poses[0],0,0,512,90,0,0,512,head);
+    ctx.drawImage(poses[0],0,90,512,195,0,head,512,285-head);
+    ctx.drawImage(poses[0],0,285,512,60,0,285,512,chest-285);
+    ctx.drawImage(poses[0],0,345,512,167,0,chest,512,512-chest);
+    ctx.clip(wings);
+    ctx.clearRect(0,0,512,512);
+    ctx.drawImage(wing,0,0);
+    ctx.restore();
+  };
+}
 function createCharacterSelect(root, portrait, audio, startGame, backToTitle) {
   const limit = 30;
+  const drawSister = createSisterSilhouette(root.querySelector('.sister-motion'));
   const cards = [...root.querySelectorAll('.girl-card')];
   const choices = root.querySelector('#select-choices');
   const [yes,no] = choices.querySelectorAll('button');
@@ -114,6 +162,7 @@ function createCharacterSelect(root, portrait, audio, startGame, backToTitle) {
     },
     tick(dt) {
       remaining = Math.max(0,remaining-dt);
+      drawSister(limit - remaining);
       const value = String(Math.ceil(remaining));
       if (clock.textContent !== value) clock.textContent = value;
       if (remaining === 0) finish(startGame);
