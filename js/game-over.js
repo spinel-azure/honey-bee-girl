@@ -18,9 +18,42 @@ async function createGameOverScene(canvas) {
     c.getContext('2d').imageSmoothingEnabled = false;
     return c;
   }
+  // Hold the ink and shading of the body still. The six drawings vary slightly
+  // even where nothing moves; swapping the entire cel makes those details crawl.
   const poses = Array.from({length: 6}, (_, i) => {
-    const c = surface(512, 512);
-    c.getContext('2d').drawImage(queen, i % 3 * 512, Math.floor(i / 3) * 512, 512, 512, 0, 0, 512, 512);
+    const c = surface(512, 512), p = c.getContext('2d');
+    p.drawImage(queen, 0, 0, 512, 512, 0, 0, 512, 512);
+    const moving = new Path2D();
+    moving.rect(145, 0, 264, 53); // antenna tips and crown
+    moving.rect(334, 40, 89, 67);
+    for (const outline of [
+      [[0,130],[97,130],[101,222],[125,228],[146,268],[152,292],[112,325],[105,374],[0,374]],
+      [[402,122],[512,122],[512,375],[395,375],[389,302],[390,254],[395,235]]
+    ]) {
+      moving.moveTo(...outline[0]);
+      for (const point of outline.slice(1)) moving.lineTo(...point);
+      moving.closePath();
+    }
+    if (i === 2) moving.ellipse(283,118,35,22,.35,0,2*Math.PI);
+    p.save(); p.clip(moving); p.clearRect(0,0,512,512);
+    p.drawImage(queen, i%3*512, Math.floor(i/3)*512,512,512,0,0,512,512);
+    p.restore();
+    return c;
+  });
+
+  // Precompute a small elastic patch from the fixed torso. Both the sides
+  // and its top/bottom stay pinned, so the necklace and waist keep their shape.
+  const chest = { x:209, y:194, w:124, h:75 };
+  const chestFrames = Array.from({length: 11}, (_, i) => {
+    const {x,y,w,h}=chest, c=surface(w,h), p=c.getContext('2d');
+    p.imageSmoothingEnabled=true;
+    const middle=40;
+    for(let col=0; col<w; col+=2) {
+      const weight=Math.sin(Math.PI*(col+1)/w)**2;
+      const seam=middle+(i-5)*weight;
+      p.drawImage(poses[0],x+col,y,2,middle,col,0,2,seam);
+      p.drawImage(poses[0],x+col,y+middle,2,h-middle,col,seam,2,h-seam);
+    }
     return c;
   });
   // Masks are in a 600px-wide reference space on the supplied three-hornet sheet.
@@ -48,8 +81,8 @@ async function createGameOverScene(canvas) {
       const c=surface(g.size,g.size), p=c.getContext('2d'), k=g.size/(Math.max(w,h)+28);
       p.translate(g.size/2,g.size/2); p.scale(k,k); p.translate(-w/2,-h/2);
       p.save(); p.translate(ox,oy);
-      p.rotate(Math.sin(i*tau/8)*.16*(g===guards[1]?-1:1));
-      p.scale(1,.75+.25*Math.cos(i*tau/8)); p.drawImage(wing,-ox,-oy); p.restore();
+      p.rotate(Math.sin(i*tau/8)*.10*(g===guards[1]?-1:1));
+      p.scale(1,.82+.16*Math.cos(i*tau/8)); p.drawImage(wing,-ox,-oy); p.restore();
       p.drawImage(body,0,0);
       return c;
     });
@@ -68,12 +101,16 @@ async function createGameOverScene(canvas) {
         const phase=g.phase*tau/.24;
         const x=Math.round(g.x+g.ax*Math.sin(tau*age/g.px+phase)-g.size/2);
         const y=Math.round(g.y+g.ay*Math.sin(tau*age/g.py+phase)-g.size/2);
-        ctx.drawImage(g.frames[Math.floor((age+g.phase)/.03)%8],x,y);
+        ctx.drawImage(g.frames[Math.floor((age+g.phase)/.011)%8],x,y);
       };
       guard(guards[0]); guard(guards[1]);
       if(age>=blinkAt+.1) blinkAt=age+2+Math.random()*2;
       const frame=age>=blinkAt ? 2 : open[Math.floor(age/.11)%open.length];
-      ctx.drawImage(poses[frame],-1,Math.round(231+8*Math.sin(age*tau/2.4)),542,542);
+      const qx=14, qy=Math.round(246+8*Math.sin(age*tau/2.4));
+      ctx.drawImage(poses[frame],qx,qy);
+      const beat=age*tau/(open.length*.11)-.65;
+      const bounce=Math.round(3.8*Math.sin(beat)+1.2*Math.sin(2*beat-.5));
+      ctx.drawImage(chestFrames[bounce+5],qx+chest.x,qy+chest.y);
       guard(guards[2]);
       ctx.globalAlpha=Math.max(1-clamp(age/.8),clamp((t-6.5)/2));
       ctx.fillRect(0,0,540,960); ctx.globalAlpha=1;
