@@ -84,14 +84,17 @@
           <div class="option-row" data-channel="bgm"><button class="toggle">BGM ON</button><button data-delta="-1" aria-label="BGM音量を下げる">−</button><output></output><button data-delta="1" aria-label="BGM音量を上げる">＋</button></div>
           <div class="option-row" data-channel="se"><button class="toggle">SE ON</button><button data-delta="-1" aria-label="SE音量を下げる">−</button><output></output><button data-delta="1" aria-label="SE音量を上げる">＋</button></div>
         </div>
-        <div id="share-form" hidden>
-          <span id="share-record"></span>
-          <label for="share-code">SCORE SHARE CODE</label>
-          <div id="share-output"><input id="share-code" aria-label="スコアシェアコード" readonly><button id="share-copy" type="button">コピー</button></div>
-          <span id="share-status" role="status"></span>
-        </div>
+        <span id="share-record"></span>
         <button id="primary-action" class="primary" type="button"></button>
         <button id="back-title" type="button">TITLE</button>
+        <div id="share-form" hidden>
+          <div id="share-output">
+            <label for="share-code">登録用管理コード</label>
+            <input id="share-code" readonly size="13" spellcheck="false">
+            <button id="share-copy" type="button" aria-label="登録用管理コードをコピー">コピー</button>
+          </div>
+          <span id="share-status" role="status"></span>
+        </div>
       </div>
     </section>
   </main>
