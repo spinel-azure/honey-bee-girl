@@ -1,3 +1,4 @@
+const DEFEAT_TIMING = Object.freeze({ fade: 7, impact: 9, ready: 9.5 });
 async function createGameOverScene(canvas) {
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
@@ -95,7 +96,7 @@ async function createGameOverScene(canvas) {
     ctx.globalAlpha=1;
     if (t<.8) return;
     const age=t-.8;
-    if(t<8.5) {
+    if(t<DEFEAT_TIMING.impact) {
       ctx.drawImage(bg,0,0,540,960);
       const guard = g => {
         const phase=g.phase*tau/.24;
@@ -106,18 +107,29 @@ async function createGameOverScene(canvas) {
       guard(guards[0]); guard(guards[1]);
       if(age>=blinkAt+.1) blinkAt=age+2+Math.random()*2;
       const frame=age>=blinkAt ? 2 : open[Math.floor(age/.11)%open.length];
-      const qx=14, qy=Math.round(246+8*Math.sin(age*tau/2.4));
-      ctx.drawImage(poses[frame],qx,qy);
-      const beat=age*tau/(open.length*.11)-.65;
-      const bounce=Math.round(3.8*Math.sin(beat)+1.2*Math.sin(2*beat-.5));
-      ctx.drawImage(chestFrames[bounce+5],qx+chest.x,qy+chest.y);
+      const phase=age*tau/2.4;
+      const bodyY=8*Math.sin(phase);
+      // Relative displacement: the chest follows the same float about 0.19s later.
+      const lag=8*Math.sin(phase-.50)-bodyY;
+      const bounce=Math.round(lag+.95*Math.sin(2*phase-.9));
+      ctx.save();
+      ctx.translate(-1,Math.round(231+bodyY));
+      ctx.scale(542/512,542/512);
+      ctx.imageSmoothingEnabled=true;
+      ctx.drawImage(poses[frame],0,0);
+      ctx.drawImage(chestFrames[bounce+5],chest.x,chest.y);
+      ctx.restore();
       guard(guards[2]);
-      ctx.globalAlpha=Math.max(1-clamp(age/.8),clamp((t-6.5)/2));
+      ctx.globalAlpha=Math.max(1-clamp(age/.8),clamp((t-DEFEAT_TIMING.fade)/(DEFEAT_TIMING.impact-DEFEAT_TIMING.fade)));
       ctx.fillRect(0,0,540,960); ctx.globalAlpha=1;
     }
     if(t>=1.6) {
       const h=Math.round(494*logo.height/logo.width);
-      const y=-h+(h+22)*ease((t-1.6)/1.2)+285*ease((t-6.5)/2);
+      const dropStart=DEFEAT_TIMING.impact-.18;
+      const drift=clamp((t-DEFEAT_TIMING.fade)/(dropStart-DEFEAT_TIMING.fade));
+      const drop=clamp((t-dropStart)/(DEFEAT_TIMING.impact-dropStart));
+      const centerTop=(960-h)/2;
+      const y=-h+(h+22)*ease((t-1.6)/1.2)+95*drift**2+(centerTop-117)*drop**2;
       ctx.drawImage(logo,23,Math.round(y),494,h);
     }
   }

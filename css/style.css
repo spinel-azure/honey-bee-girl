@@ -261,7 +261,7 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 #overlay[data-screen^="defeat"] #defeat-scene { display: block; }
 #overlay[data-screen="defeat"] .panel { display: none; }
 #overlay:is([data-screen="defeat-menu"],[data-screen="defeat-ready"]) .panel {
-  position: absolute; top: 57%; width: 65%; padding: 0; gap: 1cqw;
+  position: absolute; top: 64%; width: 65%; padding: 0; gap: 1cqw;
   border: 0; box-shadow: none; background: transparent; opacity: var(--menu-opacity, 1);
 }
 #overlay[data-screen^="defeat"] .panel > :not(#primary-action):not(#back-title) { display: none; }

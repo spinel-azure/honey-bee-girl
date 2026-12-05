@@ -254,20 +254,20 @@ async function mountHoneyBeeGirl() {
   }
 
   function advanceDefeat(t) {
-    defeatTime = Math.min(9, t);
+    defeatTime = Math.min(DEFEAT_TIMING.ready, t);
     if (defeatTime < .8) audio.fadeDefeat(1 - defeatTime / .8);
     else if (!defeatSound) {
       defeatSound = true;
       audio.playResult(false);
     }
     defeatScene.draw(defeatTime);
-    if (defeatTime >= 8.5) {
+    if (defeatTime >= DEFEAT_TIMING.impact) {
       primary.textContent = 'RETRY';
       backTitle.hidden = false;
-      overlay.style.setProperty('--menu-opacity', Math.min(1,(defeatTime-8.5)*2));
+      overlay.style.setProperty('--menu-opacity', Math.min(1,(defeatTime-DEFEAT_TIMING.impact)/(DEFEAT_TIMING.ready-DEFEAT_TIMING.impact)));
       overlay.dataset.screen = 'defeat-menu';
     }
-    if (defeatTime === 9) {
+    if (defeatTime === DEFEAT_TIMING.ready) {
       screen = overlay.dataset.screen = 'defeat-ready';
       resultInputsAfter = performance.now() + 180;
       primary.focus({preventScroll:true});
@@ -276,12 +276,12 @@ async function mountHoneyBeeGirl() {
   overlay.addEventListener('click', event => {
     if (screen !== 'defeat') return;
     event.stopImmediatePropagation();
-    advanceDefeat(9);
+    advanceDefeat(DEFEAT_TIMING.ready);
   }, true);
   window.addEventListener('keydown', event => {
     if (screen === 'defeat' && event.key === 'Enter') {
       event.preventDefault();
-      if (!event.repeat) advanceDefeat(9);
+      if (!event.repeat) advanceDefeat(DEFEAT_TIMING.ready);
     } else if (screen === 'defeat-ready') {
       if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
         event.preventDefault();
@@ -392,7 +392,7 @@ async function mountHoneyBeeGirl() {
     const stepX = horizontal !== previousHorizontal ? horizontal : 0;
     previousHorizontal = horizontal;
     if (screen === 'defeat') {
-      if (pad.confirm) advanceDefeat(9);
+      if (pad.confirm) advanceDefeat(DEFEAT_TIMING.ready);
       return;
     }
     if (screen === 'entry') {
