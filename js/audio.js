@@ -87,6 +87,12 @@ function createHoneyBeeAudio() {
     'hp-recovery': .46,
     'special-bonus': .53,
     'gem-pickup': .42,
+    'rank-tick': .20,
+    'rank-buzz': .17,
+    'rank-pop': .25,
+    'rank-third': .28,
+    'rank-second': .29,
+    'rank-first': .32,
   };
   const effects = new Map(Object.entries(volumes).map(([name, volume]) => {
     const sound = new Audio('./assets/se/' + name + '.wav');
@@ -154,6 +160,13 @@ function createHoneyBeeAudio() {
   applyVolumes();
   return {
     settings,
+    stopRankingEffects() {
+      for (const [name, sound] of effects) {
+        if (!name.startsWith('rank-')) continue;
+        voices.get(name)?.source.stop();
+        sound.pause();
+      }
+    },
     adjust(channel, delta) {
       const option = settings[channel];
       if (delta === 0) option.enabled = !option.enabled;

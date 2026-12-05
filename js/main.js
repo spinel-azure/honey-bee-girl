@@ -22,6 +22,52 @@ async function mountHoneyBeeGirl() {
   const gamepadStatus = byId('gamepad-status');
   const primary = byId('primary-action');
   const resultArt = byId('result-art');
+  const shareForm = byId('share-form');
+  const shareCode = byId('share-code');
+  const shareStatus = byId('share-status');
+  let clearRecord;
+  let resultInputsAfter = 0;
+  let previousName = '';
+  try {
+    const saved = localStorage.getItem('hbg-player-name') || '';
+    if (/^[A-Z0-9.@]{1,3}$/.test(saved)) previousName = saved;
+  } catch { /* Optional persistence. */ }
+  const attract = HbgRanking.create(byId('ranking-screen'), audio);
+
+  function resetCode() {
+    byId('share-output').hidden = true;
+    shareCode.value = '';
+    shareStatus.textContent = '';
+  }
+  const entry = createNameEntry(byId('name-entry'), audio, name => {
+    if (screen !== 'entry' || !clearRecord) return;
+    previousName = name;
+    try { localStorage.setItem('hbg-player-name', name); } catch { /* Session only. */ }
+    const record = { ...clearRecord, name };
+    try {
+      shareCode.value = HbgScoreCode.encode(record);
+      byId('share-output').hidden = false;
+      byId('share-record').textContent = name + '  /  ' + HbgScoreCode.decode(shareCode.value).jst + ' JST';
+      shareStatus.textContent = '';
+    } catch (error) {
+      resetCode();
+      byId('share-record').textContent = name;
+      shareStatus.textContent = error.message;
+    }
+    if (!HbgRanking.save({ ...record, code: shareCode.value })) shareStatus.textContent += ' 自己記録を保存できませんでした。';
+    resultInputsAfter = performance.now() + 300;
+    showResult();
+  });
+  byId('share-copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(shareCode.value);
+      shareStatus.textContent = 'コピーしました。';
+    } catch {
+      shareCode.focus();
+      shareCode.select();
+      shareStatus.textContent = document.execCommand?.('copy') ? 'コピーしました。' : '選択したコードをコピーしてください。';
+    }
+  });
   const backTitle = byId('back-title');
   const scoreValue = byId('score');
   const killCombo = byId('kill-combo');
@@ -100,6 +146,7 @@ async function mountHoneyBeeGirl() {
 
   function showPanel(kind, heading, message, action) {
     overlay.dataset.screen = kind;
+    shareForm.hidden = kind !== 'clear';
     resultArt.hidden = true;
     screen = kind;
     overlay.hidden = false;
@@ -151,6 +198,10 @@ async function mountHoneyBeeGirl() {
   }
 
   function finish() {
+    const record = { score: game.score, characterId: 0, timestamp: Date.now() };
+    clearRecord = game.outcome === 'clear' ? record : null;
+    if (!clearRecord) HbgRanking.save({ ...record, name: previousName || '---', code: '' });
+    resetCode();
     audio.pauseMusic();
     best = Math.max(best, game.score);
     try {
@@ -167,18 +218,26 @@ async function mountHoneyBeeGirl() {
     overlay.hidden = resultArt.hidden = false;
     byId('overlay-heading').textContent = clear ? 'STAGE CLEAR!' : 'GAME OVER';
     const illustration = resultArt.querySelector('img');
+    resultArt.querySelector('span').textContent = clear ? '名前を入力' : 'スコアを見る';
     illustration.alt = clear ? 'ステージクリア！ ハニービー姉妹からのありがとう' : 'ゲームオーバー';
     illustration.src = './assets/images/avif/' + (clear ? 'demo_ending.avif' : 'gameover.avif');
     resultArt.focus();
   }
 
   resultArt.addEventListener('click', () => {
+    if (!clearRecord) return showResult();
+    screen = 'entry';
+    overlay.hidden = true;
+    entry.open(previousName);
+  });
+
+  function showResult() {
     const clear = game.outcome === 'clear';
     const bonus = clear ? 'HP × ' + game.hp + '   +' + game.clearBonus.life.toLocaleString('en-US')
       + '\nBOMB × ' + game.bombs + '   +' + game.clearBonus.bomb.toLocaleString('en-US') + '\n\n' : '';
     const message = bonus + 'SCORE  ' + padded(game.score) + '\nBEST   ' + padded(best);
     showPanel(game.outcome, clear ? 'STAGE CLEAR!' : 'GAME OVER', message, 'RETRY');
-  });
+  }
 
   function useBomb() {
     if (screen === 'play' && introSteps === 0) game.bomb();
@@ -248,8 +307,11 @@ async function mountHoneyBeeGirl() {
     showPanel('options', 'OPTION', '', 'BACK');
     byId('sound-options').querySelector('button').focus();
   });
-  backTitle.addEventListener('click', () => showTitle());
+  backTitle.addEventListener('click', () => {
+    if (performance.now() >= resultInputsAfter) showTitle();
+  });
   primary.addEventListener('click', () => {
+    if (performance.now() < resultInputsAfter) return;
     if (screen === 'help') showTitle(byId('help'));
     else if (screen === 'options') showTitle(byId('options'));
     else play(screen !== 'pause');
@@ -267,7 +329,21 @@ async function mountHoneyBeeGirl() {
     return button;
   }
 
+  let previousHorizontal = 0;
   function handleGamepad(pad) {
+    const horizontal = Math.abs(pad.dx) > .6 ? Math.sign(pad.dx) : 0;
+    const stepX = horizontal !== previousHorizontal ? horizontal : 0;
+    previousHorizontal = horizontal;
+    if (screen === 'entry') {
+      if (pad.confirm) entry.confirm();
+      else if (pad.secondary) entry.del();
+      else if (stepX || pad.menuStep) entry.move(stepX, stepX ? 0 : pad.menuStep);
+      return;
+    }
+    if (screen === 'title' && (pad.dx || pad.dy || pad.slow || pad.pause || pad.secondary || pad.confirm)) {
+      if (attract.active) { leaveRanking(); gamepad.suspend(); return; }
+      attract.reset();
+    }
     if (screen === 'play') {
       if (pad.pause) {
         pause();
@@ -282,9 +358,36 @@ async function mountHoneyBeeGirl() {
     else if (pad.secondary && screen === 'options') showTitle(byId('options'));
     else if (pad.confirm) {
       selectMenuButton()?.click();
-      if (screen !== 'play') selectMenuButton();
+      if (screen !== 'play' && screen !== 'entry') selectMenuButton();
     } else if (pad.menuStep) selectMenuButton(pad.menuStep);
   }
+
+  function leaveRanking() {
+    attract.exit();
+    title.inert = false;
+    start.focus({preventScroll:true});
+  }
+  let swallowClick = false, swallowedKey = '';
+  for (const type of ['keydown','keyup','pointerdown','click','pointermove','wheel']) {
+    window.addEventListener(type, e => {
+      if (screen !== 'title') return;
+      if (type === 'pointerdown' || type === 'keydown') swallowClick = false;
+      if (type === 'keyup' && e.key === swallowedKey) {
+        swallowedKey = ''; e.preventDefault(); e.stopImmediatePropagation(); return;
+      }
+      if ((type === 'click' && swallowClick) || (type === 'keydown' && e.repeat && e.key === swallowedKey)) {
+        e.preventDefault(); e.stopImmediatePropagation(); return;
+      }
+      if (attract.active) {
+        if (type === 'pointermove' || type === 'keyup') return;
+        leaveRanking();
+        swallowClick = type === 'pointerdown';
+        if (type === 'keydown') swallowedKey = e.key;
+        e.preventDefault(); e.stopImmediatePropagation();
+      } else attract.reset();
+    }, true);
+  }
+  document.addEventListener('visibilitychange', () => { last = performance.now(); });
 
   function frame(now) {
     const delta = Math.max(0, (now - last) / 1000);
@@ -293,6 +396,8 @@ async function mountHoneyBeeGirl() {
     const pad = gamepad.poll(document.hasFocus());
     if (gamepadStatus.hidden === gamepad.connected) gamepadStatus.hidden = !gamepad.connected;
     handleGamepad(pad);
+    attract.tick(Math.min(delta,.25),screen === 'title',title);
+    if (screen === 'title') title.inert = attract.active;
     if (screen === 'play') {
       // Catch up after short stalls without simulating a long backlog.
       if (wasPlaying) accumulator += Math.min(delta, .1);
@@ -317,7 +422,7 @@ async function mountHoneyBeeGirl() {
       game.sounds.clear();
       if (game.outcome) finish();
       else paint(movement.slow);
-    } else if (screen === 'title') {
+    } else if (screen === 'title' && !attract.active) {
       render.title(now / 1000);
     }
     requestAnimationFrame(frame);

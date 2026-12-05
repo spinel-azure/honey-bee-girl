@@ -11,6 +11,9 @@
   <script defer src="./js/gamepad.js"></script>
   <script defer src="./js/audio.js"></script>
   <script defer src="./js/renderer.js"></script>
+  <script defer src="./js/score-code.js"></script>
+  <script defer src="./js/name-entry.js"></script>
+  <script defer src="./js/attract.js"></script>
   <script defer src="./js/main.js"></script>
 </head>
 <body>
@@ -63,6 +66,12 @@
       <footer class="credits"><span>© 2026 Spinel azure</span></footer>
     </section>
 
+    <canvas id="ranking-screen" width="540" height="960" aria-label="スコアランキング" hidden></canvas>
+    <section id="name-entry" aria-labelledby="entry-title" hidden>
+      <header>HONEY★BEE★GIRL<h2 id="entry-title">NAME ENTRY</h2></header>
+      <div id="entry-slots" aria-label="入力した名前"><b></b><b></b><b></b></div>
+      <div id="entry-keys" aria-label="文字パネル"></div>
+    </section>
     <section id="overlay" aria-labelledby="overlay-heading" hidden>
       <button id="result-art" type="button" hidden>
         <img alt="">
@@ -74,6 +83,12 @@
         <div id="sound-options" hidden>
           <div class="option-row" data-channel="bgm"><button class="toggle">BGM ON</button><button data-delta="-1" aria-label="BGM音量を下げる">−</button><output></output><button data-delta="1" aria-label="BGM音量を上げる">＋</button></div>
           <div class="option-row" data-channel="se"><button class="toggle">SE ON</button><button data-delta="-1" aria-label="SE音量を下げる">−</button><output></output><button data-delta="1" aria-label="SE音量を上げる">＋</button></div>
+        </div>
+        <div id="share-form" hidden>
+          <span id="share-record"></span>
+          <label for="share-code">SCORE SHARE CODE</label>
+          <div id="share-output"><input id="share-code" aria-label="スコアシェアコード" readonly><button id="share-copy" type="button">コピー</button></div>
+          <span id="share-status" role="status"></span>
         </div>
         <button id="primary-action" class="primary" type="button"></button>
         <button id="back-title" type="button">TITLE</button>

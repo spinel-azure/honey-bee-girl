@@ -227,6 +227,26 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 }
 
 .panel h2 { margin: 0; color: #ffdb82; font-size: 6cqw; }
+#overlay[data-screen="clear"] .panel { max-height: 98%; overflow-y: auto; padding: 4cqw; gap: 1.5cqw; touch-action: pan-y; }
+#share-form { display: grid; gap: 1cqw; text-align: left; font: 2.6cqw/1.4 "THS VRAM", "DotGothic16", sans-serif; }
+#share-form div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1cqw; }
+#share-form input { min-width: 0; font: max(16px, 3cqw) "THS VRAM", monospace; padding: 1cqw; }
+#share-form button { min-height: 40px; padding: 1cqw 2cqw; font: inherit; }
+#share-status:empty { display: none; }
+#ranking-screen, #name-entry { position: absolute; inset: 0; width: 100%; height: 100%; }
+#name-entry { display: grid; align-content: center; gap: 5cqw; padding: 4cqw; background: #13111f; text-align: center; font-family: "THS VRAM", monospace; }
+#name-entry header { color: #ffd66f; font-size: 4cqw; }
+#entry-title { margin: 3cqw 0 0; color: white; font-size: 7cqw; }
+#entry-slots { display: flex; justify-content: center; gap: 2cqw; }
+#entry-slots b { position: relative; display: grid; place-items: center; width: 16cqw; height: 18cqw; border-radius: 2cqw; background: #292737; font-size: 8cqw; }
+#entry-slots b::after { content: ""; position: absolute; bottom: 2cqw; left: 20%; width: 60%; border-bottom: .6cqw solid white; }
+#entry-slots .current { background: #41804c; }
+#entry-keys { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 1cqw; padding: 1.4cqw; border: .5cqw solid #ddbd62; border-radius: 2cqw; }
+#entry-keys button { min-width: 0; height: 11.5cqw; padding: 0; font-size: 4cqw; color: white; background: #2c293a; border: 0; border-radius: 1cqw; }
+#entry-keys .wide { grid-column: span 2; color: #ffa8b7; }
+#entry-keys button:last-child { color: #ffdc75; }
+#entry-keys button[aria-disabled="true"] { opacity: .55; }
+#entry-keys .chosen { background: #aa376e; outline: 2px solid #ffd0e5; outline-offset: -2px; }
 .panel p { margin: .5cqw 0 2cqw; white-space: pre-line; font: 3.15cqw/1.7 "DotGothic16", sans-serif; }
 #overlay:is([data-screen="over"], [data-screen="clear"], [data-screen="scores"]) .panel p {
   font-family: "THS VRAM", monospace;
