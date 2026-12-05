@@ -1,5 +1,5 @@
 const HbgRanking = (() => {
-  const TITLE_SECONDS = 15, BOARD_SECONDS = 15, FADE = .35;
+  const TITLE_SECONDS = 15, RANKING_SECONDS = 71.56, FADE = .35;
   const titles = ['PERSONAL', 'WORLD', 'HONEY', 'SISTER'];
   const starts = [7.1, 5.1, 3.3, 2.70, 2.05, 1.50, 1.05, .65, .30, 0];
   const durations = [2.5, 2, 1.8, .76, .62, .52, .43, .38, .33, .28];
@@ -29,6 +29,7 @@ const HbgRanking = (() => {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let world = [], updated = '---', board = -1, time = 0, rows = [], last = -1;
     let fadeIn = 0;
+    let boardSeconds = RANKING_SECONDS / titles.length;
     if (location.protocol !== 'file:') fetch('./ranking.json', {cache:'no-cache'}).then(r => {
       if (!r.ok) throw Error();
       return r.json();
@@ -52,7 +53,7 @@ const HbgRanking = (() => {
         current = target;
         if (current && !Object.hasOwn(tracks,current)) {
           const m = new Audio('./assets/bgm/' + current + '.mp3');
-          m.loop = true; tracks[current] = m;
+          m.loop = current !== 'ranking'; tracks[current] = m;
           const trackName = current;
           m.onerror = () => { tracks[trackName] = null; };
         }
@@ -151,7 +152,7 @@ const HbgRanking = (() => {
       text(label,270,865,22,'#ffda66','center');
       if(board>0)text('UPDATED '+updated,270,902,14,'#d5bfd1','center');
       text('PRESS ANY BUTTON',270,930,12,'#efdcba','center');
-      const alpha=Math.max(1-time/FADE,1-(BOARD_SECONDS-time)/FADE,0);
+      const alpha=Math.max(1-time/FADE,1-(boardSeconds-time)/FADE,0);
       if(alpha>0){ctx.fillStyle='rgba(16,12,22,'+clamp(alpha)+')';ctx.fillRect(0,0,540,960);}
     }
     function enter(n) {
@@ -178,11 +179,20 @@ const HbgRanking = (() => {
           fadeIn=Math.max(0,fadeIn-dt);
           const opacity=clamp(Math.min((TITLE_SECONDS-time)/FADE,1-fadeIn/FADE));
           title.style.opacity=opacity===1?'':String(opacity);
-          if(time>=TITLE_SECONDS)enter(0);
-        }else if(time>=BOARD_SECONDS){
-          audio.stopRankingEffects();
-          if(board===3){exit(); title.style.opacity='0';return;}
-          enter(board+1);
+          if(time>=TITLE_SECONDS){boardSeconds=RANKING_SECONDS/titles.length;enter(0);}
+        }else{
+          const track=current==='ranking' ? tracks.ranking : null;
+          const synced=track && Number.isFinite(track.duration) && track.duration>0 && (!track.paused || track.ended);
+          let elapsed=board*boardSeconds+time;
+          if(synced){
+            boardSeconds=track.duration/titles.length;
+            // A delayed audio start must not replay landing cues already shown.
+            elapsed=track.ended ? track.duration : Math.max(board*boardSeconds+last,track.currentTime);
+          }
+          const next=Math.floor(elapsed/boardSeconds);
+          if(next>=titles.length){exit();title.style.opacity='0';return;}
+          if(next!==board){audio.stopRankingEffects();enter(next);}
+          time=elapsed-next*boardSeconds;
         }
         if(board>=0){draw();last=time;}
       }
