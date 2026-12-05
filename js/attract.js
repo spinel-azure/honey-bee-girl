@@ -38,40 +38,28 @@ const HbgRanking = (() => {
       world = [...new Set(data.codes)].map(HbgScoreCode.decode).sort(order);
       updated = data.updatedAt || '---';
     }).catch(() => {});
-    // Optional soundtracks use the same BGM settings as the game.
-    const tracks = {};
-    let desired = '', current = '', gain = 0;
-    function music(dt, target) {
-      if (current !== target) gain = Math.max(0, gain - dt / FADE);
-      else gain = Math.min(1, gain + dt / FADE);
-      if (current && tracks[current]) {
-        tracks[current].volume = gain * audio.settings.bgm.level / 10;
-        tracks[current].muted = !audio.settings.bgm.enabled || audio.settings.bgm.level === 0;
-      }
-      if (current !== target && gain === 0) {
-        tracks[current]?.pause();
-        current = target;
-        if (current && !Object.hasOwn(tracks,current)) {
-          const m = new Audio('./assets/bgm/' + current + '.mp3');
-          m.loop = current !== 'ranking'; tracks[current] = m;
-          const trackName = current;
-          m.onerror = () => { tracks[trackName] = null; };
-        }
-        const m = tracks[current];
-        if (m) { m.volume = 0; m.muted = audio.settings.bgm.level === 0; m.currentTime = 0; m.play().catch(()=>{}); }
-      }
-      desired = target;
+    const soundButton = document.getElementById('ranking-sound');
+    let attempt = 0;
+    function stopMusic() {
+      attempt++;
+      soundButton.hidden = true;
+      audio.stopRanking();
     }
+    function playMusic() {
+      if (board < 0 || document.hidden || !audio.settings.bgm.enabled || !audio.settings.bgm.level) return;
+      const id = ++attempt;
+      audio.playRanking(board * boardSeconds + time).then(() => {
+        if (id === attempt) soundButton.hidden = true;
+      }).catch(() => {
+        if (id === attempt) soundButton.hidden = false;
+      });
+    }
+    soundButton.addEventListener('click', playMusic);
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { tracks[current]?.pause(); audio.stopRankingEffects(); }
-      else if (current && desired === current) tracks[current]?.play().catch(()=>{});
+      if (board < 0) return;
+      if (document.hidden) { stopMusic(); audio.stopRankingEffects(); }
+      else playMusic();
     });
-    function resumeTrack() {
-      const track = tracks[current];
-      if (track?.paused && current === desired && !document.hidden && audio.settings.bgm.enabled) track.play().catch(()=>{});
-    }
-    window.addEventListener('pointerup', resumeTrack);
-    window.addEventListener('keydown', resumeTrack);
     function text(str,x,y,size,color,align='left',max=530) {
       ctx.font = size + 'px "THS VRAM", monospace';
       ctx.fillStyle = color; ctx.textAlign = align;
@@ -158,10 +146,12 @@ const HbgRanking = (() => {
     function enter(n) {
       board=n;time=0;last=-1;
       rows=(board===0?personal():world.filter(r=>board===1||r.characterId===board-2)).sort(order).slice(0,10);
+      if (n === 0) playMusic();
       canvas.hidden=false;
       canvas.setAttribute('aria-label',titles[n]+' RANKING');
     }
     function exit() {
+      stopMusic();
       board=-1;time=0;last=-1;canvas.hidden=true;fadeIn=FADE;
       audio.stopRankingEffects();
     }
@@ -171,8 +161,6 @@ const HbgRanking = (() => {
       exit,
       tick(dt,onTitle,title) {
         if(document.hidden)return;
-        const target=board>=0?'ranking':onTitle?'title':'';
-        music(dt,audio.settings.bgm.enabled?target:'');
         if(!onTitle){time=0;title.style.opacity='';return;}
         time+=dt;
         if(board<0){

@@ -236,6 +236,7 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 #share-copy { min-height: 24px; padding: .15em .65em; border: 1px solid #946145; border-radius: 4px; background: #39283b; color: #fff3d0; font: inherit; letter-spacing: normal; }
 #share-status:empty { display: none; }
 #ranking-screen, #name-entry { position: absolute; inset: 0; width: 100%; height: 100%; }
+#ranking-sound { position: absolute; z-index: 8; bottom: 8%; left: 50%; transform: translateX(-50%); padding: .5em 1em; color: #fff3d0; background: #302031; border: 1px solid #ffd773; font: max(14px, 3cqw) "DotGothic16", sans-serif; }
 #name-entry { display: grid; align-content: center; gap: 5cqw; padding: 4cqw; background: #13111f; text-align: center; font-family: "THS VRAM", monospace; }
 #name-entry header { color: #ffd66f; font-size: 4cqw; }
 #entry-title { margin: 3cqw 0 0; color: white; font-size: 7cqw; }

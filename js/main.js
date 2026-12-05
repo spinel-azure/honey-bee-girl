@@ -371,6 +371,7 @@ async function mountHoneyBeeGirl() {
   for (const type of ['keydown','keyup','pointerdown','click','pointermove','wheel']) {
     window.addEventListener(type, e => {
       if (screen !== 'title') return;
+      if (attract.active && e.target === byId('ranking-sound')) return;
       if (type === 'pointerdown' || type === 'keydown') swallowClick = false;
       if (type === 'keyup' && e.key === swallowedKey) {
         swallowedKey = ''; e.preventDefault(); e.stopImmediatePropagation(); return;

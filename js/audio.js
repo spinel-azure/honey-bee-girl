@@ -6,6 +6,7 @@ function createHoneyBeeAudio() {
   const clearTrack = './assets/bgm/stage_clear_01.mp3';
   const overTrack = './assets/bgm/game_over.mp3';
   let resultWanted = false;
+  let rankingWanted = false;
   function stopJingle() {
     if (!resultWanted) return;
     resultWanted = false;
@@ -161,6 +162,20 @@ function createHoneyBeeAudio() {
   applyVolumes();
   return {
     settings,
+    async playRanking(elapsed) {
+      if (!rankingWanted) {
+        music.src = "./assets/bgm/ranking.mp3";
+        music.loop = false;
+        rankingWanted = true;
+      }
+      music.currentTime = elapsed;
+      return music.play();
+    },
+    stopRanking() {
+      if (!rankingWanted) return;
+      rankingWanted = false;
+      music.pause();
+    },
     stopRankingEffects() {
       for (const [name, sound] of effects) {
         if (!name.startsWith('rank-')) continue;
@@ -180,6 +195,7 @@ function createHoneyBeeAudio() {
       queenIntro = false;
       // Reuse the stage's gesture-activated media element for automatic results.
       musicWanted = false;
+      rankingWanted = false;
       resultWanted = true;
       music.loop = false;
       music.src = clear ? clearTrack : overTrack;
@@ -204,6 +220,7 @@ function createHoneyBeeAudio() {
     startMusic(restart) {
       prepareSounds();
       stopJingle();
+      rankingWanted = false;
       music.loop = true;
       if (restart) {
         queenIntro = false;
