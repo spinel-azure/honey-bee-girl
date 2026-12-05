@@ -230,7 +230,7 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 #overlay[data-screen="clear"] .panel { max-height: 98%; overflow-y: auto; padding: 4cqw; gap: 1.5cqw; touch-action: pan-y; }
 #share-form { display: grid; gap: 1cqw; text-align: left; font: 2.6cqw/1.4 "THS VRAM", "DotGothic16", sans-serif; }
 #share-form div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1cqw; }
-#share-form input { min-width: 0; font: max(16px, 3cqw) "THS VRAM", monospace; padding: 1cqw; }
+#share-form input { min-width: 0; font: 3.5cqw "THS VRAM", monospace; padding: 1cqw; }
 #share-form button { min-height: 40px; padding: 1cqw 2cqw; font: inherit; }
 #share-status:empty { display: none; }
 #ranking-screen, #name-entry { position: absolute; inset: 0; width: 100%; height: 100%; }
