@@ -3,11 +3,13 @@ function createHoneyBeeAudio() {
   const queenTrack = './assets/bgm/hornet_queen.mp3';
   const music = new Audio(stageTrack);
   music.loop = true;
-  const clearMusic = new Audio('./assets/bgm/stage_clear_01.mp3');
-  const gameOverMusic = new Audio('./assets/bgm/game_over.mp3');
+  const clearTrack = './assets/bgm/stage_clear_01.mp3';
+  const overTrack = './assets/bgm/game_over.mp3';
+  let resultWanted = false;
   function stopJingle() {
-    clearMusic.pause();
-    gameOverMusic.pause();
+    if (!resultWanted) return;
+    resultWanted = false;
+    music.pause();
   }
   const settings = { bgm: { enabled: true, level: 1 }, se: { enabled: true, level: 2 } };
   try {
@@ -61,7 +63,7 @@ function createHoneyBeeAudio() {
     if (context.state !== 'running') context.resume().catch(() => {});
   }
   function resumeMusic() {
-    if (musicWanted && settings.bgm.enabled && music.paused) music.play().catch(() => {});
+    if ((musicWanted || (resultWanted && !music.ended)) && settings.bgm.enabled && music.paused) music.play().catch(() => {});
   }
   function activateAudio() {
     try {
@@ -147,8 +149,7 @@ function createHoneyBeeAudio() {
   }
   function applyVolumes() {
     setMusicLevel();
-    clearMusic.volume = gameOverMusic.volume = settings.bgm.level / 10;
-    music.muted = clearMusic.muted = gameOverMusic.muted = !settings.bgm.enabled || settings.bgm.level === 0;
+    music.muted = !settings.bgm.enabled || settings.bgm.level === 0;
     for (const [name, sound] of effects) {
       const level = volumes[name] * Math.sqrt(settings.se.level / 10);
       sound.volume = level;
@@ -177,9 +178,13 @@ function createHoneyBeeAudio() {
     playResult(clear) {
       if (queenIntro) pauseIntroAlarm();
       queenIntro = false;
-      const jingle = clear ? clearMusic : gameOverMusic;
-      jingle.currentTime = 0;
-      if (settings.bgm.enabled) jingle.play().catch(() => {});
+      // Reuse the stage's gesture-activated media element for automatic results.
+      musicWanted = false;
+      resultWanted = true;
+      music.loop = false;
+      music.src = clear ? clearTrack : overTrack;
+      setMusicLevel();
+      resumeMusic();
     },
     stopJingle,
     startQueenMusic() {
@@ -199,6 +204,7 @@ function createHoneyBeeAudio() {
     startMusic(restart) {
       prepareSounds();
       stopJingle();
+      music.loop = true;
       if (restart) {
         queenIntro = false;
         alarm.pause();
