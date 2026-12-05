@@ -22,6 +22,8 @@ async function mountHoneyBeeGirl() {
   const gamepadStatus = byId('gamepad-status');
   const primary = byId('primary-action');
   const resultArt = byId('result-art');
+  const defeatCanvas = byId("defeat-scene");
+  let defeatScene, defeatTime = 0, defeatSound = false;
   const shareForm = byId('share-form');
   const shareCode = byId('share-code');
   const shareStatus = byId('share-status');
@@ -202,7 +204,7 @@ async function mountHoneyBeeGirl() {
     clearRecord = game.outcome === 'clear' ? record : null;
     if (!clearRecord) HbgRanking.save({ ...record, name: previousName || '---', code: '' });
     resetCode();
-    audio.pauseMusic();
+    if (clearRecord) audio.pauseMusic();
     best = Math.max(best, game.score);
     try {
       localStorage.setItem(BEST_KEY, String(best));
@@ -212,20 +214,32 @@ async function mountHoneyBeeGirl() {
     input.reset();
     paint(false);
     const clear = game.outcome === 'clear';
-    audio.playResult(clear);
+    if (!clear) {
+      screen = overlay.dataset.screen = 'defeat';
+      defeatTime = 0;
+      defeatSound = false;
+      defeatScene.reset();
+      defeatScene.draw(0);
+      byId('overlay-heading').textContent = 'GAME OVER';
+      resultArt.hidden = controls.hidden = true;
+      overlay.hidden = false;
+      overlay.focus({preventScroll:true});
+      return;
+    }
+    audio.playResult(true);
     screen = overlay.dataset.screen = 'art';
     controls.hidden = true;
     overlay.hidden = resultArt.hidden = false;
-    byId('overlay-heading').textContent = clear ? 'STAGE CLEAR!' : 'GAME OVER';
+    byId('overlay-heading').textContent = 'STAGE CLEAR!';
     const illustration = resultArt.querySelector('img');
-    resultArt.querySelector('span').textContent = clear ? '名前を入力' : 'スコアを見る';
-    illustration.alt = clear ? 'ステージクリア！ ハニービー姉妹からのありがとう' : 'ゲームオーバー';
-    illustration.src = './assets/images/avif/' + (clear ? 'demo_ending.avif' : 'gameover.avif');
+    resultArt.querySelector('span').textContent = '名前を入力';
+    illustration.alt = 'ステージクリア！ ハニービー姉妹からのありがとう';
+    illustration.src = './assets/images/avif/demo_ending.avif';
     resultArt.focus();
   }
 
   resultArt.addEventListener('click', () => {
-    if (!clearRecord) return showResult();
+    if (!clearRecord) return;
     screen = 'entry';
     overlay.hidden = true;
     entry.open(previousName);
@@ -239,6 +253,42 @@ async function mountHoneyBeeGirl() {
     showPanel(game.outcome, clear ? 'STAGE CLEAR!' : 'GAME OVER', message, 'RETRY');
   }
 
+  function advanceDefeat(t) {
+    defeatTime = Math.min(9, t);
+    if (defeatTime < .8) audio.fadeDefeat(1 - defeatTime / .8);
+    else if (!defeatSound) {
+      defeatSound = true;
+      audio.playResult(false);
+    }
+    defeatScene.draw(defeatTime);
+    if (defeatTime >= 8.5) {
+      primary.textContent = 'RETRY';
+      backTitle.hidden = false;
+      overlay.style.setProperty('--menu-opacity', Math.min(1,(defeatTime-8.5)*2));
+      overlay.dataset.screen = 'defeat-menu';
+    }
+    if (defeatTime === 9) {
+      screen = overlay.dataset.screen = 'defeat-ready';
+      resultInputsAfter = performance.now() + 180;
+      primary.focus({preventScroll:true});
+    }
+  }
+  overlay.addEventListener('click', event => {
+    if (screen !== 'defeat') return;
+    event.stopImmediatePropagation();
+    advanceDefeat(9);
+  }, true);
+  window.addEventListener('keydown', event => {
+    if (screen === 'defeat' && event.key === 'Enter') {
+      event.preventDefault();
+      if (!event.repeat) advanceDefeat(9);
+    } else if (screen === 'defeat-ready') {
+      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        event.preventDefault();
+        selectMenuButton(event.key === 'ArrowUp' ? -1 : 1);
+      } else if (event.key === 'Enter' && event.repeat) event.preventDefault();
+    }
+  });
   function useBomb() {
     if (screen === 'play' && introSteps === 0) game.bomb();
   }
@@ -272,7 +322,9 @@ async function mountHoneyBeeGirl() {
   for (const menu of [title, overlay]) {
     menu.addEventListener('pointerover', event => {
       const button = event.target.closest('button:enabled');
-      if (event.pointerType === 'mouse' && button && !button.contains(event.relatedTarget)) audio.play(['menu-cursor']);
+      if (event.pointerType === 'mouse' && button && !button.contains(event.relatedTarget)) {
+        audio.play(['menu-cursor']);
+      }
     });
   }
   window.addEventListener('keyup', event => {
@@ -329,11 +381,20 @@ async function mountHoneyBeeGirl() {
     return button;
   }
 
+  overlay.addEventListener('pointermove', event => {
+    if (screen !== 'defeat-ready' || event.pointerType !== 'mouse' || !(event.movementX || event.movementY)) return;
+    event.target.closest('button')?.focus({preventScroll:true});
+  });
+
   let previousHorizontal = 0;
   function handleGamepad(pad) {
     const horizontal = Math.abs(pad.dx) > .6 ? Math.sign(pad.dx) : 0;
     const stepX = horizontal !== previousHorizontal ? horizontal : 0;
     previousHorizontal = horizontal;
+    if (screen === 'defeat') {
+      if (pad.confirm) advanceDefeat(9);
+      return;
+    }
     if (screen === 'entry') {
       if (pad.confirm) entry.confirm();
       else if (pad.secondary) entry.del();
@@ -423,6 +484,8 @@ async function mountHoneyBeeGirl() {
       game.sounds.clear();
       if (game.outcome) finish();
       else paint(movement.slow);
+    } else if (screen === 'defeat' && !document.hidden) {
+      advanceDefeat(defeatTime + delta);
     } else if (screen === 'title' && !attract.active) {
       render.title(now / 1000);
     }
@@ -430,6 +493,7 @@ async function mountHoneyBeeGirl() {
   }
 
   render = await createRenderer({ field: canvas, backdrop, titleHoney, bossPortrait: byId('boss-portrait'), honeyPortrait: byId('honey-portrait') });
+  defeatScene = await createGameOverScene(defeatCanvas);
   render.title(0);
   start.disabled = false;
   start.textContent = 'GAME START';

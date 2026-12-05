@@ -14,6 +14,7 @@
   <script defer src="./js/score-code.js"></script>
   <script defer src="./js/name-entry.js"></script>
   <script defer src="./js/attract.js"></script>
+  <script defer src="./js/game-over.js"></script>
   <script defer src="./js/main.js"></script>
 </head>
 <body>
@@ -73,7 +74,8 @@
       <div id="entry-slots" aria-label="入力した名前"><b></b><b></b><b></b></div>
       <div id="entry-keys" aria-label="文字パネル"></div>
     </section>
-    <section id="overlay" aria-labelledby="overlay-heading" hidden>
+    <section tabindex="-1" id="overlay" aria-labelledby="overlay-heading" hidden>
+      <canvas id="defeat-scene" width="540" height="960" aria-label="GAME OVER"></canvas>
       <button id="result-art" type="button" hidden>
         <img alt="">
         <span>スコアを見る</span>
