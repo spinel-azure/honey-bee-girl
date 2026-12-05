@@ -1,4 +1,9 @@
-const DEFEAT_TIMING = Object.freeze({ fade: 7, impact: 9, ready: 9.5 });
+const defeatJingleStart = .8;
+const defeatFinalChord = 9.060; // Attack in game_over.mp3, measured from the start of the track.
+const DEFEAT_TIMING = Object.freeze({
+  fade: 7, sound: defeatJingleStart, impact: defeatJingleStart + defeatFinalChord,
+  ready: defeatJingleStart + defeatFinalChord + .5
+});
 async function createGameOverScene(canvas) {
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;

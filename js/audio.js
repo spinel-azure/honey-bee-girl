@@ -208,6 +208,9 @@ function createHoneyBeeAudio() {
       setMusicLevel();
       resumeMusic();
     },
+    get resultPlayhead() {
+      return resultWanted && !music.paused && !music.muted && !music.error ? music.currentTime : null;
+    },
     stopJingle,
     startQueenMusic() {
       queenIntro = true;

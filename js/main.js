@@ -24,6 +24,7 @@ async function mountHoneyBeeGirl() {
   const resultArt = byId('result-art');
   const defeatCanvas = byId("defeat-scene");
   let defeatScene, defeatTime = 0, defeatSound = false;
+  let lastDefeatPlayhead = null, stalledDefeatSeconds = 0;
   const shareForm = byId('share-form');
   const shareCode = byId('share-code');
   const shareStatus = byId('share-status');
@@ -218,6 +219,8 @@ async function mountHoneyBeeGirl() {
       screen = overlay.dataset.screen = 'defeat';
       defeatTime = 0;
       defeatSound = false;
+      lastDefeatPlayhead = null;
+      stalledDefeatSeconds = 0;
       defeatScene.reset();
       defeatScene.draw(0);
       byId('overlay-heading').textContent = 'GAME OVER';
@@ -255,7 +258,7 @@ async function mountHoneyBeeGirl() {
 
   function advanceDefeat(t) {
     defeatTime = Math.min(DEFEAT_TIMING.ready, t);
-    if (defeatTime < .8) audio.fadeDefeat(1 - defeatTime / .8);
+    if (defeatTime < DEFEAT_TIMING.sound) audio.fadeDefeat(1 - defeatTime / DEFEAT_TIMING.sound);
     else if (!defeatSound) {
       defeatSound = true;
       audio.playResult(false);
@@ -485,7 +488,14 @@ async function mountHoneyBeeGirl() {
       if (game.outcome) finish();
       else paint(movement.slow);
     } else if (screen === 'defeat' && !document.hidden) {
-      advanceDefeat(defeatTime + delta);
+      const position = defeatSound ? audio.resultPlayhead : null;
+      stalledDefeatSeconds = position === lastDefeatPlayhead ? stalledDefeatSeconds + delta : 0;
+      lastDefeatPlayhead = position;
+      // Follow the playing jingle through the drop; let muted or stalled audio finish visually.
+      const next = position !== null && stalledDefeatSeconds < 1 && defeatTime < DEFEAT_TIMING.impact
+        ? Math.max(defeatTime, DEFEAT_TIMING.sound + position)
+        : defeatTime + delta;
+      advanceDefeat(next);
     } else if (screen === 'title' && !attract.active) {
       render.title(now / 1000);
     }
