@@ -7,6 +7,7 @@ const HoneyBeeGame = (() => {
   const ENEMY_FIRE_Y = 93;
   const FLOWER_GUARD = 2;
   const HORNET_QUEEN = 3;
+  const QUEEN_SCATTER_SECONDS = .35;
   const BOSS_CLEAR_DELAY_MS = 5000;
   const BOSS_BLAST_DURATION = .6;
   const PLAYER_SIZE = 100;
@@ -32,8 +33,8 @@ const HoneyBeeGame = (() => {
   }
 
   class Game {
-    constructor({ bossClearDelayMs = BOSS_CLEAR_DELAY_MS } = {}) {
-      this.bossClearDelayMs = bossClearDelayMs;
+    constructor({ measureQueenDrop = false } = {}) {
+      this.bossClearDelayMs = measureQueenDrop ? BOSS_CLEAR_DELAY_MS : 0;
       this.reset();
     }
 
@@ -291,7 +292,8 @@ const HoneyBeeGame = (() => {
         gem.age += dt;
         const dx = this.player.x - gem.x, dy = this.player.y - gem.y;
         const distance = Math.hypot(dx, dy);
-        if (!this.gemHold && (this.victory || (gem.age >= .24 && distance < 105))) gem.attracted = true;
+        const inRange = this.victory ? gem.age >= QUEEN_SCATTER_SECONDS : gem.age >= .24 && distance < 105;
+        if (!this.gemHold && inRange) gem.attracted = true;
         if (!this.gemHold && gem.attracted) {
           const step = (this.victory > 0 ? 1800 : 660) * dt;
           if (distance <= step + 14) {
@@ -306,7 +308,7 @@ const HoneyBeeGame = (() => {
           gem.vy = 100 + (gem.vy - 100) * drag;
           gem.x = clamp(gem.x + gem.vx * dt, 8, WIDTH - 8);
           gem.y += gem.vy * dt;
-          if (this.gemHold) {
+          if (this.victory) {
             gem.x = clamp(gem.x, 9, WIDTH - 9);
             if (gem.y >= HEIGHT - 9) gem.vy = -85;
             gem.y = clamp(gem.y, 9, HEIGHT - 9);
@@ -393,7 +395,7 @@ const HoneyBeeGame = (() => {
         this.moveWithInput(dt, input);
         this.advanceGems(dt);
         this.gemHold = Math.max(0, this.gemHold - dt);
-        if (!this.gemHold && !this.gems.length) {
+        if (!this.gemHold && !this.gems.length && !this.bossBlasts.length) {
           this.clearBonus = { life: this.hp * 2000, bomb: this.bombs * 10000 };
           this.score += this.clearBonus.life + this.clearBonus.bomb;
           this.outcome = 'clear';

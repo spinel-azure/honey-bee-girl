@@ -8,7 +8,7 @@ const STEP = 1 / 60;
 
 test('gem drops scatter, home in, score once and settle before the clear tally', () => {
   for (const [kind, count] of [1, 3, 30, 100].entries()) {
-    const game = new Game();
+    const game = new Game({ measureQueenDrop: true });
     const enemy = game.spawn(kind, 250, 170);
     enemy.hp = 0;
     game.resolveKills();
@@ -253,11 +253,17 @@ test('Hornet Queen crosses the middle of her figure eight and stage clear waits 
   assert.equal(game.bossBlasts.length, 3);
   const finalTime = game.elapsed;
   const drops = game.gems.length; // Includes uncollected Flower Guard gems.
-  tick(game, 299);
-  assert.equal(game.gems.length, drops);
+  const beforeCollection = game.score;
+  tick(game, 12);
+  assert.ok(game.gems.filter(gem => gem.age < .35).every(gem => !gem.attracted));
+  assert.ok(game.gems.length >= 100);
   assert.equal(game.outcome, null);
-  tick(game, 65);
+  tick(game, 16);
+  assert.ok(game.gems.every(gem => gem.attracted));
+  tick(game, 90);
+  assert.equal(game.gems.length, 0);
   assert.equal(game.outcome, 'clear');
+  assert.equal(game.score - beforeCollection, drops * 500 + game.clearBonus.life + game.clearBonus.bomb);
   assert.equal(game.elapsed, finalTime);
 });
 

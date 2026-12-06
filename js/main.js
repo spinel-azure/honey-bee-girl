@@ -82,7 +82,7 @@ async function mountHoneyBeeGirl() {
   const bossHp = byId('boss-hp');
   const params = new URLSearchParams(location.search);
   const gemMeter = params.has('gemDebug') ? createGemMeter(canvas) : null;
-  const game = new Game(gemMeter && params.get('gemHold') === '0' ? { bossClearDelayMs: 0 } : undefined);
+  const game = new Game({ measureQueenDrop: !!gemMeter && params.get('gemHold') !== '0' });
 
   let screen = 'title';
   let best = 0;
