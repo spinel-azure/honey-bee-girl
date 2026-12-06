@@ -501,7 +501,7 @@ async function mountHoneyBeeGirl() {
       game.sounds.clear();
       if (game.outcome) finish();
       else paint(movement.slow);
-      if (gemMeter && !document.hidden) gemMeter.frame(now, game);
+      if (gemMeter && !document.hidden) gemMeter.frame(now, game, render);
     } else if (screen === 'defeat' && !document.hidden) {
       const position = defeatSound ? audio.resultPlayhead : null;
       stalledDefeatSeconds = position === lastDefeatPlayhead ? stalledDefeatSeconds + delta : 0;
@@ -532,13 +532,15 @@ async function mountHoneyBeeGirl() {
 function createGemMeter(canvas) {
   const ctx = canvas.getContext('2d');
   let samples = [], total = 0, maximum = 0, previous = null, p95 = 0, drawn = 0;
+  let drawTotal = 0, drawFrames = 0;
   function reset() {
+    drawTotal = drawFrames = 0;
     samples = []; total = maximum = p95 = drawn = 0; previous = null;
   }
   function percentile() {
     return samples.slice().sort((a,b) => a-b)[Math.ceil(samples.length * .95)-1] || 0;
   }
-  function frame(now, game) {
+  function frame(now, game, renderer) {
     if (previous !== null && now > previous) {
       const ms = now - previous;
       samples.push(ms);
@@ -548,13 +550,15 @@ function createGemMeter(canvas) {
     if (!game.gemHold) {
       if (samples.length) {
         console.info('Honey gem benchmark', JSON.stringify({
-          gems: drawn, frames: samples.length, averageFps: 1000*samples.length/total,
+          mode: renderer.gemMode, averageGemDrawMs: drawTotal / drawFrames, gems: drawn, frames: samples.length, averageFps: 1000*samples.length/total,
           minimumFps: 1000/maximum, meanMs: total/samples.length, maxMs: maximum, p95Ms: percentile()
         }));
       }
       if (previous !== null || samples.length) reset();
       return;
     }
+    drawTotal += renderer.gemDrawMs;
+    drawFrames++;
     drawn = game.gems.length;
     previous = now;
     if (!samples.length) return;
@@ -563,11 +567,12 @@ function createGemMeter(canvas) {
     const lines = [
       'FPS ' + (1000/samples[samples.length-1]).toFixed(1) + '   AVG ' + (1000/mean).toFixed(1) + '   MIN ' + (1000/maximum).toFixed(1),
       'FRAME ' + mean.toFixed(1) + '   MAX ' + maximum.toFixed(1) + '   P95 ' + p95.toFixed(1) + ' ms',
-      'GEMS ' + drawn + '   TEST ' + game.gemHold.toFixed(2) + ' s'
+      'GEMS ' + drawn + '   TEST ' + game.gemHold.toFixed(2) + ' s',
+      renderer.gemMode + '  DRAW AVG ' + (drawTotal/drawFrames).toFixed(2) + ' ms'
     ];
     ctx.save();
     ctx.fillStyle = '#201527';
-    ctx.fillRect(6, 165, 338, 60);
+    ctx.fillRect(6, 165, 338, 78);
     ctx.font = '14px monospace';
     ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = '#fff4ac';
     lines.forEach((line,i) => ctx.fillText(line,12,170+i*18));

@@ -113,7 +113,10 @@ const HoneyBeeRenderer = (() => {
     });
     let gemAtlas;
     const gemMode = new URLSearchParams(location.search);
-    if (!(gemMode.has('gemDebug') && gemMode.get('gemArt') === 'image')) {
+    const debug = gemMode.has('gemDebug');
+    const liveDraw = debug && gemMode.get('gemArt') === 'live' ? HoneyGemArt.createLiveDrawer() : null;
+    let gemDrawMs = 0;
+    if (!liveDraw && !(gemMode.has('gemDebug') && gemMode.get('gemArt') === 'image')) {
       try {
         gemAtlas = HoneyGemArt.bake();
         if (gemMode.has('gemDebug')) console.info('Honey gem cache (ms)', gemAtlas.buildMs);
@@ -240,17 +243,25 @@ const HoneyBeeRenderer = (() => {
       drawBlink(animationTime);
       renderBackground(game.scroll);
       ctx.clearRect(0, 0, WIDTH, HEIGHT);
-      for (const gem of game.gems) {
-        if (gemAtlas) {
-          const frame = reducedMotion.matches ? 0 : Math.floor(((gem.age / HoneyGemArt.PERIOD + gem.rotationPhase) % 1) * HoneyGemArt.COUNT);
-          const size = HoneyGemArt.SIZE;
-          ctx.drawImage(gemAtlas.canvas, frame * size, 0, size, size, Math.round(gem.x - 9), Math.round(gem.y - 9), 18, 18);
-          continue;
+      const measuring = debug && game.gemHold > 0;
+      const begin = measuring ? performance.now() : 0;
+      if (liveDraw) {
+        const still = reducedMotion.matches;
+        for (const gem of game.gems) liveDraw(ctx, gem, still);
+      } else {
+        for (const gem of game.gems) {
+          if (gemAtlas) {
+            const frame = reducedMotion.matches ? 0 : Math.floor(((gem.age / HoneyGemArt.PERIOD + gem.rotationPhase) % 1) * HoneyGemArt.COUNT);
+            const size = HoneyGemArt.SIZE;
+            ctx.drawImage(gemAtlas.canvas, frame * size, 0, size, size, Math.round(gem.x - 9), Math.round(gem.y - 9), 18, 18);
+            continue;
+          }
+          const phase = (gem.age / 1.5 + gem.glintPhase) % 1;
+          const frame = reducedMotion.matches ? gemGlints[2] : gemGlints[Math.floor(phase * 32)] || gemSprite;
+          sprite(frame, gem.x, gem.y, gemSprite.width);
         }
-        const phase = (gem.age / 1.5 + gem.glintPhase) % 1;
-        const frame = reducedMotion.matches ? gemGlints[2] : gemGlints[Math.floor(phase * 32)] || gemSprite;
-        sprite(frame, gem.x, gem.y, gemSprite.width);
       }
+      if (measuring) gemDrawMs = performance.now() - begin;
       if (game.recovery) {
         const { age, x, y } = game.recovery;
         ctx.save();
@@ -360,7 +371,7 @@ const HoneyBeeRenderer = (() => {
       portraitContext.drawImage(frame >= 0 ? faces[frame] : enemies[2], 0, 0, bossPortrait.width, bossPortrait.height);
     }
 
-    return { battle, title, portrait };
+    return { battle, title, portrait, gemMode: liveDraw ? 'LIVE' : gemAtlas ? 'SPRITE' : 'IMAGE', get gemDrawMs() { return gemDrawMs; } };
   }
 
   return { createRenderer };

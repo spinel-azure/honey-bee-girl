@@ -158,7 +158,7 @@ function createCharacterSelect(root, portrait, audio, startGame, backToTitle) {
       cards[0].querySelector('.girl-portrait').append(portrait);
       select(0);
       audio.play(['menu-confirm']);
-      audio.startSelection(limit);
+      audio.startSelection();
     },
     tick(dt) {
       remaining = Math.max(0,remaining-dt);
