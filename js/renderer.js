@@ -191,16 +191,25 @@ const HoneyBeeRenderer = (() => {
       }
     }
 
-    function drawPlayer(image, player, lean) {
+    function drawShots(target, shots) {
+      for (const shot of shots) {
+        target.fillStyle = '#b36b10';
+        target.fillRect(Math.round(shot.x) - 4, Math.round(shot.y) - 10, 8, 21);
+        target.fillStyle = '#fff6a5';
+        target.fillRect(Math.round(shot.x) - 2, Math.round(shot.y) - 9, 4, 17);
+      }
+    }
+
+    function drawPlayer(target, image, player, lean) {
       if (Math.abs(lean) < .01) {
-        sprite(image, player.x, player.y, PLAYER_SIZE);
+        target.drawImage(image, Math.round(player.x - PLAYER_SIZE / 2), Math.round(player.y - PLAYER_SIZE / 2));
         return;
       }
-      ctx.save();
-      ctx.translate(Math.round(player.x), Math.round(player.y));
-      ctx.rotate(lean * Math.PI / 30);
-      ctx.drawImage(image, -PLAYER_SIZE / 2, -PLAYER_SIZE / 2);
-      ctx.restore();
+      target.save();
+      target.translate(Math.round(player.x), Math.round(player.y));
+      target.rotate(lean * Math.PI / 30);
+      target.drawImage(image, -PLAYER_SIZE / 2, -PLAYER_SIZE / 2);
+      target.restore();
     }
 
     function bulletSprite({ radius, color }) {
@@ -270,12 +279,7 @@ const HoneyBeeRenderer = (() => {
         ctx.restore();
       }
 
-      for (const shot of game.shots) {
-        ctx.fillStyle = '#b36b10';
-        ctx.fillRect(Math.round(shot.x) - 4, Math.round(shot.y) - 10, 8, 21);
-        ctx.fillStyle = '#fff6a5';
-        ctx.fillRect(Math.round(shot.x) - 2, Math.round(shot.y) - 9, 4, 17);
-      }
+      drawShots(ctx, game.shots);
       for (const enemy of game.enemies) {
         if (enemy.kind === HORNET_QUEEN) drawQueen(enemy);
         else sprite(enemies[enemy.kind], enemy.x, enemy.y, enemy.size);
@@ -297,7 +301,7 @@ const HoneyBeeRenderer = (() => {
           const feet = Math.round(player.y + PLAYER_SIZE * .45);
           ctx.drawImage(turnSheet, sx, sy, sw, sh, Math.round(player.x - width / 2), feet - height, width, height);
         } else {
-          drawPlayer(playerFrames[flightFrame(animationTime)], player, player.lean);
+          drawPlayer(ctx, playerFrames[flightFrame(animationTime)], player, player.lean);
         }
       }
       for (const bullet of game.bullets) {
@@ -375,7 +379,12 @@ const HoneyBeeRenderer = (() => {
       portraitContext.drawImage(frame >= 0 ? faces[frame] : enemies[2], 0, 0, bossPortrait.width, bossPortrait.height);
     }
 
-    return { battle, title, portrait, gemMode: liveDraw ? 'LIVE' : gemAtlas ? 'SPRITE' : 'IMAGE', get gemDrawMs() { return gemDrawMs; } };
+    function flightDemo(target, game, seconds) {
+      target.clearRect(0, 0, target.canvas.width, target.canvas.height);
+      drawShots(target, game.shots);
+      drawPlayer(target, playerFrames[flightFrame(seconds)], game.player, game.player.lean);
+    }
+    return { battle, title, portrait, flightDemo, gemMode: liveDraw ? 'LIVE' : gemAtlas ? 'SPRITE' : 'IMAGE', get gemDrawMs() { return gemDrawMs; } };
   }
 
   return { createRenderer };

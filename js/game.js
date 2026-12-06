@@ -179,6 +179,14 @@ const HoneyBeeGame = (() => {
       }
     }
 
+    advanceAutoFire(dt, slow) {
+      this.shotTimer -= dt;
+      if (this.shotTimer <= 0) {
+        this.shootPlayer(slow);
+        this.shotTimer += .115;
+      }
+    }
+
     shootPlayer(slow) {
       this.sounds.add('player-shot');
       const { x, y } = this.player;
@@ -426,11 +434,7 @@ const HoneyBeeGame = (() => {
         } else if (item.y > HEIGHT + 28) this.recovery = null;
       }
 
-      this.shotTimer -= dt;
-      if (this.shotTimer <= 0) {
-        this.shootPlayer(input.slow);
-        this.shotTimer += .115;
-      }
+      this.advanceAutoFire(dt, input.slow);
       this.updateStage(dt);
       this.advanceEnemies(dt);
       this.advanceShots(dt);

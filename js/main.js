@@ -331,7 +331,8 @@ async function mountHoneyBeeGirl() {
     onBomb: useBomb,
   });
 
-  const picker = createCharacterSelect(byId('character-select'), titleHoney, audio, () => play(true), () => showTitle());
+  const picker = createCharacterSelect(byId('character-select'), titleHoney, audio, () => play(true), () => showTitle(),
+    (ctx, demo, time) => render.flightDemo(ctx, demo, time));
   start.addEventListener('click', () => {
     screen = 'select';
     title.hidden = true;

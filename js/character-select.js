@@ -1,4 +1,4 @@
-function createSisterSilhouette(canvas) {
+function createSisterPortrait(canvas) {
   const ctx = canvas.getContext('2d');
   const sheet = new Image();
   const poses = [];
@@ -16,8 +16,6 @@ function createSisterSilhouette(canvas) {
       cel.width = cel.height = 512;
       const p = cel.getContext('2d');
       p.drawImage(sheet,i%3*512,Math.floor(i/3)*512,512,512,-dx,-dy,512,512);
-      p.globalCompositeOperation = 'source-in';
-      p.fillRect(0,0,512,512);
       poses.push(cel);
     });
   };
@@ -32,7 +30,7 @@ function createSisterSilhouette(canvas) {
     ctx.clearRect(0,0,512,512);
     ctx.save();
     ctx.translate(0,Math.round(3*Math.sin(phase)));
-    // Piecewise stretches meet at the same boundary so the silhouette stays solid.
+    // Piecewise stretches meet at the same boundary to keep the portrait aligned.
     const head = 90 + 4*Math.sin(phase-.45);
     const chest = 345 + 3*Math.sin(phase-.65);
     ctx.drawImage(poses[0],0,0,512,90,0,0,512,head);
@@ -45,10 +43,32 @@ function createSisterSilhouette(canvas) {
     ctx.restore();
   };
 }
-function createCharacterSelect(root, portrait, audio, startGame, backToTitle) {
+function createCharacterSelect(root, portrait, audio, startGame, backToTitle, drawFlight) {
   const limit = 30;
-  const drawSister = createSisterSilhouette(root.querySelector('.sister-motion'));
+  const drawSister = createSisterPortrait(root.querySelector('.sister-motion'));
   const cards = [...root.querySelectorAll('.girl-card')];
+  const demo = new HoneyBeeGame.Game();
+  const demoCtx = root.querySelector('.flight-demo').getContext('2d');
+  demoCtx.imageSmoothingEnabled = false;
+  const modeLabel = root.querySelector('.demo-mode');
+  let demoTime = 0, direction = 1;
+  function advanceDemo(dt) {
+    let left = Math.min(dt, .1);
+    while (left > 0) {
+      const step = Math.min(left, 1/60);
+      const slow = Math.floor(demoTime / 2) % 2 === 1;
+      if (demo.player.x >= 290) direction = -1;
+      if (demo.player.x <= 110) direction = 1;
+      demo.moveWithInput(step, { dx: direction, slow });
+      demo.advanceAutoFire(step, slow);
+      demo.advanceShots(step);
+      demoTime += step;
+      left -= step;
+    }
+    const label = Math.floor(demoTime / 2) % 2 ? 'SLOW' : 'FAST';
+    if (modeLabel.textContent !== label) modeLabel.textContent = label;
+    drawFlight(demoCtx, demo, demoTime);
+  }
   const choices = root.querySelector('#select-choices');
   const [yes,no] = choices.querySelectorAll('button');
   const message = root.querySelector('#select-message');
@@ -87,6 +107,12 @@ function createCharacterSelect(root, portrait, audio, startGame, backToTitle) {
   function ask() {
     if (selected || confirming) return;
     confirming = true;
+    demo.reset();
+    demo.player.x = 200;
+    demo.player.y = 332;
+    demoTime = 0;
+    direction = 1;
+    advanceDemo(0);
     audio.play(['menu-confirm']);
     refresh();
     yes.focus();
@@ -163,6 +189,7 @@ function createCharacterSelect(root, portrait, audio, startGame, backToTitle) {
     tick(dt) {
       remaining = Math.max(0,remaining-dt);
       drawSister(limit - remaining);
+      if (confirming) advanceDemo(dt);
       const value = String(Math.ceil(remaining));
       if (clock.textContent !== value) clock.textContent = value;
       if (remaining === 0) finish(startGame);
