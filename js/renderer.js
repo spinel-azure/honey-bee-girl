@@ -83,7 +83,6 @@ const HoneyBeeRenderer = (() => {
       loadImage(art + 'honey_gem.avif'),
     ]);
     const playerFrames = FLIGHT.map(({ source, target }) => rasterize(pilotSheet, source, PLAYER_SIZE, PLAYER_SIZE, target));
-    const turnFrames = TURN.map(source => rasterize(turnSheet, source, PLAYER_SIZE, PLAYER_SIZE, centered(source, PLAYER_SIZE, .2, 4)));
     const enemies = ENEMIES.map(({ source, target, size }) => rasterize(enemySheet, source, size, size, target));
     const queenFrames = QUEEN.map(({ source, masks }) => rasterize(queenSheet, source, 180, 180, centered(source, 180, .31, 9), masks));
     function gridFrames(sheet, size) {
@@ -291,7 +290,12 @@ const HoneyBeeRenderer = (() => {
       if (Math.floor(player.invincible * 14) % 2 === 0) {
         if (turnFrame >= 0) {
           const ease = turnRemaining * turnRemaining * (3 - 2 * turnRemaining);
-          sprite(turnFrames[turnFrame], player.x, player.y, Math.round(PLAYER_SIZE * (1 + .45 * ease)));
+          // Draw from the full sheet so the large greeting keeps its facial detail.
+          const [sx, sy, sw, sh] = TURN[turnFrame];
+          const height = Math.round(PLAYER_SIZE * (.9 + 1.8 * ease));
+          const width = Math.round(height * sw / sh);
+          const feet = Math.round(player.y + PLAYER_SIZE * .45);
+          ctx.drawImage(turnSheet, sx, sy, sw, sh, Math.round(player.x - width / 2), feet - height, width, height);
         } else {
           drawPlayer(playerFrames[flightFrame(animationTime)], player, player.lean);
         }

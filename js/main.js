@@ -4,9 +4,11 @@ async function mountHoneyBeeGirl() {
   const gamepad = createHoneyBeeGamepad();
   const audio = createHoneyBeeAudio();
   const STEP = 1 / 60;
-  const TURN_STEPS = 54;
+  const WAVE_POSE_STEPS = 26;
+  const WAVE_STEPS = 2 * WAVE_POSE_STEPS;
+  const TURN_STEPS = 48;
   const GO_STEPS = 30;
-  const INTRO_STEPS = TURN_STEPS + GO_STEPS;
+  const INTRO_STEPS = WAVE_STEPS + TURN_STEPS + GO_STEPS;
   const BEST_KEY = 'honey-best';
   const byId = id => document.getElementById(id);
   const canvas = byId('field');
@@ -122,12 +124,14 @@ async function mountHoneyBeeGirl() {
 
   function paint(slow) {
     const ready = introSteps > GO_STEPS;
+    const introAge = INTRO_STEPS - introSteps;
+    const waving = introAge < WAVE_STEPS;
     render.battle(game, {
       slow,
       animationTime: game.elapsed + (INTRO_STEPS - introSteps) * STEP,
       introText: ready ? 'READY' : introSteps > 0 ? 'GO!' : '',
-      turnFrame: ready ? Math.floor((INTRO_STEPS - introSteps) / (TURN_STEPS / 6)) : -1,
-      turnRemaining: ready ? (introSteps - GO_STEPS) / TURN_STEPS : 0,
+      turnFrame: ready ? (waving ? Math.floor(introAge / WAVE_POSE_STEPS) : 2 + Math.floor((introAge - WAVE_STEPS) / (TURN_STEPS / 4))) : -1,
+      turnRemaining: ready ? Math.min(1, (introSteps - GO_STEPS) / TURN_STEPS) : 0,
     });
     setText(scoreValue, padded(game.score));
     showCombo(killCombo, game.killChain, 'KILL');
