@@ -195,7 +195,6 @@ async function mountHoneyBeeGirl() {
     input.reset();
     if (retry) {
       game.reset(characterId);
-      byId('honey-portrait').hidden = characterId === 1;
       gemMeter?.reset();
       introSteps = characterId === 1 ? SISTER_TURN_STEPS + GO_STEPS : INTRO_STEPS;
     }

@@ -82,7 +82,10 @@ const HoneyBeeRenderer = (() => {
       loadImage(art + 'item_01.avif'),
       loadImage(art + 'honey_gem.avif'),
     ]);
-    const sisterSheet = await loadImage(art + 'sister_player.avif').catch(() => null);
+    const [sisterSheet, sisterBlinkSheet] = await Promise.all([
+      loadImage(art + 'sister_player.avif').catch(() => null),
+      loadImage(art + 'sister_blink_01.avif').catch(() => null),
+    ]);
     const sisterCell = i => [i % 5 * 388, Math.floor(i / 5) * 512, 388, 512];
     const sisterFlight = sisterSheet && Array.from({length:6}, (_,i) =>
       rasterize(sisterSheet, sisterCell(9+i), 100, 100, [13,1,74,98]));
@@ -157,14 +160,43 @@ const HoneyBeeRenderer = (() => {
     let previousBackground = -1;
     const face = honeyPortrait.getContext('2d');
     face.imageSmoothingEnabled = false;
+    // Keep the open portrait still. Only the eyes change between the six supplied poses.
+    const sisterFaces = sisterBlinkSheet && Array.from({ length: 6 }, (_, i) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 362;
+      const brush = canvas.getContext('2d');
+      brush.imageSmoothingEnabled = true;
+      brush.imageSmoothingQuality = 'high';
+      // Place the eyes at Honey's HUD eye line and crop below the shoulders.
+      brush.drawImage(sisterBlinkSheet, 0, 0, 512, 512, -36, 10, 452, 452);
+      if (i) {
+        brush.save();
+        brush.beginPath();
+        brush.rect(116, 182, 160, 70);
+        brush.clip();
+        brush.drawImage(sisterBlinkSheet, i % 3 * 512, Math.floor(i / 3) * 512, 512, 512, -36, 10, 452, 452);
+        brush.restore();
+      }
+      return canvas;
+    });
     let previousBlink = -1;
+    let previousPilot = -1;
 
-    function drawBlink(time) {
+    function drawBlink(time, pilot) {
       const phase = time % 2.6;
       const frame = phase < 2.3 ? 0 : Math.min(5, 1 + Math.floor((phase - 2.3) / .06));
-      if (frame === previousBlink) return;
-      previousBlink = frame;
+      const t = time % 2.64;
+      const sisterFrame = t < 2.2 ? 0 : t < 2.25 ? 1 : t < 2.29 ? 2 : t < 2.37 ? 3 : t < 2.44 ? 4 : 5;
+      const current = pilot === 1 ? sisterFrame : frame;
+      if (pilot === previousPilot && current === previousBlink) return;
+      if (pilot !== previousPilot) honeyPortrait.classList.toggle('sister', pilot === 1);
+      previousPilot = pilot;
+      previousBlink = current;
       face.clearRect(0, 0, 362, 362);
+      if (pilot === 1) {
+        if (sisterFaces) face.drawImage(sisterFaces[current], 0, 0);
+        return;
+      }
       face.drawImage(blinkSheet, 0, 0, 362, 362, 0, 0, 362, 362);
       if (!frame) return;
       // Align the eyes to the open pose and replace only the eyelids and irises.
@@ -264,7 +296,7 @@ const HoneyBeeRenderer = (() => {
     }
 
     function battle(game, { slow, animationTime, introText, turnFrame, turnRemaining }) {
-      if (game.characterId === 0) drawBlink(animationTime);
+      drawBlink(animationTime, game.characterId);
       renderBackground(game.scroll);
       ctx.clearRect(0, 0, WIDTH, HEIGHT);
       const measuring = debug && game.gemHold > 0;

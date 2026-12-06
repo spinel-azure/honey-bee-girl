@@ -83,6 +83,7 @@ canvas, img, .meter, .honey-portrait { image-rendering: pixelated; }
   height: 12.1%;
 }
 
+.honey-portrait.sister { image-rendering: auto; }
 .honey-portrait {
   position: absolute;
   left: 0;
