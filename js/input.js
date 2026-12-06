@@ -1,6 +1,6 @@
 const bindHoneyBeeInput = (() => {
   const { WIDTH, HEIGHT, TOP, BOTTOM } = HoneyBeeGame;
-  const TOUCH_DRAG_SCALE = { normal: 1.0, slow: 0.44 };
+
 
   const directions = new Set(['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's', 'shift']);
 
@@ -17,7 +17,7 @@ const bindHoneyBeeInput = (() => {
     });
   }
 
-  return function bindInput({ canvas, field, slowButton, bombButton, pauseButton, canPlay, onMove, onPauseKey, onAutoPause, onBomb }) {
+  return function bindInput({ canvas, field, slowButton, bombButton, pauseButton, canPlay, getPilot = () => HoneyBeeGame.PILOTS[0], onMove, onPauseKey, onAutoPause, onBomb }) {
     const keys = new Set();
     let drag = null;
     let touchSlow = false;
@@ -80,7 +80,7 @@ const bindHoneyBeeInput = (() => {
       if (drag?.id !== event.pointerId || !canPlay()) return;
       const current = point(event);
       const scale = drag.touch
-        ? TOUCH_DRAG_SCALE[isSlow() ? 'slow' : 'normal']
+        ? getPilot()[isSlow() ? 'slowDrag' : 'drag']
         : (isSlow() ? .48 : 1);
       onMove((current.x - drag.x) * scale, (current.y - drag.y) * scale, drag.touch);
       drag.x = current.x;

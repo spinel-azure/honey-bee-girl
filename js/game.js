@@ -13,6 +13,10 @@ const HoneyBeeGame = (() => {
   const PLAYER_SIZE = 100;
   const PLAYER_RADIUS = 4;
   const START_LIFE = 10;
+  const PILOTS = [
+    { name: 'HONEY', maxHp: START_LIFE, speed: 330, slowSpeed: 145, drag: 1, slowDrag: .44, interval: .115, slowInterval: .115, stats: [3,3,5,4] },
+    { name: 'SISTER', maxHp: 8, speed: 400, slowSpeed: 160, drag: 1.12, slowDrag: .44, interval: .105, slowInterval: .15, stats: [5,5,2,3] }
+  ];
   const START_BOMBS = 3;
   const BULLET_LIMIT = 1500;
   const COMBO_POINTS = [100, 300, 500, 800, 1000];
@@ -38,7 +42,12 @@ const HoneyBeeGame = (() => {
       this.reset();
     }
 
-    reset() {
+    reset(characterId = this.characterId ?? 0) {
+      this.characterId = characterId;
+      this.pilot = PILOTS[characterId];
+      this.laserActive = this.laserPulse = false;
+      this.laserEnd = 0;
+      this.queenStart = this.queenBonus = null;
       this.outcome = null;
       this.elapsed = 0;
       this.scroll = 0;
@@ -46,7 +55,7 @@ const HoneyBeeGame = (() => {
       this.killChain = { count: 0, points: 0, expires: -1 };
       this.hitChain = { count: 0, points: 0, expires: -1 };
       this.clearBonus = null;
-      this.hp = START_LIFE;
+      this.hp = this.pilot.maxHp;
       this.bombs = START_BOMBS;
       this.player = { x: 270, y: 790, invincible: 0, lean: 0, horizontalMotion: 0 };
       this.shots = [];
@@ -97,7 +106,7 @@ const HoneyBeeGame = (() => {
     }
 
     moveWithInput(dt, { dx = 0, dy = 0, slow = false }) {
-      const speed = (slow ? 145 : 330) * dt / Math.max(1, Math.hypot(dx, dy));
+      const speed = (slow ? this.pilot.slowSpeed : this.pilot.speed) * dt / Math.max(1, Math.hypot(dx, dy));
       this.move(dx * speed, dy * speed);
       const target = clamp(this.player.horizontalMotion / Math.max(1, 180 * dt), -1, 1);
       this.player.lean += (target - this.player.lean) * Math.min(1, dt * 18);
@@ -180,16 +189,22 @@ const HoneyBeeGame = (() => {
     }
 
     advanceAutoFire(dt, slow) {
+      this.laserActive = this.characterId === 1 && slow;
       this.shotTimer -= dt;
       if (this.shotTimer <= 0) {
         this.shootPlayer(slow);
-        this.shotTimer += .115;
+        this.shotTimer += slow ? this.pilot.slowInterval : this.pilot.interval;
       }
     }
 
     shootPlayer(slow) {
       this.sounds.add('player-shot');
       const { x, y } = this.player;
+      if (this.characterId === 1) {
+        if (slow) this.laserPulse = true;
+        else for (const offset of [-8, 8]) this.shots.push({ x: x + offset, y: y - 38, vx: 0, vy: -780, damage: 2 });
+        return;
+      }
       this.shots.push({ x: x - 12, y: y - 38, vx: 0, vy: -780 }, { x: x + 12, y: y - 38, vx: 0, vy: -780 });
       if (!slow) {
         this.shots.push({ x: x - 24, y: y - 28, vx: -75, vy: -740 }, { x: x + 24, y: y - 28, vx: 75, vy: -740 });
@@ -202,6 +217,7 @@ const HoneyBeeGame = (() => {
         this.bossDelay -= dt;
         if (this.bossDelay <= 0) {
           this.boss = this.spawn(this.nextBoss, 270, -110);
+          if (this.nextBoss === HORNET_QUEEN) this.queenStart = Math.round(this.elapsed * 60);
           this.nextBoss = this.nextBoss === FLOWER_GUARD ? HORNET_QUEEN : null;
           this.warning = 2.5;
           this.sounds.add('boss-warning');
@@ -249,22 +265,45 @@ const HoneyBeeGame = (() => {
       }
     }
 
+    damageByShot(enemy, power) {
+      const damage = Math.min(enemy.hp, power);
+      enemy.hp -= damage;
+      if (enemy.kind >= FLOWER_GUARD) {
+        this.sounds.add('boss-hit');
+        for (let n = 0; n < damage; n++) this.awardCombo(this.hitChain, .5);
+      }
+    }
+
+    advanceLaser() {
+      const origin = this.player.y - 38;
+      let target = null;
+      this.laserEnd = 0;
+      for (const enemy of this.enemies) {
+        const dx = Math.max(0, Math.abs(this.player.x - enemy.x) - 3);
+        if (enemy.hp <= 0 || dx > enemy.radius) continue;
+        const half = Math.sqrt(enemy.radius ** 2 - dx ** 2);
+        const end = Math.min(origin, enemy.y + half);
+        if (enemy.y - half > origin || end <= this.laserEnd) continue;
+        this.laserEnd = end;
+        target = enemy;
+      }
+      if (target && this.laserPulse) this.damageByShot(target, 4);
+      this.laserPulse = false;
+    }
+
     advanceShots(dt) {
       this.shots = this.shots.filter(shot => {
         shot.x += shot.vx * dt;
         shot.y += shot.vy * dt;
         for (const enemy of this.enemies) {
           if (enemy.hp > 0 && overlaps(shot, enemy, enemy.radius)) {
-            enemy.hp--;
-            if (enemy.kind >= FLOWER_GUARD) {
-              this.sounds.add('boss-hit');
-              this.awardCombo(this.hitChain, .5);
-            }
+            this.damageByShot(enemy, shot.damage ?? 1);
             return false;
           }
         }
         return shot.y > TOP - 20 && shot.x > 0 && shot.x < WIDTH;
       });
+      if (this.laserActive) this.advanceLaser();
     }
 
     resolveKills() {
@@ -344,6 +383,9 @@ const HoneyBeeGame = (() => {
         this.waveTimer = 1;
         this.recovery = { x, y: Math.max(25, y), origin: clamp(x, 42, WIDTH - 42), age: 0 };
       } else {
+        this.laserActive = this.laserPulse = false;
+        const elapsedTicks = Math.round(this.elapsed * 60) - this.queenStart;
+        this.queenBonus = this.queenStart === null ? 0 : Math.floor(Math.max(0, 1800 - elapsedTicks) * 10000 / 60);
         this.victory = true;
         this.gemHold = this.bossClearDelayMs / 1000;
         this.shots.length = 0;
@@ -422,12 +464,12 @@ const HoneyBeeGame = (() => {
         item.y += 90 * dt;
         item.x = item.origin + 40 * Math.sin(item.age * 2);
         if (overlaps(item, this.player, 32)) {
-          if (this.hp === START_LIFE) {
+          if (this.hp === this.pilot.maxHp) {
             this.score += 50000;
             this.specialBonusTimer = 2;
             this.sounds.add('special-bonus');
           } else {
-            this.hp = Math.min(START_LIFE, this.hp + 5);
+            this.hp = Math.min(this.pilot.maxHp, this.hp + 5);
             this.sounds.add('hp-recovery');
           }
           this.recovery = null;
@@ -444,7 +486,7 @@ const HoneyBeeGame = (() => {
   }
 
   return {
-    Game, WIDTH, HEIGHT, TOP, BOTTOM, TILE_HEIGHT, PLAYER_SIZE, PLAYER_RADIUS, START_LIFE, BULLET_LIMIT,
+    Game, PILOTS, WIDTH, HEIGHT, TOP, BOTTOM, TILE_HEIGHT, PLAYER_SIZE, PLAYER_RADIUS, START_LIFE, BULLET_LIMIT,
     FLOWER_GUARD, HORNET_QUEEN, BOSS_BLAST_DURATION,
   };
 })();

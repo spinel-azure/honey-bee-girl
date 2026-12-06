@@ -1,5 +1,5 @@
 async function mountHoneyBeeGirl() {
-  const { Game, START_LIFE, HORNET_QUEEN } = HoneyBeeGame;
+  const { Game, HORNET_QUEEN } = HoneyBeeGame;
   const { createRenderer } = HoneyBeeRenderer;
   const gamepad = createHoneyBeeGamepad();
   const audio = createHoneyBeeAudio();
@@ -10,6 +10,9 @@ async function mountHoneyBeeGirl() {
   const TURN_STEPS = 48;
   const GO_STEPS = 30;
   const INTRO_STEPS = WAVE_STEPS + TURN_STEPS + GO_STEPS;
+  // Approved nine greeting poses, followed by the six-frame flight loop.
+  const SISTER_POSE_END_MS = [120,190,270,330,380,560,720,860,980];
+  const SISTER_TURN_STEPS = Math.ceil(.980 / STEP);
   const BEST_KEY = 'honey-best';
   const byId = id => document.getElementById(id);
   const canvas = byId('field');
@@ -125,22 +128,24 @@ async function mountHoneyBeeGirl() {
 
   function paint(slow) {
     const ready = introSteps > GO_STEPS;
-    const introAge = INTRO_STEPS - introSteps;
+    const sister = game.characterId === 1;
+    const introAge = (sister ? SISTER_TURN_STEPS + GO_STEPS : INTRO_STEPS) - introSteps;
+    const introMs = introAge * STEP * 1000;
     const waving = introAge < WAVE_STEPS;
     render.battle(game, {
       slow,
-      animationTime: game.elapsed + (INTRO_STEPS - introSteps) * STEP,
+      animationTime: game.elapsed + (sister ? Math.max(0, introAge - SISTER_TURN_STEPS) : introAge) * STEP,
       introText: ready ? 'READY' : introSteps > 0 ? 'GO!' : '',
-      turnFrame: ready ? (waving ? Number(introAge >= FRONT_STEPS) : 2 + Math.floor((introAge - WAVE_STEPS) / (TURN_STEPS / 4))) : -1,
-      turnRemaining: ready ? Math.min(1, (introSteps - GO_STEPS) / (HAND_OUT_STEPS + TURN_STEPS)) : 0,
+      turnFrame: ready ? (sister ? SISTER_POSE_END_MS.findIndex(end => introMs < end) : waving ? Number(introAge >= FRONT_STEPS) : 2 + Math.floor((introAge - WAVE_STEPS) / (TURN_STEPS / 4))) : -1,
+      turnRemaining: ready ? Math.min(1, sister ? (980 - introMs) / 600 : (introSteps - GO_STEPS) / (HAND_OUT_STEPS + TURN_STEPS)) : 0,
     });
     setText(scoreValue, padded(game.score));
     showCombo(killCombo, game.killChain, 'KILL');
     showCombo(hitCombo, game.hitChain, 'HIT');
     setText(bombCount, game.bombs);
     setText(speedValue, slow ? 'MOVE:SLOW' : 'MOVE:FAST');
-    setText(lifeCount, 'HP ' + game.hp + ' / ' + START_LIFE);
-    setHealth(life, game.hp / START_LIFE);
+    setText(lifeCount, 'HP ' + game.hp + ' / ' + game.pilot.maxHp);
+    setHealth(life, game.hp / game.pilot.maxHp);
     const activeBoss = game.boss && game.boss.hp > 0 ? game.boss : null;
     if ((activeBoss?.kind ?? null) !== shownBoss) {
       shownBoss = activeBoss?.kind ?? null;
@@ -148,6 +153,9 @@ async function mountHoneyBeeGirl() {
       if (activeBoss) bossName.textContent = shownBoss === HORNET_QUEEN ? 'BOSS:HORNET QUEEN' : 'BOSS:FLOWER GUARD';
       else setHealth(bossHp, 0);
     }
+    const timer = byId('queen-time');
+    timer.hidden = activeBoss?.kind !== HORNET_QUEEN;
+    if (!timer.hidden) setText(timer, 'TIME BONUS ' + Math.max(0, 30 - (Math.round(game.elapsed*60) - game.queenStart)/60).toFixed(1));
     if (activeBoss) {
       render.portrait(game.boss.kind, game.boss.age);
       setHealth(bossHp, Math.max(0, game.boss.hp / game.boss.maxHp));
@@ -181,14 +189,15 @@ async function mountHoneyBeeGirl() {
     focus.focus();
   }
 
-  function play(retry) {
+  function play(retry, characterId = game.characterId) {
     if (!render) return;
     audio.play(['menu-confirm']);
     input.reset();
     if (retry) {
-      game.reset();
+      game.reset(characterId);
+      byId('honey-portrait').hidden = characterId === 1;
       gemMeter?.reset();
-      introSteps = INTRO_STEPS;
+      introSteps = characterId === 1 ? SISTER_TURN_STEPS + GO_STEPS : INTRO_STEPS;
     }
     screen = 'play';
     audio.startMusic(retry);
@@ -210,7 +219,7 @@ async function mountHoneyBeeGirl() {
   }
 
   function finish() {
-    const record = { score: game.score, characterId: 0, timestamp: Date.now() };
+    const record = { score: game.score, characterId: game.characterId, timestamp: Date.now() };
     clearRecord = game.outcome === 'clear' ? record : null;
     if (!clearRecord) HbgRanking.save({ ...record, name: previousName || '---', code: '' });
     resetCode();
@@ -234,6 +243,7 @@ async function mountHoneyBeeGirl() {
       defeatScene.reset();
       defeatScene.draw(0);
       byId('overlay-heading').textContent = 'GAME OVER';
+      byId('defeat-pilot').textContent = game.pilot.name;
       resultArt.hidden = controls.hidden = true;
       overlay.hidden = false;
       overlay.focus({preventScroll:true});
@@ -262,7 +272,8 @@ async function mountHoneyBeeGirl() {
     const clear = game.outcome === 'clear';
     const bonus = clear ? 'HP × ' + game.hp + '   +' + game.clearBonus.life.toLocaleString('en-US')
       + '\nBOMB × ' + game.bombs + '   +' + game.clearBonus.bomb.toLocaleString('en-US') + '\n\n' : '';
-    const message = bonus + 'SCORE  ' + padded(game.score) + '\nBEST   ' + padded(best);
+    const chance = clear ? 'QUEEN CHANCE! +' + game.queenBonus.toLocaleString('en-US') + '（参考点）\n' : '';
+    const message = game.pilot.name + '\n' + chance + bonus + 'SCORE  ' + padded(game.score) + '\nBEST   ' + padded(best);
     showPanel(game.outcome, clear ? 'STAGE CLEAR!' : 'GAME OVER', message, 'RETRY');
   }
 
@@ -313,6 +324,7 @@ async function mountHoneyBeeGirl() {
     bombButton: byId('bomb'),
     pauseButton: byId('pause'),
     canPlay: () => screen === 'play',
+    getPilot: () => game.pilot,
     onMove: (dx, dy, touch) => {
       if (game.outcome) return;
       if (touch && introSteps === 0) game.dragMove(dx, dy);
@@ -331,8 +343,8 @@ async function mountHoneyBeeGirl() {
     onBomb: useBomb,
   });
 
-  const picker = createCharacterSelect(byId('character-select'), titleHoney, audio, () => play(true), () => showTitle(),
-    (ctx, demo, time) => render.flightDemo(ctx, demo, time));
+  const picker = createCharacterSelect(byId('character-select'), titleHoney, audio, id => play(true, id), () => showTitle(),
+    (ctx, demo, time) => render.flightDemo(ctx, demo, time), () => render.sisterAvailable);
   start.addEventListener('click', () => {
     screen = 'select';
     title.hidden = true;

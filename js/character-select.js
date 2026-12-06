@@ -43,12 +43,13 @@ function createSisterPortrait(canvas) {
     ctx.restore();
   };
 }
-function createCharacterSelect(root, portrait, audio, startGame, backToTitle, drawFlight) {
+function createCharacterSelect(root, portrait, audio, startGame, backToTitle, drawFlight, sisterAvailable) {
   const limit = 30;
   const drawSister = createSisterPortrait(root.querySelector('.sister-motion'));
   const cards = [...root.querySelectorAll('.girl-card')];
   const demo = new HoneyBeeGame.Game();
-  const demoCtx = root.querySelector('.flight-demo').getContext('2d');
+  const demoCanvas = root.querySelector('.flight-demo');
+  const demoCtx = demoCanvas.getContext('2d');
   demoCtx.imageSmoothingEnabled = false;
   const modeLabel = root.querySelector('.demo-mode');
   let demoTime = 0;
@@ -72,7 +73,7 @@ function createCharacterSelect(root, portrait, audio, startGame, backToTitle, dr
   const clock = root.querySelector('.select-time span');
   const home = portrait.parentNode, afterPortrait = portrait.nextSibling;
   let selected = 0, confirming = false, remaining = 0, lastTap = -Infinity;
-  for (const [index, levels] of [[3,3,5,4],[5,5,2,3]].entries()) {
+  for (const [index, levels] of HoneyBeeGame.PILOTS.map(p => p.stats).entries()) {
     const stats = document.createElement('span');
     stats.className = 'girl-stats';
     const description = levels.map((n,i) => ['POWER','SPEED','RANGE','LIFE'][i]+' '+n).join(', ');
@@ -90,7 +91,7 @@ function createCharacterSelect(root, portrait, audio, startGame, backToTitle, dr
     root.dataset.confirm = String(confirming);
     choices.hidden = !confirming;
     for (const card of cards) card.inert = confirming;
-    message.textContent = confirming ? 'READY TO BUZZ?' : selected ? 'COMING SOON' : 'SELECT HONEY';
+    message.textContent = confirming ? 'READY TO BUZZ?' : selected && !sisterAvailable() ? 'SISTER ART UNAVAILABLE' : 'SELECT ' + HoneyBeeGame.PILOTS[selected].name;
   }
   function select(i) {
     if (i !== selected) {
@@ -102,9 +103,10 @@ function createCharacterSelect(root, portrait, audio, startGame, backToTitle, dr
     cards[i].focus({preventScroll:true});
   }
   function ask() {
-    if (selected || confirming) return;
+    if (confirming || (selected && !sisterAvailable())) return;
     confirming = true;
-    demo.reset();
+    demo.reset(selected);
+    cards[selected].querySelector('.girl-portrait').append(demoCanvas, modeLabel);
     demo.player.x = demoCtx.canvas.width / 2;
     demo.player.y = demoCtx.canvas.height - 56;
     demoTime = 0;
@@ -118,14 +120,15 @@ function createCharacterSelect(root, portrait, audio, startGame, backToTitle, dr
     root.hidden = true;
     home.insertBefore(portrait, afterPortrait);
     audio.stopSelection();
-    next();
+    if (next === startGame) startGame(selected && sisterAvailable() ? 1 : 0);
+    else backToTitle();
   }
   function cancel() {
     if (!confirming) return finish(backToTitle);
     audio.play(['menu-cancel']);
     confirming = false;
     lastTap = -Infinity;
-    select(0);
+    select(selected);
   }
   yes.onclick = () => finish(startGame);
   no.onclick = cancel;
@@ -171,6 +174,8 @@ function createCharacterSelect(root, portrait, audio, startGame, backToTitle, dr
   });
   return {
     open() {
+      cards[1].setAttribute('aria-disabled', String(!sisterAvailable()));
+      root.querySelector('.sister-unavailable').hidden = sisterAvailable();
       remaining = limit;
       selected = 0;
       confirming = false;

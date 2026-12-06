@@ -82,6 +82,13 @@ const HoneyBeeRenderer = (() => {
       loadImage(art + 'item_01.avif'),
       loadImage(art + 'honey_gem.avif'),
     ]);
+    const sisterSheet = await loadImage(art + 'sister_player.avif').catch(() => null);
+    const sisterCell = i => [i % 5 * 388, Math.floor(i / 5) * 512, 388, 512];
+    const sisterFlight = sisterSheet && Array.from({length:6}, (_,i) =>
+      rasterize(sisterSheet, sisterCell(9+i), 100, 100, [13,1,74,98]));
+    function playerImage(game, time) {
+      return game.characterId === 1 ? sisterFlight[Math.floor(time / .08) % 6] : playerFrames[flightFrame(time)];
+    }
     const playerFrames = FLIGHT.map(({ source, target }) => rasterize(pilotSheet, source, PLAYER_SIZE, PLAYER_SIZE, target));
     const enemies = ENEMIES.map(({ source, target, size }) => rasterize(enemySheet, source, size, size, target));
     const queenFrames = QUEEN.map(({ source, masks }) => rasterize(queenSheet, source, 180, 180, centered(source, 180, .31, 9), masks));
@@ -191,11 +198,20 @@ const HoneyBeeRenderer = (() => {
       }
     }
 
-    function drawShots(target, shots) {
-      for (const shot of shots) {
-        target.fillStyle = '#b36b10';
+    function drawShots(target, game) {
+      if (game.laserActive) {
+        const x = Math.round(game.player.x), y = Math.round(game.laserEnd);
+        const length = Math.max(0, Math.round(game.player.y - 38) - y);
+        target.fillStyle = '#328fff';
+        target.fillRect(x - 3, y, 6, length);
+        target.fillStyle = '#edffff';
+        target.fillRect(x - 1, y, 2, length);
+        if (y > 0) target.fillRect(x - 5, y, 10, 2);
+      }
+      for (const shot of game.shots) {
+        target.fillStyle = shot.damage === 2 ? '#5854cb' : '#b36b10';
         target.fillRect(Math.round(shot.x) - 4, Math.round(shot.y) - 10, 8, 21);
-        target.fillStyle = '#fff6a5';
+        target.fillStyle = shot.damage === 2 ? '#dbfaff' : '#fff6a5';
         target.fillRect(Math.round(shot.x) - 2, Math.round(shot.y) - 9, 4, 17);
       }
     }
@@ -248,7 +264,7 @@ const HoneyBeeRenderer = (() => {
     }
 
     function battle(game, { slow, animationTime, introText, turnFrame, turnRemaining }) {
-      drawBlink(animationTime);
+      if (game.characterId === 0) drawBlink(animationTime);
       renderBackground(game.scroll);
       ctx.clearRect(0, 0, WIDTH, HEIGHT);
       const measuring = debug && game.gemHold > 0;
@@ -279,7 +295,7 @@ const HoneyBeeRenderer = (() => {
         ctx.restore();
       }
 
-      drawShots(ctx, game.shots);
+      drawShots(ctx, game);
       for (const enemy of game.enemies) {
         if (enemy.kind === HORNET_QUEEN) drawQueen(enemy);
         else sprite(enemies[enemy.kind], enemy.x, enemy.y, enemy.size);
@@ -295,13 +311,20 @@ const HoneyBeeRenderer = (() => {
         if (turnFrame >= 0) {
           const ease = turnRemaining * turnRemaining * (3 - 2 * turnRemaining);
           // Draw from the full sheet so the large greeting keeps its facial detail.
-          const [sx, sy, sw, sh] = TURN[turnFrame];
-          const height = Math.round(PLAYER_SIZE * (.9 + 1.8 * ease));
-          const width = Math.round(height * sw / sh);
-          const feet = Math.round(player.y + PLAYER_SIZE * .45);
-          ctx.drawImage(turnSheet, sx, sy, sw, sh, Math.round(player.x - width / 2), feet - height, width, height);
+          if (game.characterId === 1) {
+            const scale = (90 + 180 * ease) / 470;
+            ctx.drawImage(sisterSheet, ...sisterCell(turnFrame),
+              Math.round(player.x - 194*scale), Math.round(player.y + 45 - 490*scale),
+              Math.round(388*scale), Math.round(512*scale));
+          } else {
+            const [sx, sy, sw, sh] = TURN[turnFrame];
+            const height = Math.round(PLAYER_SIZE * (.9 + 1.8 * ease));
+            const width = Math.round(height * sw / sh);
+            const feet = Math.round(player.y + PLAYER_SIZE * .45);
+            ctx.drawImage(turnSheet, sx, sy, sw, sh, Math.round(player.x - width / 2), feet - height, width, height);
+          }
         } else {
-          drawPlayer(ctx, playerFrames[flightFrame(animationTime)], player, player.lean);
+          drawPlayer(ctx, playerImage(game, animationTime), player, player.lean);
         }
       }
       for (const bullet of game.bullets) {
@@ -337,6 +360,8 @@ const HoneyBeeRenderer = (() => {
         announcement('WARNING!', 410, '#ffcf77', 44);
         ctx.globalAlpha = 1;
       }
+      if (game.warning > 0 && game.boss?.kind === HORNET_QUEEN) announcement('QUEEN CHANCE!', 356, '#ffdf8b', 25);
+      if (game.victory) announcement('QUEEN CHANCE! +' + game.queenBonus.toLocaleString('en-US'), 390, '#ffdf8b', 22);
       if (game.burst > 0) announcement('HONEY BURST!', game.warning > 0 ? 459 : 410, '#fff0a5');
       if (game.specialBonusTimer > 0) {
         announcement('SPECIAL BONUS', HEIGHT / 2 + 30, '#ffdf8b', 28);
@@ -381,10 +406,10 @@ const HoneyBeeRenderer = (() => {
 
     function flightDemo(target, game, seconds) {
       target.clearRect(0, 0, target.canvas.width, target.canvas.height);
-      drawShots(target, game.shots);
-      drawPlayer(target, playerFrames[flightFrame(seconds)], game.player, game.player.lean);
+      drawShots(target, game);
+      drawPlayer(target, playerImage(game, seconds), game.player, game.player.lean);
     }
-    return { battle, title, portrait, flightDemo, gemMode: liveDraw ? 'LIVE' : gemAtlas ? 'SPRITE' : 'IMAGE', get gemDrawMs() { return gemDrawMs; } };
+    return { battle, title, portrait, flightDemo, sisterAvailable: !!sisterFlight, gemMode: liveDraw ? 'LIVE' : gemAtlas ? 'SPRITE' : 'IMAGE', get gemDrawMs() { return gemDrawMs; } };
   }
 
   return { createRenderer };
