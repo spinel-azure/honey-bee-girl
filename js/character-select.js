@@ -32,7 +32,7 @@ function createSisterPortrait(canvas) {
     ctx.translate(0,Math.round(3*Math.sin(phase)));
     // Piecewise stretches meet at the same boundary to keep the portrait aligned.
     const head = 90 + 4*Math.sin(phase-.45);
-    const chest = 345 + 3*Math.sin(phase-.65);
+    const chest = 345 + 3*Math.sin(phase-.65) + 1.5*Math.sin(2*phase-1.3);
     ctx.drawImage(poses[0],0,0,512,90,0,0,512,head);
     ctx.drawImage(poses[0],0,90,512,195,0,head,512,285-head);
     ctx.drawImage(poses[0],0,285,512,60,0,285,512,chest-285);
