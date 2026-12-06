@@ -111,6 +111,16 @@ const HoneyBeeRenderer = (() => {
       }
       return frame;
     });
+    let gemAtlas;
+    const gemMode = new URLSearchParams(location.search);
+    if (!(gemMode.has('gemDebug') && gemMode.get('gemArt') === 'image')) {
+      try {
+        gemAtlas = HoneyGemArt.bake();
+        if (gemMode.has('gemDebug')) console.info('Honey gem cache (ms)', gemAtlas.buildMs);
+      } catch (error) {
+        console.warn('Using honey gem image fallback', error);
+      }
+    }
     const blasts = BLAST.map(source => rasterize(effectSheet, source, 180, 180, centered(source, 180, 180 / Math.max(source[2], source[3]))));
     const background = rasterize(garden, [0, 342, garden.width, 1098], WIDTH, TILE_HEIGHT);
     // Paint enough repeats to cover the field throughout a whole scroll cycle.
@@ -231,6 +241,12 @@ const HoneyBeeRenderer = (() => {
       renderBackground(game.scroll);
       ctx.clearRect(0, 0, WIDTH, HEIGHT);
       for (const gem of game.gems) {
+        if (gemAtlas) {
+          const frame = reducedMotion.matches ? 0 : Math.floor(((gem.age / HoneyGemArt.PERIOD + gem.rotationPhase) % 1) * HoneyGemArt.COUNT);
+          const size = HoneyGemArt.SIZE;
+          ctx.drawImage(gemAtlas.canvas, frame * size, 0, size, size, Math.round(gem.x - 9), Math.round(gem.y - 9), 18, 18);
+          continue;
+        }
         const phase = (gem.age / 1.5 + gem.glintPhase) % 1;
         const frame = reducedMotion.matches ? gemGlints[2] : gemGlints[Math.floor(phase * 32)] || gemSprite;
         sprite(frame, gem.x, gem.y, gemSprite.width);

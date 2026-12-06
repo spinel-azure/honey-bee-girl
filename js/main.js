@@ -80,7 +80,9 @@ async function mountHoneyBeeGirl() {
   const life = byId('life');
   const lifeCount = byId('life-count');
   const bossHp = byId('boss-hp');
-  const game = new Game();
+  const params = new URLSearchParams(location.search);
+  const gemMeter = params.has('gemDebug') ? createGemMeter(canvas) : null;
+  const game = new Game(gemMeter && params.get('gemHold') === '0' ? { bossClearDelayMs: 0 } : undefined);
 
   let screen = 'title';
   let best = 0;
@@ -180,6 +182,7 @@ async function mountHoneyBeeGirl() {
     input.reset();
     if (retry) {
       game.reset();
+      gemMeter?.reset();
       introSteps = INTRO_STEPS;
     }
     screen = 'play';
@@ -196,6 +199,7 @@ async function mountHoneyBeeGirl() {
     if (screen !== 'play') return;
     audio.pauseMusic();
     input.reset();
+    gemMeter?.interrupt();
     paint(false);
     showPanel('pause', 'PAUSE', 'P / Esc または RESUME で再開', 'RESUME');
   }
@@ -213,6 +217,7 @@ async function mountHoneyBeeGirl() {
       // Keep the record for the current page even if it cannot be written.
     }
     input.reset();
+    gemMeter?.interrupt();
     paint(false);
     const clear = game.outcome === 'clear';
     if (!clear) {
@@ -304,7 +309,7 @@ async function mountHoneyBeeGirl() {
     pauseButton: byId('pause'),
     canPlay: () => screen === 'play',
     onMove: (dx, dy, touch) => {
-      if (game.victory || game.outcome) return;
+      if (game.outcome) return;
       if (touch && introSteps === 0) game.dragMove(dx, dy);
       else game.move(dx, dy);
     },
@@ -461,7 +466,7 @@ async function mountHoneyBeeGirl() {
       } else attract.reset();
     }, true);
   }
-  document.addEventListener('visibilitychange', () => { last = performance.now(); });
+  document.addEventListener('visibilitychange', () => { last = performance.now(); gemMeter?.interrupt(); });
 
   function frame(now) {
     const delta = Math.max(0, (now - last) / 1000);
@@ -496,6 +501,7 @@ async function mountHoneyBeeGirl() {
       game.sounds.clear();
       if (game.outcome) finish();
       else paint(movement.slow);
+      if (gemMeter && !document.hidden) gemMeter.frame(now, game);
     } else if (screen === 'defeat' && !document.hidden) {
       const position = defeatSound ? audio.resultPlayhead : null;
       stalledDefeatSeconds = position === lastDefeatPlayhead ? stalledDefeatSeconds + delta : 0;
@@ -520,6 +526,54 @@ async function mountHoneyBeeGirl() {
   start.disabled = false;
   start.textContent = 'GAME START';
   requestAnimationFrame(frame);
+}
+
+// Sample presentation intervals from rAF, independently of the fixed simulation step.
+function createGemMeter(canvas) {
+  const ctx = canvas.getContext('2d');
+  let samples = [], total = 0, maximum = 0, previous = null, p95 = 0, drawn = 0;
+  function reset() {
+    samples = []; total = maximum = p95 = drawn = 0; previous = null;
+  }
+  function percentile() {
+    return samples.slice().sort((a,b) => a-b)[Math.ceil(samples.length * .95)-1] || 0;
+  }
+  function frame(now, game) {
+    if (previous !== null && now > previous) {
+      const ms = now - previous;
+      samples.push(ms);
+      total += ms;
+      maximum = Math.max(maximum, ms);
+    }
+    if (!game.gemHold) {
+      if (samples.length) {
+        console.info('Honey gem benchmark', JSON.stringify({
+          gems: drawn, frames: samples.length, averageFps: 1000*samples.length/total,
+          minimumFps: 1000/maximum, meanMs: total/samples.length, maxMs: maximum, p95Ms: percentile()
+        }));
+      }
+      if (previous !== null || samples.length) reset();
+      return;
+    }
+    drawn = game.gems.length;
+    previous = now;
+    if (!samples.length) return;
+    if (samples.length % 10 === 1) p95 = percentile();
+    const mean = total / samples.length;
+    const lines = [
+      'FPS ' + (1000/samples[samples.length-1]).toFixed(1) + '   AVG ' + (1000/mean).toFixed(1) + '   MIN ' + (1000/maximum).toFixed(1),
+      'FRAME ' + mean.toFixed(1) + '   MAX ' + maximum.toFixed(1) + '   P95 ' + p95.toFixed(1) + ' ms',
+      'GEMS ' + drawn + '   TEST ' + game.gemHold.toFixed(2) + ' s'
+    ];
+    ctx.save();
+    ctx.fillStyle = '#201527';
+    ctx.fillRect(6, 165, 338, 60);
+    ctx.font = '14px monospace';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = '#fff4ac';
+    lines.forEach((line,i) => ctx.fillText(line,12,170+i*18));
+    ctx.restore();
+  }
+  return { frame, reset, interrupt() { previous = null; } };
 }
 
 mountHoneyBeeGirl().catch(showHoneyBeeLoadError);

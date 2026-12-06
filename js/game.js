@@ -7,6 +7,7 @@ const HoneyBeeGame = (() => {
   const ENEMY_FIRE_Y = 93;
   const FLOWER_GUARD = 2;
   const HORNET_QUEEN = 3;
+  const BOSS_CLEAR_DELAY_MS = 5000;
   const BOSS_BLAST_DURATION = .6;
   const PLAYER_SIZE = 100;
   const PLAYER_RADIUS = 4;
@@ -31,7 +32,8 @@ const HoneyBeeGame = (() => {
   }
 
   class Game {
-    constructor() {
+    constructor({ bossClearDelayMs = BOSS_CLEAR_DELAY_MS } = {}) {
+      this.bossClearDelayMs = bossClearDelayMs;
       this.reset();
     }
 
@@ -58,7 +60,8 @@ const HoneyBeeGame = (() => {
       this.recovery = null;
       this.gems = [];
       this.specialBonusTimer = 0;
-      this.victory = 0;
+      this.victory = false;
+      this.gemHold = 0;
       this.wave = 0;
       this.shotTimer = 0;
       this.waveTimer = 0;
@@ -81,7 +84,7 @@ const HoneyBeeGame = (() => {
       const travelX = this.player.x - x;
       const travelY = this.player.y - y;
       const lengthSquared = travelX * travelX + travelY * travelY;
-      if (!lengthSquared || this.player.invincible > 0) return;
+      if (this.victory || !lengthSquared || this.player.invincible > 0) return;
 
       // Check the closest point along the clamped drag, even between simulation ticks.
       const crosses = hazard => {
@@ -277,23 +280,24 @@ const HoneyBeeGame = (() => {
         const angle = rotation + i * TAU / count;
         const speed = random(95, 290);
         this.gems.push({ x: enemy.x, y: enemy.y, vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed, age: 0, glintPhase: angle / TAU, attracted: false });
+          vy: Math.sin(angle) * speed, age: 0, rotationPhase: Math.random(), glintPhase: angle / TAU, attracted: false });
       }
     }
 
     advanceGems(dt) {
       const drag = Math.exp(-3 * dt);
-      this.gems = this.gems.filter(gem => {
+      let kept = 0;
+      for (const gem of this.gems) {
         gem.age += dt;
         const dx = this.player.x - gem.x, dy = this.player.y - gem.y;
         const distance = Math.hypot(dx, dy);
-        if (gem.age >= .24 && (distance < 105 || this.victory > 0)) gem.attracted = true;
-        if (gem.attracted) {
+        if (!this.gemHold && (this.victory || (gem.age >= .24 && distance < 105))) gem.attracted = true;
+        if (!this.gemHold && gem.attracted) {
           const step = (this.victory > 0 ? 1800 : 660) * dt;
           if (distance <= step + 14) {
             this.score += 500;
             this.sounds.add('gem-pickup');
-            return false;
+            continue;
           }
           gem.x += dx / distance * step;
           gem.y += dy / distance * step;
@@ -302,9 +306,15 @@ const HoneyBeeGame = (() => {
           gem.vy = 100 + (gem.vy - 100) * drag;
           gem.x = clamp(gem.x + gem.vx * dt, 8, WIDTH - 8);
           gem.y += gem.vy * dt;
+          if (this.gemHold) {
+            gem.x = clamp(gem.x, 9, WIDTH - 9);
+            if (gem.y >= HEIGHT - 9) gem.vy = -85;
+            gem.y = clamp(gem.y, 9, HEIGHT - 9);
+          }
         }
-        return gem.y < HEIGHT + 24 || gem.attracted;
-      });
+        if (gem.y < HEIGHT + 24 || gem.attracted) this.gems[kept++] = gem;
+      }
+      this.gems.length = kept;
     }
 
     defeatBoss(enemy) {
@@ -324,7 +334,15 @@ const HoneyBeeGame = (() => {
         this.waveTimer = 1;
         this.recovery = { x, y: Math.max(25, y), origin: clamp(x, 42, WIDTH - 42), age: 0 };
       } else {
-        this.victory = 1.2;
+        this.victory = true;
+        this.gemHold = this.bossClearDelayMs / 1000;
+        this.shots.length = 0;
+        if (this.gemHold) {
+          for (const gem of this.gems) {
+            gem.x = clamp(gem.x, 9, WIDTH - 9);
+            gem.y = clamp(gem.y, 9, HEIGHT - 9);
+          }
+        }
       }
     }
 
@@ -371,10 +389,11 @@ const HoneyBeeGame = (() => {
       this.warning = Math.max(0, this.warning - dt);
       this.burst = Math.max(0, this.burst - dt);
       this.flash = Math.max(0, this.flash - dt);
-      if (this.victory > 0) {
+      if (this.victory) {
+        this.moveWithInput(dt, input);
         this.advanceGems(dt);
-        this.victory = Math.max(0, this.victory - dt);
-        if (this.victory === 0) {
+        this.gemHold = Math.max(0, this.gemHold - dt);
+        if (!this.gemHold && !this.gems.length) {
           this.clearBonus = { life: this.hp * 2000, bomb: this.bombs * 10000 };
           this.score += this.clearBonus.life + this.clearBonus.bomb;
           this.outcome = 'clear';

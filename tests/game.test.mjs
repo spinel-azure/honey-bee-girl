@@ -18,9 +18,25 @@ test('gem drops scatter, home in, score once and settle before the clear tally',
     game.advanceGems(STEP);
     assert.ok(game.gems.every(gem => gem.x !== 250 || gem.y !== 170));
     if (kind === HORNET_QUEEN) {
-      tick(game, 73);
+      const oldX = game.player.x;
+      tick(game, 299, { dx: 1 });
+      assert.ok(game.player.x > oldX);
+      assert.equal(game.score, before);
+      assert.ok(game.gems.every(gem => gem.x >= 9 && gem.x <= WIDTH-9 && gem.y >= 9 && gem.y <= HEIGHT-9));
+      assert.equal(game.gems.length, 100);
+      assert.equal(game.outcome, null);
+      tick(game, 65);
       assert.equal(game.outcome, 'clear');
       assert.equal(game.score - before - game.clearBonus.life - game.clearBonus.bomb, count * 500);
+      const finalScore = game.score;
+      tick(game, 120);
+      assert.equal(game.score, finalScore);
+      assert.ok(game.sounds.has('gem-pickup'));
+      game.reset();
+      assert.equal(game.gemHold, 0);
+      assert.equal(game.victory, false);
+      assert.equal(game.outcome, null);
+      continue;
     } else {
       game.player.x = 250;
       game.player.y = 170;
@@ -93,7 +109,7 @@ test('kill and boss-hit chains climb independently, cap, and expire during play'
 test('stage clear awards remaining HP and bombs exactly once and resets for retry', () => {
   for (const [hp, bombs] of [[1, 0], [6, 2], [10, 3]]) {
     const game = new Game();
-    Object.assign(game, { hp, bombs, score: 15000, victory: STEP });
+    Object.assign(game, { hp, bombs, score: 15000, victory: true });
     game.update(STEP);
     assert.equal(game.outcome, 'clear');
     assert.deepEqual(game.clearBonus, { life: hp * 2000, bomb: bombs * 10000 });
@@ -236,7 +252,11 @@ test('Hornet Queen crosses the middle of her figure eight and stage clear waits 
   assert.ok(game.victory > 0);
   assert.equal(game.bossBlasts.length, 3);
   const finalTime = game.elapsed;
-  tick(game, 73);
+  const drops = game.gems.length; // Includes uncollected Flower Guard gems.
+  tick(game, 299);
+  assert.equal(game.gems.length, drops);
+  assert.equal(game.outcome, null);
+  tick(game, 65);
   assert.equal(game.outcome, 'clear');
   assert.equal(game.elapsed, finalTime);
 });
