@@ -298,8 +298,8 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 }
 .honey .girl-portrait { inset: 1.3% 2% 50%; }
 .honey .girl-portrait .title-honey { transform: translateY(3.3%) scale(1.055); transform-origin: center 70%; }
-.sister .girl-portrait { bottom: 50%; }
-.sister .sister-motion { object-position: center bottom; transform: translateY(2%); }
+.sister .girl-portrait { bottom: 49.8%; }
+.sister .sister-motion { object-position: center bottom; transform: translateY(3.5%); }
 .flight-demo, .demo-mode { display: none; }
 #character-select[data-confirm="true"] .honey .title-honey { display: none; }
 #character-select[data-confirm="true"] .flight-demo {

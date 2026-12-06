@@ -51,15 +51,12 @@ function createCharacterSelect(root, portrait, audio, startGame, backToTitle, dr
   const demoCtx = root.querySelector('.flight-demo').getContext('2d');
   demoCtx.imageSmoothingEnabled = false;
   const modeLabel = root.querySelector('.demo-mode');
-  let demoTime = 0, direction = 1;
+  let demoTime = 0;
   function advanceDemo(dt) {
     let left = Math.min(dt, .1);
     while (left > 0) {
       const step = Math.min(left, 1/60);
       const slow = Math.floor(demoTime / 2) % 2 === 1;
-      if (demo.player.x >= 290) direction = -1;
-      if (demo.player.x <= 110) direction = 1;
-      demo.moveWithInput(step, { dx: direction, slow });
       demo.advanceAutoFire(step, slow);
       demo.advanceShots(step);
       demoTime += step;
@@ -108,10 +105,9 @@ function createCharacterSelect(root, portrait, audio, startGame, backToTitle, dr
     if (selected || confirming) return;
     confirming = true;
     demo.reset();
-    demo.player.x = 200;
-    demo.player.y = 332;
+    demo.player.x = demoCtx.canvas.width / 2;
+    demo.player.y = demoCtx.canvas.height - 56;
     demoTime = 0;
-    direction = 1;
     advanceDemo(0);
     audio.play(['menu-confirm']);
     refresh();
