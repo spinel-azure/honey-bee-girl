@@ -31,6 +31,10 @@ const bindHoneyBeeInput = (() => {
     function reset() {
       keys.clear();
       setTouchSlow(false);
+      releaseDrag();
+    }
+
+    function releaseDrag() {
       const pointerId = drag?.id;
       drag = null;
       if (pointerId !== undefined && canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
@@ -101,7 +105,7 @@ const bindHoneyBeeInput = (() => {
     bindPlayButton(pauseButton, onPauseKey);
 
     return {
-      reset,
+      reset, releaseDrag,
       read() {
         const horizontal = Number(keys.has('arrowright') || keys.has('d')) - Number(keys.has('arrowleft') || keys.has('a'));
         const vertical = Number(keys.has('arrowdown') || keys.has('s')) - Number(keys.has('arrowup') || keys.has('w'));

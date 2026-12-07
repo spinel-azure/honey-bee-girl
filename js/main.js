@@ -24,6 +24,8 @@ async function mountHoneyBeeGirl() {
   const bossHud = byId('boss-hud');
   const bossName = byId('boss-name');
   const controls = byId('controls');
+  const queenEvent = createQueenEvent(byId('queen-event'), backdrop, hud, controls, canvas);
+  let queenEventTime = null;
   const start = byId('start');
   const gamepadStatus = byId('gamepad-status');
   const primary = byId('primary-action');
@@ -146,7 +148,7 @@ async function mountHoneyBeeGirl() {
     setText(speedValue, slow ? 'MOVE:SLOW' : 'MOVE:FAST');
     setText(lifeCount, 'HP ' + game.hp + ' / ' + game.pilot.maxHp);
     setHealth(life, game.hp / game.pilot.maxHp);
-    const activeBoss = game.boss && game.boss.hp > 0 ? game.boss : null;
+    const activeBoss = queenEventTime === null && game.boss && game.boss.hp > 0 ? game.boss : null;
     if ((activeBoss?.kind ?? null) !== shownBoss) {
       shownBoss = activeBoss?.kind ?? null;
       bossHud.setAttribute('aria-hidden', String(!activeBoss));
@@ -182,6 +184,11 @@ async function mountHoneyBeeGirl() {
   function showTitle(focus = start) {
     audio.play(['menu-cancel']);
     audio.stopJingle();
+    if (queenEventTime !== null) {
+      queenEvent.close();
+      audio.cancelQueenIntro();
+    }
+    queenEventTime = null;
     screen = 'title';
     input.reset();
     overlay.hidden = hud.hidden = controls.hidden = canvas.hidden = backdrop.hidden = true;
@@ -194,26 +201,29 @@ async function mountHoneyBeeGirl() {
     audio.play(['menu-confirm']);
     input.reset();
     if (retry) {
+      if (queenEventTime !== null) queenEvent.close();
+      queenEventTime = null;
       game.reset(characterId);
       gemMeter?.reset();
       introSteps = characterId === 1 ? SISTER_TURN_STEPS + GO_STEPS : INTRO_STEPS;
     }
-    screen = 'play';
+    screen = queenEventTime === null ? 'play' : 'queen-event';
     audio.startMusic(retry);
     accumulator = 0;
     last = performance.now();
     title.hidden = overlay.hidden = true;
     canvas.hidden = backdrop.hidden = hud.hidden = controls.hidden = false;
-    paint(false);
+    if (queenEventTime === null) paint(false);
+    else queenEvent.draw(queenEventTime);
     if (retry) bossHud.getAnimations().forEach(animation => animation.finish());
   }
 
   function pause() {
-    if (screen !== 'play') return;
+    if (screen !== 'play' && screen !== 'queen-event') return;
     audio.pauseMusic();
     input.reset();
     gemMeter?.interrupt();
-    paint(false);
+    if (queenEventTime === null) paint(false);
     showPanel('pause', 'PAUSE', 'P / Esc または RESUME で再開', 'RESUME');
   }
 
@@ -334,7 +344,7 @@ async function mountHoneyBeeGirl() {
       pause();
     },
     onPauseKey() {
-      if (screen === 'play') pause();
+      if (screen === 'play' || screen === 'queen-event') pause();
       else if (screen === 'pause') play(false);
       else if (screen === 'help') showTitle(byId('help'));
       else if (screen === 'options') showTitle(byId('options'));
@@ -439,7 +449,7 @@ async function mountHoneyBeeGirl() {
       if (attract.active) { leaveRanking(); gamepad.suspend(); return; }
       attract.reset();
     }
-    if (screen === 'play') {
+    if (screen === 'play' || screen === 'queen-event') {
       if (pad.pause) {
         pause();
         selectMenuButton();
@@ -509,16 +519,39 @@ async function mountHoneyBeeGirl() {
           game.moveWithInput(STEP, movement);
         } else {
           game.update(STEP, movement);
+          if (!game.outcome && game.sounds.has('boss-warning') && game.boss?.kind === HORNET_QUEEN) {
+            game.warning = 0;
+            game.sounds.delete('boss-warning');
+            input.releaseDrag();
+            screen = 'queen-event';
+            queenEventTime = 0;
+            accumulator = 0;
+            audio.startQueenWarning();
+            break;
+          }
         }
         accumulator -= STEP;
       }
-      if (game.sounds.has('boss-warning') && game.boss?.kind === HORNET_QUEEN) audio.startQueenMusic();
-      audio.advanceQueenIntro(delta);
+
       audio.play(game.sounds);
       game.sounds.clear();
       if (game.outcome) finish();
-      else paint(movement.slow);
+      else {
+        paint(movement.slow);
+        if (queenEventTime !== null) queenEvent.draw(queenEventTime);
+      }
       if (gemMeter && !document.hidden) gemMeter.frame(now, game, render);
+    } else if (screen === 'queen-event' && !document.hidden) {
+      queenEventTime += Math.min(delta, .1);
+      audio.advanceQueenIntro(queenEventTime);
+      if (queenEventTime >= queenEvent.end) {
+        queenEvent.close();
+        queenEventTime = null;
+        accumulator = 0;
+        screen = 'play';
+        audio.finishQueenIntro();
+        paint(input.read().slow || pad.slow);
+      } else queenEvent.draw(queenEventTime);
     } else if (screen === 'defeat' && !document.hidden) {
       const position = defeatSound ? audio.resultPlayhead : null;
       stalledDefeatSeconds = position === lastDefeatPlayhead ? stalledDefeatSeconds + delta : 0;

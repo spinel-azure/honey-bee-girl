@@ -27,8 +27,9 @@ function createHoneyBeeAudio() {
   let queenIntro = false;
   let introTime = 0;
   let silentAlarm = false;
+  let dialogueSilent = false;
   let alarmSource = null;
-  let alarmStart = 0;
+
   let lastGem = -Infinity;
   let gemStep = 0;
   const clips = new Map();
@@ -64,7 +65,7 @@ function createHoneyBeeAudio() {
     if (context.state !== 'running') context.resume().catch(() => {});
   }
   function resumeMusic() {
-    if ((musicWanted || (resultWanted && !music.ended)) && settings.bgm.enabled && music.paused) music.play().catch(() => {});
+    if (!dialogueSilent && (musicWanted || (resultWanted && !music.ended)) && settings.bgm.enabled && music.paused) music.play().catch(() => {});
   }
   function activateAudio() {
     try {
@@ -107,15 +108,17 @@ function createHoneyBeeAudio() {
   const alarm = effects.get('boss-warning');
   function finishQueenIntro() {
     if (!queenIntro || !musicWanted) return;
+    pauseIntroAlarm();
+    dialogueSilent = false;
     queenIntro = false;
     music.src = queenTrack;
     setMusicLevel();
     resumeMusic();
   }
-  alarm.addEventListener('ended', finishQueenIntro);
+
   function pauseIntroAlarm() {
     if (alarmSource) {
-      introTime = context.currentTime - alarmStart;
+
       alarmSource.onended = null;
       alarmSource.stop();
       alarmSource.disconnect();
@@ -124,7 +127,7 @@ function createHoneyBeeAudio() {
     alarm.pause();
   }
   function playIntroAlarm() {
-    if (silentAlarm) return;
+    if (silentAlarm || introTime >= 2.19) return;
     const clip = clips.get('boss-warning');
     if (clip && context.state === 'running') {
       alarmSource = context.createBufferSource();
@@ -133,9 +136,9 @@ function createHoneyBeeAudio() {
       alarmSource.onended = () => {
         alarmSource.disconnect();
         alarmSource = null;
-        finishQueenIntro();
+
       };
-      alarmStart = context.currentTime - introTime;
+
       alarmSource.start(0, introTime);
     } else {
       alarm.currentTime = introTime;
@@ -226,6 +229,7 @@ function createHoneyBeeAudio() {
     playResult(clear) {
       defeatFade = 1;
       if (queenIntro) pauseIntroAlarm();
+      dialogueSilent = false;
       queenIntro = false;
       // Reuse the stage's gesture-activated media element for automatic results.
       musicWanted = false;
@@ -240,19 +244,28 @@ function createHoneyBeeAudio() {
       return resultWanted && !music.paused && !music.muted && !music.error ? music.currentTime : null;
     },
     stopJingle,
-    startQueenMusic() {
+    finishQueenIntro,
+    cancelQueenIntro() {
+      pauseIntroAlarm();
+      queenIntro = dialogueSilent = false;
+      setMusicLevel();
+    },
+    startQueenWarning() {
+      dialogueSilent = false;
       queenIntro = true;
       introTime = 0;
       silentAlarm = !settings.se.enabled || settings.se.level === 0;
       alarm.currentTime = 0;
       playIntroAlarm();
     },
-    advanceQueenIntro(dt) {
-      if (!queenIntro) return;
-      if (silentAlarm) introTime += dt;
-      else introTime = alarmSource ? context.currentTime - alarmStart : alarm.currentTime;
+    advanceQueenIntro(time) {
+      introTime = time;
       setMusicLevel();
-      if (silentAlarm && introTime >= 2.19) finishQueenIntro();
+      if (!dialogueSilent && time >= 1.9) {
+        dialogueSilent = true;
+        music.pause();
+      }
+      if (time >= 2.19 && (alarmSource || !alarm.paused)) pauseIntroAlarm();
     },
     startMusic(restart) {
       prepareSounds();
@@ -260,6 +273,8 @@ function createHoneyBeeAudio() {
       rankingWanted = false;
       music.loop = true;
       if (restart) {
+        dialogueSilent = false;
+        if (queenIntro) pauseIntroAlarm();
         queenIntro = false;
         alarm.pause();
         lastGem = -Infinity;
