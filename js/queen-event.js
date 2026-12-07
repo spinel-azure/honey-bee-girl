@@ -34,7 +34,7 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
     if (!dialogue) {
       ctx.save();
       ctx.globalAlpha = .68+.32*Math.cos(time*2*Math.PI*1.8);
-      ctx.font = 'bold 58px DotGothic16';
+      ctx.font = '58px "THS VRAM", monospace';
       ctx.textAlign = 'center';
       ctx.lineJoin = 'round';
       ctx.lineWidth = 7;
