@@ -85,6 +85,7 @@ function createHoneyBeeAudio() {
     'player-hit': .45,
     'enemy-defeat': .33,
     'boss-defeat': .56,
+    'queen-escape': .42,
     'boss-shot': .31,
     'boss-hit': .36,
     'boss-warning': .52,
@@ -167,6 +168,7 @@ function createHoneyBeeAudio() {
   return {
     settings,
     startSelection() {
+      dialogueSilent = false;
       prepareSounds();
       musicWanted = true;
       music.loop = false;
@@ -244,6 +246,10 @@ function createHoneyBeeAudio() {
       return resultWanted && !music.paused && !music.muted && !music.error ? music.currentTime : null;
     },
     stopJingle,
+    silenceQueenBattle() {
+      dialogueSilent = true;
+      music.pause();
+    },
     finishQueenIntro,
     cancelQueenIntro() {
       pauseIntroAlarm();

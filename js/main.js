@@ -24,7 +24,10 @@ async function mountHoneyBeeGirl() {
   const bossHud = byId('boss-hud');
   const bossName = byId('boss-name');
   const controls = byId('controls');
-  const queenEvent = createQueenEvent(byId('queen-event'), backdrop, hud, controls, canvas);
+  const eventLayers = [byId('queen-event'), backdrop, hud, controls, canvas];
+  const queenEntrance = createQueenEvent(...eventLayers);
+  const queenDefeat = createQueenEvent(...eventLayers, true);
+  let queenEvent = queenEntrance;
   let queenEventTime = null;
   const start = byId('start');
   const gamepadStatus = byId('gamepad-status');
@@ -519,14 +522,18 @@ async function mountHoneyBeeGirl() {
           game.moveWithInput(STEP, movement);
         } else {
           game.update(STEP, movement);
-          if (!game.outcome && game.sounds.has('boss-warning') && game.boss?.kind === HORNET_QUEEN) {
+          const defeated = game.defeatedQueen && game.escapeTime === null;
+          const warning = game.sounds.has('boss-warning') && game.boss?.kind === HORNET_QUEEN;
+          if (!game.outcome && (defeated || warning)) {
+            queenEvent = defeated ? queenDefeat : queenEntrance;
             game.warning = 0;
             game.sounds.delete('boss-warning');
             input.releaseDrag();
             screen = 'queen-event';
             queenEventTime = 0;
             accumulator = 0;
-            audio.startQueenWarning();
+            if (defeated) audio.silenceQueenBattle();
+            else audio.startQueenWarning();
             break;
           }
         }
@@ -543,13 +550,14 @@ async function mountHoneyBeeGirl() {
       if (gemMeter && !document.hidden) gemMeter.frame(now, game, render);
     } else if (screen === 'queen-event' && !document.hidden) {
       queenEventTime += Math.min(delta, .1);
-      audio.advanceQueenIntro(queenEventTime);
+      if (queenEvent === queenEntrance) audio.advanceQueenIntro(queenEventTime);
       if (queenEventTime >= queenEvent.end) {
         queenEvent.close();
         queenEventTime = null;
         accumulator = 0;
         screen = 'play';
-        audio.finishQueenIntro();
+        if (queenEvent === queenDefeat) game.beginQueenEscape();
+        else audio.finishQueenIntro();
         paint(input.read().slow || pad.slow);
       } else queenEvent.draw(queenEventTime);
     } else if (screen === 'defeat' && !document.hidden) {

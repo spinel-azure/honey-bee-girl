@@ -327,6 +327,7 @@ const HoneyBeeRenderer = (() => {
         ctx.restore();
       }
 
+      if (game.defeatedQueen) drawQueen(game.defeatedQueen);
       drawShots(ctx, game);
       for (const enemy of game.enemies) {
         if (enemy.kind === HORNET_QUEEN) drawQueen(enemy);

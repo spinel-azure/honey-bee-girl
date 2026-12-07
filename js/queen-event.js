@@ -1,10 +1,10 @@
-function createQueenEvent(canvas, backdrop, hud, controls, field) {
+function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = false) {
   const ctx = canvas.getContext('2d');
-  const warningEnd = 2.19;
+  const warningEnd = defeated ? 0 : 2.19;
   const portraitAt = warningEnd + .42;
   const bandAt = portraitAt + 1.03;
   const nameAt = bandAt + .38;
-  const lines = ['生意気な小娘…！妾がひねりつぶして', 'くれようぞ…！'];
+  const lines = defeated ? ['くっ…！小娘…！覚えておれ…！', ''] : ['生意気な小娘…！妾がひねりつぶして', 'くれようぞ…！'];
   let next = nameAt + .2;
   const letters = Array.from(lines.join(''), char => {
     const time = next;
@@ -15,12 +15,12 @@ function createQueenEvent(canvas, backdrop, hud, controls, field) {
   let portrait, fallback;
   if (location.protocol !== 'file:') {
     import('./queen-event-portrait.mjs').then(async module => {
-      portrait = await module.createQueenEventPortrait();
+      portrait = await module.createQueenEventPortrait(defeated);
     }).catch(loadFallback);
   } else loadFallback();
   function loadFallback() {
     fallback = new Image();
-    fallback.src = './assets/images/avif/queen_portrait_01.avif';
+    fallback.src = defeated ? './assets/images/avif/queen_portrait_02.avif' : './assets/images/avif/queen_portrait_01.avif';
   }
   function ease(value) {
     const t = Math.min(1, Math.max(0, value));

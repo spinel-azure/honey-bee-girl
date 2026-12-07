@@ -7,7 +7,7 @@ const HoneyBeeGame = (() => {
   const ENEMY_FIRE_Y = 93;
   const FLOWER_GUARD = 2;
   const HORNET_QUEEN = 3;
-  const QUEEN_SCATTER_SECONDS = .35;
+  const QUEEN_SCATTER_SECONDS = .82;
   const BOSS_CLEAR_DELAY_MS = 5000;
   const BOSS_BLAST_DURATION = .6;
   const PLAYER_SIZE = 100;
@@ -71,6 +71,8 @@ const HoneyBeeGame = (() => {
       this.gems = [];
       this.specialBonusTimer = 0;
       this.victory = false;
+      this.defeatedQueen = null;
+      this.escapeTime = null;
       this.gemHold = 0;
       this.wave = 0;
       this.shotTimer = 0;
@@ -310,7 +312,7 @@ const HoneyBeeGame = (() => {
       this.enemies = this.enemies.filter(enemy => {
         if (enemy.hp > 0) return enemy.y < BOTTOM + 120;
         this.score += ENEMIES[enemy.kind].points;
-        this.dropGems(enemy);
+        if (enemy.kind !== HORNET_QUEEN) this.dropGems(enemy);
         if (enemy.kind >= FLOWER_GUARD) this.defeatBoss(enemy);
         else {
           this.sounds.add('enemy-defeat');
@@ -367,17 +369,17 @@ const HoneyBeeGame = (() => {
     }
 
     defeatBoss(enemy) {
-      this.sounds.add('boss-defeat');
+      this.sounds.add(enemy.kind === HORNET_QUEEN ? 'boss-hit' : 'boss-defeat');
       this.bullets.length = 0;
       this.warning = 0;
       const { x, y } = enemy;
-      this.bossBlasts.push(
-        { x: x - 24, y: y - 15, size: 105, age: 0 },
-        { x: x + 34, y: y + 18, size: 130, age: -.16 },
-        { x, y, size: enemy.kind === HORNET_QUEEN ? 255 : 190, age: -.36 },
-      );
-      this.explosion(x, y, 36);
       if (enemy.kind === FLOWER_GUARD) {
+        this.bossBlasts.push(
+          { x: x - 24, y: y - 15, size: 105, age: 0 },
+          { x: x + 34, y: y + 18, size: 130, age: -.16 },
+          { x, y, size: 190, age: -.36 },
+        );
+        this.explosion(x, y, 36);
         this.boss = null;
         this.bossDelay = 16;
         this.waveTimer = 1;
@@ -387,14 +389,22 @@ const HoneyBeeGame = (() => {
         const elapsedTicks = Math.round(this.elapsed * 60) - this.queenStart;
         this.queenBonus = this.queenStart === null ? 0 : Math.floor(Math.max(0, 1800 - elapsedTicks) * 10000 / 60);
         this.victory = true;
-        this.gemHold = this.bossClearDelayMs / 1000;
+        this.defeatedQueen = enemy;
+        this.boss = null;
+        this.flash = this.burst = 0;
         this.shots.length = 0;
-        if (this.gemHold) {
-          for (const gem of this.gems) {
-            gem.x = clamp(gem.x, 9, WIDTH - 9);
-            gem.y = clamp(gem.y, 9, HEIGHT - 9);
-          }
-        }
+      }
+    }
+
+    beginQueenEscape() {
+      if (!this.defeatedQueen || this.escapeTime !== null) return;
+      this.escapeTime = 0;
+      this.escapeStartY = this.defeatedQueen.y;
+      this.dropGems(this.defeatedQueen);
+      this.gemHold = this.bossClearDelayMs / 1000;
+      for (const gem of this.gems) {
+        gem.x = clamp(gem.x, 9, WIDTH - 9);
+        gem.y = clamp(gem.y, 9, HEIGHT - 9);
       }
     }
 
@@ -435,17 +445,27 @@ const HoneyBeeGame = (() => {
     }
 
     update(dt, input = {}) {
-      if (this.outcome) return;
+      if (this.outcome || (this.defeatedQueen && this.escapeTime === null)) return;
       this.advanceEffects(dt);
       this.specialBonusTimer = Math.max(0, this.specialBonusTimer - dt);
       this.warning = Math.max(0, this.warning - dt);
       this.burst = Math.max(0, this.burst - dt);
       this.flash = Math.max(0, this.flash - dt);
       if (this.victory) {
+        if (this.escapeTime !== null) {
+          const previous = this.escapeTime;
+          this.escapeTime += dt;
+          if (previous < .43 && this.escapeTime >= .43) this.sounds.add('queen-escape');
+          if (this.defeatedQueen) {
+            this.defeatedQueen.age += dt;
+            this.defeatedQueen.y = this.escapeStartY - 1300 * Math.max(0, this.escapeTime - .43) ** 2;
+            if (this.defeatedQueen.y < -this.defeatedQueen.size) this.defeatedQueen = null;
+          }
+        }
         this.moveWithInput(dt, input);
         this.advanceGems(dt);
         this.gemHold = Math.max(0, this.gemHold - dt);
-        if (!this.gemHold && !this.gems.length && !this.bossBlasts.length) {
+        if (!this.defeatedQueen && (this.escapeTime === null || this.escapeTime >= 1.95) && !this.gemHold && !this.gems.length && !this.bossBlasts.length) {
           this.clearBonus = { life: this.hp * 2000, bomb: this.bombs * 10000 };
           this.score += this.clearBonus.life + this.clearBonus.bomb;
           this.outcome = 'clear';

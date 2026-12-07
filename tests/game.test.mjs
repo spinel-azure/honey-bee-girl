@@ -12,6 +12,13 @@ test('gem drops scatter, home in, score once and settle before the clear tally',
     const enemy = game.spawn(kind, 250, 170);
     enemy.hp = 0;
     game.resolveKills();
+    if (kind === HORNET_QUEEN) {
+      tick(game, 240);
+      assert.equal(game.gems.length, 0);
+      assert.equal(game.outcome, null);
+      game.beginQueenEscape();
+      game.beginQueenEscape();
+    }
     assert.equal(game.gems.length, count);
     assert.equal(Boolean(game.recovery), kind === FLOWER_GUARD);
     const before = game.score;
@@ -227,7 +234,7 @@ test('bomb scores cancelled bullets and midboss defeat leads to the animated fin
   assert.equal(game.outcome, null);
 });
 
-test('Hornet Queen crosses the middle of her figure eight and stage clear waits for her explosion', () => {
+test('Hornet Queen crosses the middle of her figure eight and stage clear waits for her retreat and the last gem', () => {
   const game = new Game();
   game.elapsed = 33;
   game.update(STEP);
@@ -249,8 +256,9 @@ test('Hornet Queen crosses the middle of her figure eight and stage clear waits 
   game.bomb();
   assert.equal(game.score, 15200);
   assert.equal(game.outcome, null);
-  assert.ok(game.victory > 0);
-  assert.equal(game.bossBlasts.length, 3);
+  assert.ok(game.victory);
+  assert.equal(game.bossBlasts.length, 0);
+  game.beginQueenEscape();
   const finalTime = game.elapsed;
   const drops = game.gems.length; // Includes uncollected Flower Guard gems.
   const beforeCollection = game.score;
@@ -258,7 +266,9 @@ test('Hornet Queen crosses the middle of her figure eight and stage clear waits 
   assert.ok(game.gems.filter(gem => gem.age < .35).every(gem => !gem.attracted));
   assert.ok(game.gems.length >= 100);
   assert.equal(game.outcome, null);
-  tick(game, 16);
+  tick(game, 42);
+  assert.ok(Math.abs(queen.x-130)<1);
+  assert.ok(queen.y < 205);
   assert.ok(game.gems.every(gem => gem.attracted));
   tick(game, 90);
   assert.equal(game.gems.length, 0);
