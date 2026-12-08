@@ -72,11 +72,18 @@ function playStudioSplash(container, { assetRoot, volume = 1, confirm = () => fa
           pixel(ax+(bx-ax)*f,ay+(by-ay)*f,Math.max(1,Math.round((13-2*tail)*scale)),tail===0?'#fff':'#ffb8e0');
         }
       } else if (t >= 1.2 && t < 1.5) {
-        const radius = Math.round(28*Math.sin((t-1.2)/.3*Math.PI)/4)*4;
-        for (let d=0; d<radius; d+=4) {
-          const size = Math.max(1,Math.round(5*scale));
-          pixel(763,154-d,size,'#fff'); pixel(763,346+d,size,'#fff');
-          pixel(674-d,259,size,'#fff'); pixel(845+d,259,size,'#fff');
+        // Expand the white star into the adjacent magenta facets during the accent.
+        const pulse = Math.sin((t-1.2)/.3*Math.PI);
+        const reach = Math.round(112*scale*pulse);
+        const core = Math.max(1,Math.round(38*scale*pulse));
+        const cx = x+Math.round((763-46)*scale), cy = y+Math.round((259-128)*scale);
+        ctx.fillStyle = '#fff';
+        for (let row=-reach; row<=reach; row++) {
+          const distance = Math.abs(row);
+          const halfWidth = distance < core
+            ? Math.round(core+(reach-core)*(1-distance/core)**2)
+            : Math.round(core*(1-(distance-core)/Math.max(1,reach-core))**2);
+          ctx.fillRect(cx-halfWidth,cy+row,2*halfWidth+1,1);
         }
       }
     }
