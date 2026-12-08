@@ -3,6 +3,22 @@ async function mountHoneyBeeGirl() {
   const { createRenderer } = HoneyBeeRenderer;
   const gamepad = createHoneyBeeGamepad();
   const audio = createHoneyBeeAudio();
+  const splash = document.getElementById('studio-splash');
+  const splashDone = (async () => {
+    try {
+      if (typeof playStudioSplash === 'function') {
+        await playStudioSplash(splash, {
+          assetRoot: './assets/splash/',
+          volume: audio.settings.se.enabled ? audio.settings.se.level / 10 : 0,
+          confirm: () => gamepad.poll(document.hasFocus()).confirm,
+        });
+      }
+    } finally {
+      splash.hidden = true;
+      document.getElementById('game').inert = false;
+      gamepad.suspend();
+    }
+  })().catch(error => console.warn('Studio splash skipped', error));
   const STEP = 1 / 60;
   const FRONT_STEPS = 18;
   const HAND_OUT_STEPS = 12;
@@ -581,6 +597,8 @@ async function mountHoneyBeeGirl() {
   render = await createRenderer({ field: canvas, backdrop, titleHoney, bossPortrait: byId('boss-portrait'), honeyPortrait: byId('honey-portrait') });
   defeatScene = await createGameOverScene(defeatCanvas);
   render.title(0);
+  await splashDone;
+  last = performance.now();
   start.disabled = false;
   start.textContent = 'GAME START';
   requestAnimationFrame(frame);
