@@ -80,6 +80,7 @@ function playStudioSplash(container, { assetRoot, volume = 1, confirm = () => fa
   }
   return new Promise(resolve => {
     let frame, start, finished = false;
+    let soundButton;
     const entered = performance.now();
     const events = new AbortController();
     const options = { capture:true, signal:events.signal };
@@ -88,6 +89,7 @@ function playStudioSplash(container, { assetRoot, volume = 1, confirm = () => fa
       finished = true;
       cancelAnimationFrame(frame);
       events.abort();
+      soundButton?.remove();
       if (sound) {
         sound.pause();
         sound.removeAttribute('src');
@@ -95,7 +97,26 @@ function playStudioSplash(container, { assetRoot, volume = 1, confirm = () => fa
       }
       resolve();
     }
+    function offerSound(error) {
+      if (finished || error.name !== 'NotAllowedError' || soundButton) return;
+      soundButton = document.createElement('button');
+      soundButton.type = 'button';
+      soundButton.className = 'splash-play-sound';
+      soundButton.textContent = '音ありで再生';
+      container.append(soundButton);
+      soundButton.addEventListener('click', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        soundButton.disabled = true;
+        sound.currentTime = 0;
+        // iOS needs play() inside the click itself. Restart the visuals with the WAV.
+        const attempt = sound.play();
+        start = performance.now();
+        attempt.then(() => soundButton.remove(), () => { soundButton.disabled = false; });
+      }, { signal:events.signal });
+    }
     function skip(e) {
+      if (soundButton && e.target === soundButton && e.key !== 'Escape') return;
       if (e.type === 'keydown' && !['Enter',' ','Escape'].includes(e.key)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -123,7 +144,7 @@ function playStudioSplash(container, { assetRoot, volume = 1, confirm = () => fa
               if (elapsed >= 4) sound.pause();
               else if (elapsed-sound.currentTime > .12) sound.currentTime = elapsed;
             }, { once:true, signal:events.signal });
-            sound.play().catch(() => {});
+            sound.play().catch(offerSound);
           }
         }
         const t = Math.max(0,(now-start)/1000);
