@@ -5,7 +5,7 @@ function playStudioSplash(container, { assetRoot, volume = 1, confirm = () => fa
   if (!ctx) return Promise.resolve();
   ctx.imageSmoothingEnabled = false;
   const logo = new Image();
-  logo.src = assetRoot + 'spinel_logo.png';
+  logo.src = assetRoot + 'spinel_logo.avif';
   const sound = volume > 0 ? new Audio(assetRoot + 'spinel_splash.wav') : null;
   if (sound) {
     sound.preload = 'auto';
@@ -21,6 +21,10 @@ function playStudioSplash(container, { assetRoot, volume = 1, confirm = () => fa
   const x = Math.round((canvas.width-width)/2), y = Math.round((canvas.height-height)/2);
   const scale = width/1164;
   const clamp = n => Math.max(0, Math.min(1,n));
+  // The AVIF adds seven pixels of left padding and five above the original artwork.
+  function drawLogo(paint, left, top) {
+    paint.drawImage(logo, 7, 5, 1164, 988, left, top, width, height);
+  }
   let gem, wordmark;
   function prepareLayers() {
     function layer() {
@@ -28,7 +32,7 @@ function playStudioSplash(container, { assetRoot, volume = 1, confirm = () => fa
       c.width = width; c.height = height;
       const paint = c.getContext('2d');
       paint.imageSmoothingEnabled = false;
-      paint.drawImage(logo,0,0,width,height);
+      drawLogo(paint,0,0);
       return [c,paint];
     }
     const [a,ga] = layer(), [b,gb] = layer();
@@ -52,7 +56,7 @@ function playStudioSplash(container, { assetRoot, volume = 1, confirm = () => fa
     const fade = clamp((4-t)/.5);
     ctx.globalAlpha = clamp(t/.5)*fade;
     if (!gem) {
-      ctx.drawImage(logo,x,y,width,height);
+      drawLogo(ctx,x,y);
     } else {
       ctx.drawImage(gem,x,y);
       ctx.globalAlpha = clamp((t-1.5)/.5)*fade;
