@@ -118,6 +118,9 @@ async function mountHoneyBeeGirl() {
   const debugFps = byId('debug-fps');
   let debugRun = false;
   const flightMeter = createFlightMeter(debugFps);
+  function pilotArt() {
+    return renderedPilot ? 'RENDERED' : wantsRenderedPilot ? 'PIXEL / FALLBACK' : 'PIXEL';
+  }
   const hive = createHiveAccess({
     dialog: hiveDialog, trigger: hiveTrigger, bumble: () => bumble, tone: audio.hiveTone,
     onAccess() {
@@ -329,7 +332,9 @@ async function mountHoneyBeeGirl() {
     const bonus = clear ? 'HP × ' + game.hp + '   +' + game.clearBonus.life.toLocaleString('en-US')
       + '\nBOMB × ' + game.bombs + '   +' + game.clearBonus.bomb.toLocaleString('en-US') + '\n\n' : '';
     const chance = clear ? 'QUEEN CHANCE! +' + game.queenBonus.toLocaleString('en-US') + '（参考点）\n' : '';
-    const message = game.pilot.name + '\n' + chance + bonus + 'SCORE  ' + padded(game.score) + (debugRun ? '' : '\nBEST   ' + padded(best));
+    let message = game.pilot.name + '\n' + chance + bonus + 'SCORE  ' + padded(game.score);
+    if (!debugRun) message += '\nBEST   ' + padded(best);
+    else if (clear) message += '\n\n' + flightMeter.finish(game, pilotArt(), render.flightCacheBytes(game, renderedPilot));
     showPanel(game.outcome, clear ? 'STAGE CLEAR!' : 'GAME OVER', message, 'RETRY');
   }
 
@@ -556,7 +561,7 @@ async function mountHoneyBeeGirl() {
       } else attract.reset();
     }, true);
   }
-  document.addEventListener('visibilitychange', () => { last = performance.now(); flightMeter.reset(); });
+  document.addEventListener('visibilitychange', () => { last = performance.now(); flightMeter.interrupt(); });
 
   const loadingIcon = byId('title-loading');
   const loadingPaint = loadingIcon.querySelector('canvas').getContext('2d');
@@ -606,10 +611,10 @@ async function mountHoneyBeeGirl() {
     }
     if (debugRun && !document.hidden) {
       const inBattle = screen === 'play' || screen === 'pause' || screen === 'queen-event';
-      const art = introSteps ? 'PIXEL / INTRO' : renderedPilot ? 'RENDERED' : wantsRenderedPilot ? 'PIXEL / FALLBACK' : 'PIXEL';
+      const art = introSteps ? 'PIXEL / INTRO' : pilotArt();
       flightMeter.sample(now, delta, inBattle ? game : null, art,
         inBattle ? render.flightCacheBytes(game, renderedPilot) : 0,
-        screen === 'play' ? playerSample.drawMs : null);
+        screen === 'play' ? playerSample.drawMs : null, screen === 'play' && !introSteps);
     }
     const wasPlaying = screen === 'play';
     const pad = gamepad.poll(document.hasFocus());
@@ -708,22 +713,39 @@ async function mountHoneyBeeGirl() {
 
 function createFlightMeter(element) {
   const times = new Float64Array(240);
+  const runTimes = [];
   let next = 0, count = 0, shownAt = 0;
-  function reset() {
+  let recording = false, drawTotal = 0, drawCount = 0, peakBullets = 0, peakGems = 0;
+  function interrupt() {
+    recording = false;
     next = count = shownAt = 0;
     element.textContent = 'DEBUG / FPS --';
   }
-  function sample(now, delta, game, art, bytes, drawMs) {
+  function reset() {
+    interrupt();
+    runTimes.length = 0;
+    drawTotal = drawCount = peakBullets = peakGems = 0;
+  }
+  function frameStats(sorted) {
+    const totalMs = sorted.reduce((sum, ms) => sum + ms, 0);
+    return { totalMs, mean: totalMs / sorted.length, maximum: sorted[sorted.length - 1],
+      p95: sorted[Math.ceil(sorted.length * .95) - 1] };
+  }
+  function sample(now, delta, game, art, bytes, drawMs, active) {
+    if (active && recording && delta > 0) {
+      runTimes.push(delta * 1000);
+      if (drawMs !== null) { drawTotal += drawMs; drawCount++; }
+      peakBullets = Math.max(peakBullets, game.bullets.length);
+      peakGems = Math.max(peakGems, game.gems.length);
+    }
+    recording = active;
     if (delta <= 0) return;
     times[next] = delta * 1000;
     next = (next + 1) % times.length;
     count = Math.min(times.length, count + 1);
     if (now - shownAt < 250) return;
     shownAt = now;
-    const sorted = times.slice(0, count).sort();
-    const mean = sorted.reduce((sum, ms) => sum + ms, 0) / count;
-    const maximum = sorted[count - 1];
-    const p95 = sorted[Math.ceil(count * .95) - 1];
+    const { mean, maximum, p95 } = frameStats(times.slice(0, count).sort());
     const fps = 'FPS ' + (1 / delta).toFixed(1) + ' / AVG ' + (1000 / mean).toFixed(1) + ' / MIN ' + (1000 / maximum).toFixed(1);
     element.textContent = game ? [
       'DEBUG / ' + game.pilot.name + ' / ' + art,
@@ -733,7 +755,24 @@ function createFlightMeter(element) {
       'BULLETS ' + game.bullets.length + ' / GEMS ' + game.gems.length
     ].join('\n') : 'DEBUG / ' + fps;
   }
-  return { reset, sample };
+  function finish(game, art, bytes) {
+    if (!runTimes.length) return 'DEBUG REPORT：計測データなし';
+    const { totalMs, mean, maximum, p95 } = frameStats(runTimes.sort((a, b) => a - b));
+    const averageFps = 1000 / mean, minimumFps = 1000 / maximum;
+    const averageDrawMs = drawCount ? drawTotal / drawCount : null;
+    console.info('HBG debug clear', { character: game.pilot.name, art, frames: runTimes.length,
+      seconds: totalMs / 1000, averageFps, minimumFps, averageFrameMs: mean, maxFrameMs: maximum,
+      p95FrameMs: p95, averageDrawMs, peakBullets, peakGems, cacheBytes: bytes });
+    return [
+      'DEBUG REPORT / ' + art,
+      (totalMs / 1000).toFixed(1) + ' s / ' + runTimes.length + ' FRAMES',
+      'FPS AVG ' + averageFps.toFixed(1) + ' / MIN ' + minimumFps.toFixed(1),
+      'FRAME AVG ' + mean.toFixed(1) + ' / MAX ' + maximum.toFixed(1) + ' / P95 ' + p95.toFixed(1) + ' ms',
+      'PLAYER AVG ' + (averageDrawMs === null ? '--' : averageDrawMs.toFixed(3)) + ' ms / CACHE ' + (bytes / 1024).toFixed(1) + ' KiB',
+      'PEAK BULLETS ' + peakBullets + ' / GEMS ' + peakGems,
+    ].join('\n');
+  }
+  return { reset, interrupt, sample, finish };
 }
 
 mountHoneyBeeGirl().catch(showHoneyBeeLoadError);
