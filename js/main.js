@@ -195,7 +195,7 @@ async function mountHoneyBeeGirl() {
     byId('overlay-text').textContent = message;
     primary.textContent = action;
     backTitle.hidden = kind === 'help' || kind === 'options';
-    byId('sound-options').hidden = kind !== 'options';
+    byId('game-options').hidden = kind !== 'options';
     byId('overlay-text').hidden = kind === 'options';
     primary.focus();
   }
@@ -397,7 +397,7 @@ async function mountHoneyBeeGirl() {
     'PC　方向キー / WASD で移動\nShift で低速、X でボム、P / Esc でポーズ\n\nゲームパッド（スマホもUSB・Bluetooth対応）\n接続後、画面をタップしてパッドのボタンを押す\n左スティック / 十字キーで移動\nLB / L1 で低速、B / ○ でボム\nMenu / OPTIONS でポーズ、A / × で決定\n\nスマートフォン　指を動かした分だけ自機が移動します。\n指を止めると自機も停止します。\nSLOW で速度切替、BOMB でボム\n\nショットは自動で発射します。',
     'BACK',
   ));
-  for (const row of byId('sound-options').querySelectorAll('.option-row')) {
+  for (const row of byId('game-options').querySelectorAll('.option-row')) {
     const channel = row.dataset.channel;
     function refresh() {
       const { enabled, level } = audio.settings[channel];
@@ -414,9 +414,24 @@ async function mountHoneyBeeGirl() {
     });
     refresh();
   }
+  const touchLayout = byId('touch-layout');
+  const TOUCH_SIDE_KEY = 'hbg-touch-side';
+  function setTouchSide(side) {
+    controls.dataset.touchSide = side;
+    touchLayout.textContent = 'スマホ操作ボタン：' + (side === 'left' ? '左側' : '右側');
+  }
+  try {
+    setTouchSide(localStorage.getItem(TOUCH_SIDE_KEY) === 'left' ? 'left' : 'right');
+  } catch { setTouchSide('right'); }
+  touchLayout.addEventListener('click', () => {
+    const side = controls.dataset.touchSide === 'left' ? 'right' : 'left';
+    setTouchSide(side);
+    try { localStorage.setItem(TOUCH_SIDE_KEY, side); } catch { /* Session only. */ }
+    audio.play(['menu-confirm']);
+  });
   byId('options').addEventListener('click', () => {
     showPanel('options', 'OPTION', '', 'BACK');
-    byId('sound-options').querySelector('button').focus();
+    byId('game-options').querySelector('button').focus();
   });
   backTitle.addEventListener('click', () => {
     if (performance.now() >= resultInputsAfter) showTitle();

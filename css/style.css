@@ -163,6 +163,9 @@ canvas, img, .meter, .honey-portrait { image-rendering: pixelated; }
 .touch[aria-pressed="true"], .touch:active { background: #bd7b24d9; }
 .bomb { right: 3%; bottom: 19%; }
 .slow { right: 19%; bottom: 12.5%; }
+#controls[data-touch-side="left"] .touch { right: auto; }
+#controls[data-touch-side="left"] .bomb { left: 3%; }
+#controls[data-touch-side="left"] .slow { left: 19%; }
 
 #title {
   display: grid;
@@ -186,6 +189,7 @@ canvas, img, .meter, .honey-portrait { image-rendering: pixelated; }
 .title-menu { position: relative; display: grid; width: 62%; align-self: start; gap: 2.2cqw; }
 .title-menu button { border-radius: 2.78cqw; }
 .option-row { display: grid; grid-template-columns: 1fr auto 4ch auto; align-items: center; gap: 1cqw; margin-bottom: 2cqw; font-size: 3cqw; }
+#touch-layout { width: 100%; margin-bottom: 2cqw; }
 .title-menu button, .panel button {
   color: #fff3d0;
   background: #302031;

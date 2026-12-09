@@ -79,9 +79,9 @@
       <button type="button" class="girl-card honey" aria-label="ハニーちゃんを選択">
         <span class="girl-portrait"><canvas class="flight-demo" width="320" height="320" aria-hidden="true"></canvas><span class="demo-mode"></span></span><span class="girl-name">HONEY-chan</span><span class="girl-type">Balanced</span>
       </button>
-      <button type="button" class="girl-card sister" aria-label="ハニーシスターを選択">
+      <button type="button" class="girl-card sister" aria-label="シスター・スティングを選択">
         <span class="girl-portrait"><canvas class="sister-motion" width="512" height="512" aria-hidden="true"></canvas><b class="sister-unavailable" hidden>LOAD ERROR</b></span>
-        <span class="girl-name">HONEY SISTER</span><span class="girl-type">High Speed</span>
+        <span class="girl-name">SISTER STING</span><span class="girl-type">High Speed</span>
       </button>
       <img class="select-icon" src="./assets/images/avif/select_icon.avif" alt="1P">
       <div class="select-prompt"><span id="select-message">SELECT HONEY</span>
@@ -106,9 +106,10 @@
         <h2 id="overlay-heading"></h2>
         <span id="defeat-pilot"></span>
         <p id="overlay-text"></p>
-        <div id="sound-options" hidden>
+        <div id="game-options" hidden>
           <div class="option-row" data-channel="bgm"><button class="toggle">BGM ON</button><button data-delta="-1" aria-label="BGM音量を下げる">−</button><output></output><button data-delta="1" aria-label="BGM音量を上げる">＋</button></div>
           <div class="option-row" data-channel="se"><button class="toggle">SE ON</button><button data-delta="-1" aria-label="SE音量を下げる">−</button><output></output><button data-delta="1" aria-label="SE音量を上げる">＋</button></div>
+          <button id="touch-layout" type="button">スマホ操作ボタン：右側</button>
         </div>
         <span id="share-record"></span>
         <button id="primary-action" class="primary" type="button"></button>

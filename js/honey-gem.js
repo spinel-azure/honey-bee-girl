@@ -71,7 +71,7 @@ const HoneyGemArt = (() => {
     return { canvas, buildMs:performance.now()-started };
   }
   // Reuse model-space normals and scratch coordinates across every live draw.
-  function createLiveDrawer() {
+  function createLiveDrawer(displaySize) {
     const { vertices, faces } = model();
     const normals = faces.map(([a,b,c]) => {
       const u = vertices[b].map((v,i) => v-vertices[a][i]);
@@ -82,7 +82,7 @@ const HoneyGemArt = (() => {
     });
     const colors = palette.map(rgb => '#' + rgb.toString(16).padStart(6,'0'));
     const xs = new Float64Array(vertices.length), ys = new Float64Array(vertices.length);
-    const scale = 15 * 18 / SIZE;
+    const scale = 15 * displaySize / SIZE;
     return function draw(ctx, gem, still) {
       const angle = still ? 0 : (gem.age / PERIOD + gem.rotationPhase) * 2 * Math.PI;
       const c = Math.cos(angle), s = Math.sin(angle);

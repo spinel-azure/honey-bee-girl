@@ -1,6 +1,7 @@
 const HoneyBeeRenderer = (() => {
   const { WIDTH, HEIGHT, TILE_HEIGHT, PLAYER_SIZE, PLAYER_RADIUS, HORNET_QUEEN, BOSS_BLAST_DURATION } = HoneyBeeGame;
   const art = './assets/images/avif/';
+  const GEM_DISPLAY_SIZE = 18 * 1.25;
 
   // Preserve the prototype's padding and body alignment when cutting the AVIF sheets.
   const FLIGHT = [
@@ -123,7 +124,7 @@ const HoneyBeeRenderer = (() => {
     let gemAtlas;
     const gemMode = new URLSearchParams(location.search);
     const debug = gemMode.has('gemDebug');
-    const liveDraw = debug && gemMode.get('gemArt') === 'live' ? HoneyGemArt.createLiveDrawer() : null;
+    const liveDraw = debug && gemMode.get('gemArt') === 'live' ? HoneyGemArt.createLiveDrawer(GEM_DISPLAY_SIZE) : null;
     let gemDrawMs = 0;
     if (!liveDraw && !(gemMode.has('gemDebug') && gemMode.get('gemArt') === 'image')) {
       try {
@@ -309,12 +310,14 @@ const HoneyBeeRenderer = (() => {
           if (gemAtlas) {
             const frame = reducedMotion.matches ? 0 : Math.floor(((gem.age / HoneyGemArt.PERIOD + gem.rotationPhase) % 1) * HoneyGemArt.COUNT);
             const size = HoneyGemArt.SIZE;
-            ctx.drawImage(gemAtlas.canvas, frame * size, 0, size, size, Math.round(gem.x - 9), Math.round(gem.y - 9), 18, 18);
+            ctx.drawImage(gemAtlas.canvas, frame * size, 0, size, size,
+              Math.round(gem.x - GEM_DISPLAY_SIZE / 2), Math.round(gem.y - GEM_DISPLAY_SIZE / 2),
+              GEM_DISPLAY_SIZE, GEM_DISPLAY_SIZE);
             continue;
           }
           const phase = (gem.age / 1.5 + gem.glintPhase) % 1;
           const frame = reducedMotion.matches ? gemGlints[2] : gemGlints[Math.floor(phase * 32)] || gemSprite;
-          sprite(frame, gem.x, gem.y, gemSprite.width);
+          sprite(frame, gem.x, gem.y, GEM_DISPLAY_SIZE);
         }
       }
       if (measuring) gemDrawMs = performance.now() - begin;
