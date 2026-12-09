@@ -69,23 +69,24 @@ const HoneyBeeRenderer = (() => {
     return [Math.round((size - width) / 2), top ?? Math.round((size - height) / 2), width, height];
   }
 
-  async function createRenderer({ field, backdrop, titleHoney, bossPortrait, honeyPortrait }) {
+  async function createRenderer({ field, backdrop, titleHoney, bossPortrait, honeyPortrait, onAsset }) {
+    const load = name => loadImage(art + name).finally(onAsset);
     const [pilotSheet, turnSheet, enemySheet, queenSheet, effectSheet, garden, blinkSheet, titleSheet, faceSheet, itemSheet, gemArt] = await Promise.all([
-      loadImage(art + 'honey_bee_girl.avif'),
-      loadImage(art + 'honey_bee_girl_02.avif'),
-      loadImage(art + 'enemy_prototype.avif'),
-      loadImage(art + 'hornet_queen_01.avif'),
-      loadImage(art + 'effects_01.avif'),
-      loadImage(art + 'background_01.avif'),
-      loadImage(art + 'honey_blink_01.avif'),
-      loadImage(art + 'honey_title_blink.avif'),
-      loadImage(art + 'hornet_face_01.avif'),
-      loadImage(art + 'item_01.avif'),
-      loadImage(art + 'honey_gem.avif'),
+      load('honey_bee_girl.avif'),
+      load('honey_bee_girl_02.avif'),
+      load('enemy_prototype.avif'),
+      load('hornet_queen_01.avif'),
+      load('effects_01.avif'),
+      load('background_01.avif'),
+      load('honey_blink_01.avif'),
+      load('honey_title_blink.avif'),
+      load('hornet_face_01.avif'),
+      load('item_01.avif'),
+      load('honey_gem.avif'),
     ]);
     const [sisterSheet, sisterBlinkSheet] = await Promise.all([
-      loadImage(art + 'sister_player.avif').catch(() => null),
-      loadImage(art + 'sister_blink_01.avif').catch(() => null),
+      load('sister_player.avif').catch(() => null),
+      load('sister_blink_01.avif').catch(() => null),
     ]);
     const sisterCell = i => [i % 5 * 388, Math.floor(i / 5) * 512, 388, 512];
     const sisterFlight = sisterSheet && Array.from({length:6}, (_,i) =>

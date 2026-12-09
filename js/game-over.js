@@ -4,7 +4,7 @@ const DEFEAT_TIMING = Object.freeze({
   fade: 7, sound: defeatJingleStart, impact: defeatJingleStart + defeatFinalChord,
   ready: defeatJingleStart + defeatFinalChord + .5
 });
-async function createGameOverScene(canvas) {
+async function createGameOverScene(canvas, onAsset) {
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
   const [bg, queen, hornets, logo] = await Promise.all(['bg', 'queen', 'hornets', 'logo'].map(name =>
@@ -13,7 +13,7 @@ async function createGameOverScene(canvas) {
       image.onload = () => resolve(image);
       image.onerror = () => reject(new Error('gameover_' + name + '.avif'));
       image.src = './assets/images/avif/gameover_' + name + '.avif';
-    })
+    }).finally(onAsset)
   ));
   const tau = 2 * Math.PI;
   const clamp = x => Math.min(1, Math.max(0, x));

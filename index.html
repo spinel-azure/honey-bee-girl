@@ -3,7 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#100608">
+  <meta name="theme-color" content="#FFFFFF">
+  <link rel="icon" type="image/png" sizes="16x16" href="./assets/icons/favicon-16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/icons/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.webmanifest">
   <title>HONEY★BEE★GIRL</title>
   <link rel="preload" as="image" href="./assets/splash/spinel_logo.avif">
   <link rel="stylesheet" href="./css/style.css">
@@ -20,6 +24,7 @@
   <script defer src="./js/character-select.js"></script>
   <script defer src="./js/queen-event.js"></script>
   <script defer src="./js/studio-splash.js"></script>
+  <script defer src="./js/bumble.js"></script>
   <script defer src="./js/main.js"></script>
 </head>
 <body>
@@ -70,6 +75,9 @@
         <button id="help" type="button">HOW TO PLAY</button>
         <button id="options" type="button">OPTION</button>
       </nav>
+      <div id="title-loading" role="progressbar" aria-label="ゲームの読み込み" aria-valuenow="0">
+        <canvas width="108" height="108" aria-hidden="true"></canvas>
+      </div>
       <p id="load-error" role="alert" hidden>ゲームの読み込みに失敗しました。index.html を js と assets があるフォルダーで開いてください。</p>
       <noscript><p>プレイするにはブラウザでJavaScriptを有効にしてください。</p></noscript>
       <footer class="credits"><span>© 2026 Spinel azure</span></footer>
@@ -128,6 +136,7 @@
   <script>
     function showHoneyBeeLoadError(error) {
       if (error) console.error(error);
+      document.getElementById('title-loading').hidden = true;
       document.getElementById('load-error').hidden = false;
       document.getElementById('start').textContent = '読み込み失敗';
     }

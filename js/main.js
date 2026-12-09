@@ -529,7 +529,45 @@ async function mountHoneyBeeGirl() {
   }
   document.addEventListener('visibilitychange', () => { last = performance.now(); gemMeter?.interrupt(); });
 
+  const loadingIcon = byId('title-loading');
+  const loadingPaint = loadingIcon.querySelector('canvas').getContext('2d');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const loadStartedAt = performance.now();
+  const assetCount = 17; // 13 renderer images and 4 game-over images.
+  let loadedAssets = 0;
+  let loadingFrame;
+  let bumble;
+  const loadingBumble = { x: 54, y: 54, size: 65, time: 0 };
+  let loadingGame = true;
+  if (typeof HoneyBeeBumble !== 'undefined') {
+    HoneyBeeBumble.load().then(sprite => { bumble = sprite; }).catch(() => {});
+  }
+  function countAsset() {
+    loadedAssets += 1;
+    loadingIcon.setAttribute('aria-valuenow', String(Math.round(100 * loadedAssets / assetCount)));
+  }
+  function drawLoading(now) {
+    if (!loadingPaint || !splash.hidden || title.hidden || document.hidden) return;
+    const ctx = loadingPaint;
+    ctx.clearRect(0, 0, 108, 108);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#734456';
+    ctx.beginPath();
+    ctx.arc(54, 54, 47, 0, 2 * Math.PI);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffca52';
+    ctx.beginPath();
+    ctx.arc(54, 54, 47, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * loadedAssets / assetCount);
+    ctx.stroke();
+    loadingBumble.time = reducedMotion.matches ? 0 : (now - loadStartedAt) / 1000;
+    bumble?.draw(ctx, loadingBumble);
+  }
   function frame(now) {
+    if (loadingGame) {
+      drawLoading(now);
+      loadingFrame = requestAnimationFrame(frame);
+      return;
+    }
     const delta = Math.max(0, (now - last) / 1000);
     last = now;
     const wasPlaying = screen === 'play';
@@ -609,13 +647,21 @@ async function mountHoneyBeeGirl() {
     requestAnimationFrame(frame);
   }
 
-  render = await createRenderer({ field: canvas, backdrop, titleHoney, bossPortrait: byId('boss-portrait'), honeyPortrait: byId('honey-portrait') });
-  defeatScene = await createGameOverScene(defeatCanvas);
-  render.title(0);
-  await splashDone;
-  last = performance.now();
-  start.disabled = false;
-  start.textContent = 'GAME START';
+  loadingFrame = requestAnimationFrame(frame);
+  try {
+    render = await createRenderer({ field: canvas, backdrop, titleHoney, bossPortrait: byId('boss-portrait'),
+      honeyPortrait: byId('honey-portrait'), onAsset: countAsset });
+    defeatScene = await createGameOverScene(defeatCanvas, countAsset);
+    render.title(0);
+    await splashDone;
+    last = performance.now();
+    start.disabled = false;
+    start.textContent = 'GAME START';
+  } finally {
+    loadingGame = false;
+    loadingIcon.hidden = true;
+    cancelAnimationFrame(loadingFrame);
+  }
   requestAnimationFrame(frame);
 }
 
