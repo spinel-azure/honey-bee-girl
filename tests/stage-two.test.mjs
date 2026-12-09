@@ -41,13 +41,13 @@ test('ace fires weaving lanes and can clear without a queen event', () => {
   const game = new Game({ stage: 2 });
   const ace = game.boss = game.spawn(HORNET_QUEEN, 270, 192);
   game.shootEnemy(ace);
-  assert.equal(game.bullets.length, 9);
-  const bullet = game.bullets[4];
-  game.advanceHazards(step);
-  const firstOffset = bullet.weave.offset;
-  assert.ok(Math.abs(firstOffset) < 7);
+  assert.equal(game.bullets.length, 7);
+  for (let i = 0; i < 50; i++) game.advanceHazards(step);
+  assert.ok(game.bullets.every(bullet => Math.abs(bullet.x - bullet.weave.lane) <= 16));
+  assert.ok(Math.abs(game.bullets[3].x - game.bullets[2].x - 132) < .001);
+  const firstOffset = game.bullets[0].x - game.bullets[0].weave.lane;
   for (let i = 0; i < 8; i++) game.advanceHazards(step);
-  assert.notEqual(Math.sign(bullet.weave.offset - firstOffset), 0);
+  assert.notEqual(game.bullets[0].x - game.bullets[0].weave.lane, firstOffset);
   ace.hp = 0;
   game.resolveKills();
   assert.ok(game.victory);
@@ -59,4 +59,38 @@ test('ace fires weaving lanes and can clear without a queen event', () => {
   assert.equal(game.outcome, 'clear');
   assert.equal(game.scroll, scroll);
   assert.ok(game.environmentTime > 0);
+});
+
+test('both pilots can follow the moving ace gap at slow speed, even in the final phase', () => {
+  for (const id of [0, 1]) {
+    const game = new Game({ stage: 2 });
+    game.reset(id);
+    const ace = game.spawn(HORNET_QUEEN, 270, 192);
+    ace.hp = ace.maxHp * .4;
+    let fire = 0;
+    for (let tick = 0; tick < 20 * 60; tick++) {
+      const time = tick * step;
+      ace.x = 270 + 155 * Math.sin(time * 1.37);
+      ace.y = 192 + 42 * Math.sin(time * 2.1);
+      if (fire <= 0) {
+        ace.fire = 0;
+        game.shootEnemy(ace);
+        fire += ace.fire;
+      }
+      fire -= step;
+
+      const rowY = Math.max(...game.bullets.filter(bullet => bullet.y < game.player.y + 12).map(bullet => bullet.y));
+      const row = game.bullets.filter(bullet => bullet.y === rowY);
+      if (row[0]?.weave.age >= .82) {
+        const next = row.findIndex((bullet, i) => i > 0 && bullet.x - row[i - 1].x > 100);
+        if (next > 0) {
+          const gap = (row[next].x + row[next - 1].x) / 2;
+          const dx = Math.max(-1, Math.min(1, (gap - game.player.x) / (game.pilot.slowSpeed * step)));
+          game.moveWithInput(step, { dx, dy: 0, slow: true });
+        }
+      }
+      game.advanceHazards(step);
+    }
+    assert.equal(game.hp, game.pilot.maxHp);
+  }
 });

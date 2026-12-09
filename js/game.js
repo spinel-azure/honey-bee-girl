@@ -9,6 +9,7 @@ const HoneyBeeGame = (() => {
   const STREAM_PATTERN_HEIGHT = STREAM_TILE_HEIGHT * 3;
   const STREAM_SPEED = 76;
   const ACE_STREAM_SPEED = 300;
+  const ACE_GAPS = [3, 3, 4, 4, 5, 5, 4, 4, 3, 3, 2, 2];
   const FLOWER_GUARD = 2;
   const HORNET_QUEEN = 3;
   const QUEEN_SCATTER_SECONDS = .82;
@@ -232,14 +233,15 @@ const HoneyBeeGame = (() => {
       } else {
         this.sounds.add('boss-shot');
         const hard = enemy.hp < enemy.maxHp * .45;
-        const phase = Math.round(enemy.turn++);
-        for (let i = -4; i <= 4; i++) {
-          const sign = ((i + phase) & 1) ? 1 : -1;
-          const vx = i * .095 + .16 * Math.sin(phase * .9);
-          this.enemyBullet(x + i * 8, y + 36 + (sign > 0 ? 13 : 0), down + vx,
-            hard ? 260 : 222, 5, sign > 0 ? '#ff83a8' : '#ffb559', { age: 0, offset: 0, sign });
+        const gap = ACE_GAPS[enemy.turn++ % ACE_GAPS.length];
+        for (let i = 0; i < 8; i++) {
+          if (i === gap) continue;
+          const origin = x + (i - 3.5) * 9;
+          // A row fans out, then all its lanes zigzag together without crossing.
+          this.enemyBullet(origin, y + 36, down, hard ? 212 : 188, 5,
+            i % 2 ? '#ff83a8' : '#ffb559', { age: 0, origin, lane: 39 + i * 66 });
         }
-        enemy.fire += hard ? .34 : .49;
+        enemy.fire += hard ? .62 : .78;
       }
     }
 
@@ -520,10 +522,10 @@ const HoneyBeeGame = (() => {
         const weave = bullet.weave;
         if (weave) {
           weave.age += dt;
-          const phase = (weave.age * 2.5 + .25) % 1;
-          const offset = weave.sign * 33 * (1 - 4 * Math.abs(phase - .5));
-          bullet.x += offset - weave.offset;
-          weave.offset = offset;
+          const spread = Math.min(1, weave.age / .82);
+          const phase = (weave.age * 1.55 + .25) % 1;
+          const offset = 16 * (1 - 4 * Math.abs(phase - .5));
+          bullet.x = weave.origin + (weave.lane + offset - weave.origin) * spread;
         }
         bullet.y += bullet.vy * dt;
         return bullet.x > -30 && bullet.x < WIDTH + 30 && bullet.y > TOP - 100 && bullet.y < BOTTOM + 30;
