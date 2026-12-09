@@ -5,6 +5,10 @@ const HoneyBeeGame = (() => {
   const BOTTOM = HEIGHT;
   const TILE_HEIGHT = 630;
   const ENEMY_FIRE_Y = 93;
+  const STREAM_TILE_HEIGHT = 959;
+  const STREAM_PATTERN_HEIGHT = STREAM_TILE_HEIGHT * 3;
+  const STREAM_SPEED = 76;
+  const ACE_STREAM_SPEED = 300;
   const FLOWER_GUARD = 2;
   const HORNET_QUEEN = 3;
   const QUEEN_SCATTER_SECONDS = .82;
@@ -29,6 +33,13 @@ const HoneyBeeGame = (() => {
     { hp: 600, radius: 54, size: 180, speed: 80, points: 10000 },
   ];
 
+  const STREAM_ENEMIES = [
+    { hp: 6, radius: 22, size: 64, speed: 112, points: 120 },
+    { hp: 22, radius: 31, size: 90, speed: 71, points: 460 },
+    { hp: 550, radius: 61, size: 180, speed: 86, points: 5400 },
+    { hp: 650, radius: 53, size: 190, speed: 112, points: 11000 },
+  ];
+
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const random = (min, max) => min + Math.random() * (max - min);
 
@@ -37,7 +48,9 @@ const HoneyBeeGame = (() => {
   }
 
   class Game {
-    constructor({ measureQueenDrop = false } = {}) {
+    constructor({ stage = 1, measureQueenDrop = false } = {}) {
+      this.stage = stage === 2 ? 2 : 1;
+      this.enemyTypes = this.stage === 2 ? STREAM_ENEMIES : ENEMIES;
       this.bossClearDelayMs = measureQueenDrop ? BOSS_CLEAR_DELAY_MS : 0;
       this.reset();
     }
@@ -51,6 +64,7 @@ const HoneyBeeGame = (() => {
       this.outcome = null;
       this.elapsed = 0;
       this.scroll = 0;
+      this.environmentTime = 0;
       this.score = 0;
       this.killChain = { count: 0, points: 0, expires: -1 };
       this.hitChain = { count: 0, points: 0, expires: -1 };
@@ -151,7 +165,7 @@ const HoneyBeeGame = (() => {
     }
 
     spawn(kind, x, y = -60, phase = 0) {
-      const spec = ENEMIES[kind];
+      const spec = this.enemyTypes[kind];
       const enemy = {
         kind, x, y, base: x, age: 0, phase, hp: spec.hp, maxHp: spec.hp,
         fire: kind >= FLOWER_GUARD ? 1.1 : random(.8, 1.6),
@@ -161,13 +175,16 @@ const HoneyBeeGame = (() => {
       return enemy;
     }
 
-    enemyBullet(x, y, angle, speed, radius, color) {
+    enemyBullet(x, y, angle, speed, radius, color, weave = null) {
       if (this.bullets.length < BULLET_LIMIT) {
-        this.bullets.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, radius, color });
+        const bullet = { x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, radius, color };
+        if (weave) bullet.weave = weave;
+        this.bullets.push(bullet);
       }
     }
 
     shootEnemy(enemy) {
+      if (this.stage === 2) return this.shootStreamEnemy(enemy);
       const { x, y } = enemy;
       const aim = Math.atan2(this.player.y - y, this.player.x - x);
       if (enemy.kind === 0) {
@@ -187,6 +204,42 @@ const HoneyBeeGame = (() => {
         enemy.turn += queen ? -.31 : .27;
         for (let i = -2; i <= 2; i++) this.enemyBullet(x, y + 55, aim + i * .14, 220, 5, '#ff9957');
         enemy.fire += hard ? .46 : .76;
+      }
+    }
+
+    shootStreamEnemy(enemy) {
+      const { x, y, kind } = enemy;
+      const down = Math.PI / 2;
+      const aim = Math.atan2(this.player.y - y, this.player.x - x);
+      if (kind === 0) {
+        for (const offset of [-.21, .21]) this.enemyBullet(x, y + 15, aim + offset, 167, 5, '#ff9362');
+        enemy.fire += 1.65;
+      } else if (kind === 1) {
+        for (let i = -1; i <= 1; i++) this.enemyBullet(x + i * 22, y + 22, down + i * .23 + Math.sin(enemy.turn) * .30, 184 + 15 * Math.abs(i), 6, '#f5b95d');
+        enemy.turn += .85;
+        enemy.fire += 1.22;
+      } else if (kind === FLOWER_GUARD) {
+        this.sounds.add('boss-shot');
+        const hard = enemy.hp < enemy.maxHp * .45;
+        const count = hard ? 24 : 19;
+        // Each pulse expands from the same center; the next wave uses a different phase.
+        for (let i = 0; i < count; i++) {
+          const angle = i * TAU / count + enemy.turn;
+          this.enemyBullet(x, y + 8, angle, hard ? 173 : 139, 6, hard ? '#ffa666' : '#f4cf78');
+        }
+        enemy.turn += .13;
+        enemy.fire += hard ? .52 : .72;
+      } else {
+        this.sounds.add('boss-shot');
+        const hard = enemy.hp < enemy.maxHp * .45;
+        const phase = Math.round(enemy.turn++);
+        for (let i = -4; i <= 4; i++) {
+          const sign = ((i + phase) & 1) ? 1 : -1;
+          const vx = i * .095 + .16 * Math.sin(phase * .9);
+          this.enemyBullet(x + i * 8, y + 36 + (sign > 0 ? 13 : 0), down + vx,
+            hard ? 260 : 222, 5, sign > 0 ? '#ff83a8' : '#ffb559', { age: 0, offset: 0, sign });
+        }
+        enemy.fire += hard ? .34 : .49;
       }
     }
 
@@ -219,7 +272,7 @@ const HoneyBeeGame = (() => {
         this.bossDelay -= dt;
         if (this.bossDelay <= 0) {
           this.boss = this.spawn(this.nextBoss, 270, -110);
-          if (this.nextBoss === HORNET_QUEEN) this.queenStart = Math.round(this.elapsed * 60);
+          if (this.stage === 1 && this.nextBoss === HORNET_QUEEN) this.queenStart = Math.round(this.elapsed * 60);
           this.nextBoss = this.nextBoss === FLOWER_GUARD ? HORNET_QUEEN : null;
           this.warning = 2.5;
           this.sounds.add('boss-warning');
@@ -229,8 +282,12 @@ const HoneyBeeGame = (() => {
       }
       this.waveTimer -= dt;
       if (this.waveTimer > 0) return;
-      this.waveTimer += 2.7;
+      this.waveTimer += this.stage === 2 ? 2.45 : 2.7;
       this.wave++;
+      if (this.stage === 2) {
+        this.spawnStreamWave();
+        return;
+      }
       if (this.wave % 3 === 0) {
         this.spawn(1, 135);
         this.spawn(1, 405, -95, 2);
@@ -239,11 +296,28 @@ const HoneyBeeGame = (() => {
       }
     }
 
+    spawnStreamWave() {
+      const fromLeft = this.wave % 2 !== 0;
+      if (this.wave % 4 === 0) {
+        this.spawn(1, 120, -70, .5);
+        this.spawn(1, 420, -128, 2);
+        return;
+      }
+      for (let i = 0; i < 5; i++) {
+        const x = 78 + i * 77;
+        this.spawn(0, fromLeft ? x : WIDTH - x, -40 - i * 35, fromLeft ? 0 : Math.PI);
+      }
+    }
+
     advanceEnemies(dt) {
       for (const enemy of this.enemies) {
         enemy.age += dt;
-        const speed = ENEMIES[enemy.kind].speed;
-        if (enemy.kind === HORNET_QUEEN) {
+        const speed = this.enemyTypes[enemy.kind].speed;
+        if (this.stage === 2 && enemy.kind === HORNET_QUEEN) {
+          const approach = Math.max(0, enemy.age - 2.7);
+          enemy.y = Math.min(192, -110 + enemy.age * speed) + 42 * Math.sin(approach * 2.1);
+          enemy.x = 270 + 155 * Math.sin(approach * 1.37);
+        } else if (enemy.kind === HORNET_QUEEN) {
           const centerY = 205;
           const entrance = (centerY + 110) / speed;
           if (enemy.age < entrance) {
@@ -311,7 +385,7 @@ const HoneyBeeGame = (() => {
     resolveKills() {
       this.enemies = this.enemies.filter(enemy => {
         if (enemy.hp > 0) return enemy.y < BOTTOM + 120;
-        this.score += ENEMIES[enemy.kind].points;
+        this.score += this.enemyTypes[enemy.kind].points;
         if (enemy.kind !== HORNET_QUEEN) this.dropGems(enemy);
         if (enemy.kind >= FLOWER_GUARD) this.defeatBoss(enemy);
         else {
@@ -369,7 +443,7 @@ const HoneyBeeGame = (() => {
     }
 
     defeatBoss(enemy) {
-      this.sounds.add(enemy.kind === HORNET_QUEEN ? 'boss-hit' : 'boss-defeat');
+      this.sounds.add(enemy.kind === HORNET_QUEEN && this.stage === 1 ? 'boss-hit' : 'boss-defeat');
       this.bullets.length = 0;
       this.warning = 0;
       const { x, y } = enemy;
@@ -384,6 +458,15 @@ const HoneyBeeGame = (() => {
         this.bossDelay = 16;
         this.waveTimer = 1;
         this.recovery = { x, y: Math.max(25, y), origin: clamp(x, 42, WIDTH - 42), age: 0 };
+      } else if (this.stage === 2) {
+        this.bossBlasts.push({ x, y, size: 195, age: 0 });
+        this.explosion(x, y, 48);
+        this.dropGems(enemy);
+        this.gemHold = this.bossClearDelayMs / 1000;
+        this.victory = true;
+        this.boss = null;
+        this.laserActive = this.laserPulse = false;
+        this.shots.length = 0;
       } else {
         this.laserActive = this.laserPulse = false;
         const elapsedTicks = Math.round(this.elapsed * 60) - this.queenStart;
@@ -434,6 +517,14 @@ const HoneyBeeGame = (() => {
       const { player } = this;
       this.bullets = this.bullets.filter(bullet => {
         bullet.x += bullet.vx * dt;
+        const weave = bullet.weave;
+        if (weave) {
+          weave.age += dt;
+          const phase = (weave.age * 2.5 + .25) % 1;
+          const offset = weave.sign * 33 * (1 - 4 * Math.abs(phase - .5));
+          bullet.x += offset - weave.offset;
+          weave.offset = offset;
+        }
         bullet.y += bullet.vy * dt;
         return bullet.x > -30 && bullet.x < WIDTH + 30 && bullet.y > TOP - 100 && bullet.y < BOTTOM + 30;
       });
@@ -451,6 +542,7 @@ const HoneyBeeGame = (() => {
       this.warning = Math.max(0, this.warning - dt);
       this.burst = Math.max(0, this.burst - dt);
       this.flash = Math.max(0, this.flash - dt);
+      if (this.stage === 2) this.environmentTime += dt;
       if (this.victory) {
         if (this.escapeTime !== null) {
           const previous = this.escapeTime;
@@ -473,8 +565,10 @@ const HoneyBeeGame = (() => {
         return;
       }
       this.elapsed += dt;
-      const speed = this.boss?.kind === HORNET_QUEEN ? 190 : 76;
-      this.scroll = (this.scroll + speed * dt) % TILE_HEIGHT;
+      const finalBoss = this.boss?.kind === HORNET_QUEEN;
+      const speed = this.stage === 2 ? (finalBoss ? ACE_STREAM_SPEED : STREAM_SPEED) : finalBoss ? 190 : 76;
+      const tileHeight = this.stage === 2 ? STREAM_PATTERN_HEIGHT : TILE_HEIGHT;
+      this.scroll = (this.scroll + speed * dt) % tileHeight;
       this.player.invincible = Math.max(0, this.player.invincible - dt);
       this.moveWithInput(dt, input);
       if (this.gems.length) this.advanceGems(dt);
@@ -507,7 +601,7 @@ const HoneyBeeGame = (() => {
 
   return {
     Game, PILOTS, WIDTH, HEIGHT, TOP, BOTTOM, TILE_HEIGHT, PLAYER_SIZE, PLAYER_RADIUS, START_LIFE, BULLET_LIMIT,
-    FLOWER_GUARD, HORNET_QUEEN, BOSS_BLAST_DURATION,
+    FLOWER_GUARD, HORNET_QUEEN, BOSS_BLAST_DURATION, STREAM_TILE_HEIGHT, STREAM_PATTERN_HEIGHT,
   };
 })();
 

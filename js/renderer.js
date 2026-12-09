@@ -117,6 +117,33 @@ const HoneyBeeRenderer = (() => {
     }
     const playerFrames = FLIGHT.map(({ source, target }) => rasterize(pilotSheet, source, PLAYER_SIZE, PLAYER_SIZE, target));
     const enemies = ENEMIES.map(({ source, target, size }) => rasterize(enemySheet, source, size, size, target));
+    let stageTwo, stageTwoLoad;
+    function loadStageTwo() {
+      stageTwoLoad ??= Promise.all([
+        loadImage(art + 'stage2_forest_stream_loop.webp'),
+        loadImage(art + 'stage2_forest_trees_overlay.avif'),
+        loadImage(art + 'stage2_enemy_01.avif'),
+        loadImage(art + 'dragonfly_ace.avif'),
+      ]).then(([tile, trees, streamSheet, aceSheet]) => {
+        const streamEnemies = [[39, 377, 313, 295], [389, 270, 459, 429], [864, 150, 796, 595]]
+          .map((rect, i) => {
+            const size = ENEMIES[i].size;
+            return rasterize(streamSheet, rect, size, size, centered(rect, size, size * .98 / Math.max(rect[2], rect[3])));
+          });
+        const aceFrames = Array.from({ length: 6 }, (_, i) => {
+          const rect = [362 * i, 84, 362, 572];
+          return rasterize(aceSheet, rect, 190, 190, centered(rect, 190, 184 / rect[3]));
+        });
+        stageTwo = { streamEnemies, aceFrames, draw: createStreamLandscape(tile, trees),
+          aceFace: rasterize(aceSheet, [61, 81, 238, 238], 240, 240) };
+        return true;
+      }).catch(error => {
+        console.warn('Stage 2 assets could not load', error);
+        stageTwoLoad = null;
+        return false;
+      });
+      return stageTwoLoad;
+    }
     const queenFrames = QUEEN.map(({ source, masks }) => rasterize(queenSheet, source, 180, 180, centered(source, 180, .31, 9), masks));
     function gridFrames(sheet, size) {
       const w = sheet.width / 3, h = sheet.height / 2;
@@ -311,8 +338,10 @@ const HoneyBeeRenderer = (() => {
 
     function battle(game, { slow, animationTime, introText, turnFrame, turnRemaining, debugRun = false, renderedPilot = null, playerSample }) {
       drawBlink(animationTime, game.characterId);
-      renderBackground(game.scroll);
       ctx.clearRect(0, 0, WIDTH, HEIGHT);
+      const stream = game.stage === 2 && stageTwo;
+      if (stream) stream.draw(ctx, game.scroll, game.environmentTime);
+      else renderBackground(game.scroll);
       if (debugRun) {
         const still = reducedMotion.matches;
         for (const gem of game.gems) liveGemDraw(ctx, gem, still);
@@ -343,7 +372,10 @@ const HoneyBeeRenderer = (() => {
       if (game.defeatedQueen) drawQueen(game.defeatedQueen);
       drawShots(ctx, game);
       for (const enemy of game.enemies) {
-        if (enemy.kind === HORNET_QUEEN) drawQueen(enemy);
+        if (stream) {
+          const image = enemy.kind === HORNET_QUEEN ? stream.aceFrames[Math.floor(enemy.age * 15) % 6] : stream.streamEnemies[enemy.kind];
+          sprite(image, enemy.x, enemy.y, enemy.size);
+        } else if (enemy.kind === HORNET_QUEEN) drawQueen(enemy);
         else sprite(enemies[enemy.kind], enemy.x, enemy.y, enemy.size);
         if (enemy.kind === 1) {
           ctx.fillStyle = '#36243f';
@@ -410,8 +442,10 @@ const HoneyBeeRenderer = (() => {
         announcement('WARNING!', 410, '#ffcf77', 44);
         ctx.globalAlpha = 1;
       }
-      if (game.warning > 0 && game.boss?.kind === HORNET_QUEEN) announcement('QUEEN CHANCE!', 356, '#ffdf8b', 25);
-      if (game.victory) announcement('QUEEN CHANCE! +' + game.queenBonus.toLocaleString('en-US'), 390, '#ffdf8b', 22);
+      if (game.warning > 0 && game.boss?.kind === HORNET_QUEEN) {
+        announcement(stream ? 'ボクと競争だ！' : 'QUEEN CHANCE!', 356, '#ffdf8b', 25);
+      }
+      if (game.victory && game.stage === 1) announcement('QUEEN CHANCE! +' + game.queenBonus.toLocaleString('en-US'), 390, '#ffdf8b', 22);
       if (game.burst > 0) announcement('HONEY BURST!', game.warning > 0 ? 459 : 410, '#fff0a5');
       if (game.specialBonusTimer > 0) {
         announcement('SPECIAL BONUS', HEIGHT / 2 + 30, '#ffdf8b', 28);
@@ -419,8 +453,8 @@ const HoneyBeeRenderer = (() => {
       }
       if (introText) {
         if (debugRun) announcement('DEBUG MODE', HEIGHT / 2 - 127, '#ffcf56', 22);
-        announcement('STAGE01', HEIGHT / 2 - 94, '#ffdf8b', 22);
-        announcement('FLOWER GARDEN', HEIGHT / 2 - 57, '#fff4d0', 29);
+        announcement(stream ? 'STAGE02' : 'STAGE01', HEIGHT / 2 - 94, '#ffdf8b', 22);
+        announcement(stream ? 'FOREST STREAM' : 'FLOWER GARDEN', HEIGHT / 2 - 57, '#fff4d0', 29);
         announcement(introText, HEIGHT / 2, '#fff0a5');
       }
     }
@@ -446,13 +480,16 @@ const HoneyBeeRenderer = (() => {
       }
     }
 
-    let lastPortrait = -2;
-    function portrait(kind, age) {
+    let lastPortrait;
+    function portrait(kind, age, stage = 1) {
+      const stream = stage === 2 && stageTwo;
       const frame = kind === HORNET_QUEEN ? Math.floor(age * 6) % 6 : -1;
-      if (frame === lastPortrait) return;
-      lastPortrait = frame;
+      const image = stream ? kind === HORNET_QUEEN ? stream.aceFace : stream.streamEnemies[2]
+        : frame >= 0 ? faces[frame] : enemies[2];
+      if (image === lastPortrait) return;
+      lastPortrait = image;
       portraitContext.clearRect(0, 0, bossPortrait.width, bossPortrait.height);
-      portraitContext.drawImage(frame >= 0 ? faces[frame] : enemies[2], 0, 0, bossPortrait.width, bossPortrait.height);
+      portraitContext.drawImage(image, 0, 0, bossPortrait.width, bossPortrait.height);
     }
 
     function flightDemo(target, game, seconds) {
@@ -460,7 +497,7 @@ const HoneyBeeRenderer = (() => {
       drawShots(target, game);
       drawPlayer(target, playerImage(game, seconds), game.player, game.player.lean);
     }
-    return { battle, title, portrait, flightDemo, sisterAvailable: !!sisterFlight, loadRenderedPilots, renderedFlights, flightCacheBytes };
+    return { battle, title, portrait, flightDemo, sisterAvailable: !!sisterFlight, loadRenderedPilots, renderedFlights, flightCacheBytes, loadStageTwo };
   }
 
   return { createRenderer };

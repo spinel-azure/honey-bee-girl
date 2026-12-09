@@ -99,6 +99,7 @@ async function mountHoneyBeeGirl() {
     }
   });
   const backTitle = byId('back-title');
+  const nextStage = byId('next-stage');
   const scoreValue = byId('score');
   const killCombo = byId('kill-combo');
   const hitCombo = byId('hit-combo');
@@ -123,10 +124,21 @@ async function mountHoneyBeeGirl() {
   }
   const hive = createHiveAccess({
     dialog: hiveDialog, trigger: hiveTrigger, bumble: () => bumble, tone: audio.hiveTone,
-    onAccess() {
-      debugRun = true;
-      game = new Game({ measureQueenDrop: benchmarkGems });
+    async onAccess() {
       if (wantsRenderedPilot) render.loadRenderedPilots();
+      const stage = params.get('stage') === '2' ? 2 : 1;
+      if (stage === 2) {
+        hiveTrigger.disabled = true;
+        const loaded = await render.loadStageTwo();
+        hiveTrigger.disabled = false;
+        if (screen !== 'options') return;
+        if (!loaded) {
+          showPanel('stage-error', 'STAGE 2', '森のせせらぎを読み込めませんでした。', 'BACK');
+          return;
+        }
+      }
+      debugRun = true;
+      game = new Game({ stage, measureQueenDrop: benchmarkGems });
       start.click();
       debugFps.hidden = false;
     },
@@ -192,14 +204,17 @@ async function mountHoneyBeeGirl() {
     if ((activeBoss?.kind ?? null) !== shownBoss) {
       shownBoss = activeBoss?.kind ?? null;
       bossHud.setAttribute('aria-hidden', String(!activeBoss));
-      if (activeBoss) bossName.textContent = shownBoss === HORNET_QUEEN ? 'BOSS:HORNET QUEEN' : 'BOSS:FLOWER GUARD';
+      if (activeBoss) {
+        const names = game.stage === 2 ? ['RIPPLE GUARD', 'DRAGONFLY ACE'] : ['FLOWER GUARD', 'HORNET QUEEN'];
+        bossName.textContent = 'BOSS:' + names[shownBoss === HORNET_QUEEN ? 1 : 0];
+      }
       else setHealth(bossHp, 0);
     }
     const timer = byId('queen-time');
-    timer.hidden = activeBoss?.kind !== HORNET_QUEEN;
+    timer.hidden = game.stage !== 1 || activeBoss?.kind !== HORNET_QUEEN;
     if (!timer.hidden) setText(timer, 'TIME BONUS ' + Math.max(0, 30 - (Math.round(game.elapsed*60) - game.queenStart)/60).toFixed(1));
     if (activeBoss) {
-      render.portrait(game.boss.kind, game.boss.age);
+      render.portrait(game.boss.kind, game.boss.age, game.stage);
       setHealth(bossHp, Math.max(0, game.boss.hp / game.boss.maxHp));
     }
   }
@@ -208,6 +223,7 @@ async function mountHoneyBeeGirl() {
     overlay.dataset.screen = kind;
     shareForm.hidden = debugRun || kind !== 'clear';
     hiveTrigger.hidden = kind !== 'options';
+    nextStage.hidden = !(kind === 'clear' && debugRun && game.stage === 1);
     resultArt.hidden = true;
     screen = kind;
     overlay.hidden = false;
@@ -260,7 +276,8 @@ async function mountHoneyBeeGirl() {
     accumulator = 0;
     last = performance.now();
     title.hidden = overlay.hidden = true;
-    canvas.hidden = backdrop.hidden = hud.hidden = controls.hidden = false;
+    canvas.hidden = hud.hidden = controls.hidden = false;
+    backdrop.hidden = game.stage === 2;
     if (queenEventTime === null) paint(false);
     else queenEvent.draw(queenEventTime);
     if (retry) bossHud.getAnimations().forEach(animation => animation.finish());
@@ -331,8 +348,8 @@ async function mountHoneyBeeGirl() {
     const clear = game.outcome === 'clear';
     const bonus = clear ? 'HP × ' + game.hp + '   +' + game.clearBonus.life.toLocaleString('en-US')
       + '\nBOMB × ' + game.bombs + '   +' + game.clearBonus.bomb.toLocaleString('en-US') + '\n\n' : '';
-    const chance = clear ? 'QUEEN CHANCE! +' + game.queenBonus.toLocaleString('en-US') + '（参考点）\n' : '';
-    let message = game.pilot.name + '\n' + chance + bonus + 'SCORE  ' + padded(game.score);
+    const chance = clear && game.stage === 1 ? 'QUEEN CHANCE! +' + game.queenBonus.toLocaleString('en-US') + '（参考点）\n' : '';
+    let message = (game.stage === 2 ? 'STAGE02 / FOREST STREAM\n' : '') + game.pilot.name + '\n' + chance + bonus + 'SCORE  ' + padded(game.score);
     if (!debugRun) message += '\nBEST   ' + padded(best);
     else if (clear) message += '\n\n' + flightMeter.finish(game, pilotArt(), render.flightCacheBytes(game, renderedPilot));
     showPanel(game.outcome, clear ? 'STAGE CLEAR!' : 'GAME OVER', message, 'RETRY');
@@ -467,13 +484,27 @@ async function mountHoneyBeeGirl() {
     showPanel('options', 'OPTION', '', 'BACK');
     byId('game-options').querySelector('button').focus();
   });
+  nextStage.addEventListener('click', async () => {
+    if (!debugRun || screen !== 'clear' || game.stage !== 1) return;
+    nextStage.disabled = true;
+    const loaded = await render.loadStageTwo();
+    nextStage.disabled = false;
+    if (!debugRun || screen !== 'clear' || game.stage !== 1) return;
+    if (!loaded) {
+      byId('overlay-text').textContent += '\n\nSTAGE 2 LOAD ERROR';
+      return;
+    }
+    const characterId = game.characterId;
+    game = new Game({ stage: 2, measureQueenDrop: benchmarkGems });
+    play(true, characterId);
+  });
   backTitle.addEventListener('click', () => {
     if (performance.now() >= resultInputsAfter) showTitle();
   });
   primary.addEventListener('click', () => {
     if (performance.now() < resultInputsAfter) return;
     if (screen === 'help') showTitle(byId('help'));
-    else if (screen === 'options') showTitle(byId('options'));
+    else if (screen === 'options' || screen === 'stage-error') showTitle(byId('options'));
     else play(screen !== 'pause');
   });
 
@@ -638,8 +669,8 @@ async function mountHoneyBeeGirl() {
           game.moveWithInput(STEP, movement);
         } else {
           game.update(STEP, movement);
-          const defeated = game.defeatedQueen && game.escapeTime === null;
-          const warning = game.sounds.has('boss-warning') && game.boss?.kind === HORNET_QUEEN;
+          const defeated = game.stage === 1 && game.defeatedQueen && game.escapeTime === null;
+          const warning = game.stage === 1 && game.sounds.has('boss-warning') && game.boss?.kind === HORNET_QUEEN;
           if (!game.outcome && (defeated || warning)) {
             queenEvent = defeated ? queenDefeat : queenEntrance;
             game.warning = 0;
