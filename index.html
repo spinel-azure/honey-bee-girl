@@ -137,9 +137,10 @@
       </button>
     </section>
     <div id="debug-fps" hidden aria-hidden="true">DEBUG / FPS --</div>
-    <dialog id="hive-access" aria-label="HIVE ACCESS">
+    <dialog id="hive-access" aria-label="HIVE ACCESS" aria-describedby="hive-instructions">
       <div class="hive-layout">
         <div class="hive-board"><canvas width="540" height="540" aria-hidden="true"></canvas></div>
+        <p class="hive-status" id="hive-instructions">パスコードの数字4桁を入力</p>
         <p class="hive-status" role="status">0 / 4</p>
         <button class="hive-back" type="button">BACK</button>
       </div>

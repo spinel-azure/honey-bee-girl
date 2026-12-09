@@ -9,9 +9,8 @@ function createHiveAccess({ dialog, trigger, bumble, tone, onAccess }) {
   const regions = Array.from(keys, (_, i) => [168 + i % 3 * 68, 246 + Math.floor(i / 3) * 52, 68, 52]);
   const durations = { denied: 800, granted: 1200 };
   const pressed = new Float64Array(12).fill(-Infinity);
-  const displayBee = { x: 270, y: 54, size: 93, time: 0 };
   const optionBee = { x: 48, y: 48, size: 76, time: 0 };
-  let code = '', result = '', resultAt = 0, antennaAt = -Infinity, art;
+  let code = '', result = '', resultAt = 0, art;
 
   function activate(index) {
     if (!dialog.open || result) return;
@@ -29,7 +28,6 @@ function createHiveAccess({ dialog, trigger, bumble, tone, onAccess }) {
       tone(result);
     } else {
       if (code.length < 4) code += key;
-      antennaAt = now;
       tone('digit');
     }
     status.textContent = result ? 'ACCESS ' + result.toUpperCase() : code.length + ' / 4';
@@ -49,7 +47,6 @@ function createHiveAccess({ dialog, trigger, bumble, tone, onAccess }) {
 
   function reset() {
     code = result = '';
-    antennaAt = -Infinity;
     pressed.fill(-Infinity);
     status.textContent = '0 / 4';
     board.style.transform = '';
@@ -85,23 +82,15 @@ function createHiveAccess({ dialog, trigger, bumble, tone, onAccess }) {
     const paint = art.getContext('2d');
     paint.imageSmoothingEnabled = false;
     paint.drawImage(image, 0, 0, 540, 540);
-    // Replace the illustrated mascot above the header with the shared animated sprite.
-    paint.fillStyle = '#fff';
-    paint.fillRect(206, 0, 128, 98);
-    paint.fillStyle = '#532408';
-    paint.fillRect(206, 88, 128, 14);
-    paint.fillStyle = '#ffbc25';
-    paint.fillRect(206, 91, 128, 8);
     board.classList.add('has-hive-art');
   }).catch(() => { /* Keep the text keypad available if the image cannot be decoded. */ });
 
   function frame(now) {
-    const sprite = bumble();
-    const time = reduceMotion.matches ? 0 : now / 1000;
     if (!dialog.open) {
+      const sprite = bumble();
       if (trigger.hidden || !sprite) return;
       mascot.clearRect(0, 0, 96, 96);
-      optionBee.time = time;
+      optionBee.time = reduceMotion.matches ? 0 : now / 1000;
       sprite.draw(mascot, optionBee);
       return;
     }
@@ -140,24 +129,19 @@ function createHiveAccess({ dialog, trigger, bumble, tone, onAccess }) {
       ctx.fillStyle = result === 'granted' ? '#66ff88' : '#ff4455';
       ctx.fillText('ACCESS ' + result.toUpperCase(), 270, 191, 229);
     } else {
+      ctx.font = '16px "THS VRAM", monospace';
+      ctx.fillStyle = '#ffdb75';
+      ctx.fillText('ENTER 4-DIGIT CODE', 270, 173, 224);
       for (let i = 0; i < 4; i++) {
         const x = 170 + i * 54;
         ctx.strokeStyle = '#dc9b34';
-        ctx.strokeRect(x + .5, 171.5, 38, 38);
+        ctx.strokeRect(x + .5, 184.5, 38, 28);
         if (i < code.length) {
           ctx.fillStyle = '#ffdb75';
-          ctx.fillRect(x + 13, 185, 13, 13);
+          ctx.fillRect(x + 13, 192, 13, 13);
         }
       }
     }
-    const reaction = (now - antennaAt) / 200;
-    const excited = result === 'granted';
-    displayBee.time = reduceMotion.matches ? 0 : excited ? age / 1000 : time;
-    displayBee.flapHz = excited ? 12 : 7;
-    displayBee.antennaHz = excited ? 4 : 2;
-    displayBee.hoverAmplitude = excited ? .05 : .02;
-    displayBee.antennaKick = reaction < 1 && !reduceMotion.matches ? .23 * Math.sin(Math.PI * reaction) : 0;
-    sprite?.draw(ctx, displayBee);
   }
 
   return { frame };

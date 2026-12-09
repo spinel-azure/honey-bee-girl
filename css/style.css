@@ -379,9 +379,9 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 #hive-access {
   width: min(100vw, 56.25dvh); max-width: none; max-height: none;
   height: min(100dvh, 177.778vw); padding: 0; border: 0;
-  overflow: auto; background: #fff; color: #4b210a; touch-action: manipulation;
+  overflow: auto; background: transparent; color: #4b210a; touch-action: manipulation;
 }
-#hive-access::backdrop { background: #1a0d16c9; }
+#hive-access::backdrop { background: #1a0d1699; }
 .hive-layout { min-height: 100%; display: grid; align-content: center; justify-items: center; }
 .hive-board { position: relative; width: 100%; aspect-ratio: 1; }
 .hive-board canvas { display: block; width: 100%; height: auto; }

@@ -35,10 +35,10 @@ const HoneyBeeBumble = (() => {
       return {
         animated: !!images,
         draw(ctx, { x, y, size, time = 0, phase = 0, flapHz = 7, antennaHz = 2,
-                    hover = true, hoverAmplitude = .02, antennaKick = 0, alpha = 1, flipX = false }) {
+                    hover = true, alpha = 1, flipX = false }) {
           if ((!images && !still) || size <= 0 || alpha <= 0) return;
           const t = time + phase;
-          const float = hover ? Math.round(size * hoverAmplitude * Math.sin(tau * t / 1.6)) : 0;
+          const float = hover ? Math.round(size * .02 * Math.sin(tau * t / 1.6)) : 0;
           ctx.save();
           ctx.translate(Math.round(x), Math.round(y) + float);
           if (flipX) ctx.scale(-1, 1);
@@ -53,8 +53,8 @@ const HoneyBeeBumble = (() => {
             ctx.drawImage(images[0], 305, 270);
             part(ctx, 1, -.15 * wing, .82 + .18 * wing);
             part(ctx, 2, .14 * near, .82 + .18 * near);
-            part(ctx, 3, .10 * Math.sin(tau * antennaHz * t) + antennaKick);
-            part(ctx, 4, .085 * Math.sin(tau * antennaHz * t + .85) - antennaKick);
+            part(ctx, 3, .10 * Math.sin(tau * antennaHz * t));
+            part(ctx, 4, .085 * Math.sin(tau * antennaHz * t + .85));
             ctx.drawImage(images[5], 76, 189);
           } else {
             const height = Math.round(size * still.height / still.width);
