@@ -107,15 +107,23 @@ async function mountHoneyBeeGirl() {
   const life = byId('life');
   const lifeCount = byId('life-count');
   const bossHp = byId('boss-hp');
-  const game = new Game();
+  const params = new URLSearchParams(location.search);
+  const wantsRenderedPilot = params.get('playerArt') !== 'pixel';
+  const benchmarkGems = params.has('gemDebug') && params.get('gemHold') !== '0';
+  let game = new Game();
+  let renderedPilot = null;
+  const playerSample = { drawMs: null };
   const hiveTrigger = byId('hive-trigger');
   const hiveDialog = byId('hive-access');
   const debugFps = byId('debug-fps');
-  let debugRun = false, fpsTime = 0, fpsFrames = 0;
+  let debugRun = false;
+  const flightMeter = createFlightMeter(debugFps);
   const hive = createHiveAccess({
     dialog: hiveDialog, trigger: hiveTrigger, bumble: () => bumble, tone: audio.hiveTone,
     onAccess() {
       debugRun = true;
+      game = new Game({ measureQueenDrop: benchmarkGems });
+      if (wantsRenderedPilot) render.loadRenderedPilots();
       start.click();
       debugFps.hidden = false;
     },
@@ -164,7 +172,7 @@ async function mountHoneyBeeGirl() {
     const introMs = introAge * STEP * 1000;
     const waving = introAge < WAVE_STEPS;
     render.battle(game, {
-      slow, debugRun,
+      slow, debugRun, renderedPilot, playerSample: debugRun ? playerSample : null,
       animationTime: game.elapsed + (sister ? Math.max(0, introAge - SISTER_TURN_STEPS) : introAge) * STEP,
       introText: ready ? 'READY' : introSteps > 0 ? 'GO!' : '',
       turnFrame: ready ? (sister ? SISTER_POSE_END_MS.findIndex(end => introMs < end) : waving ? Number(introAge >= FRONT_STEPS) : 2 + Math.floor((introAge - WAVE_STEPS) / (TURN_STEPS / 4))) : -1,
@@ -220,10 +228,11 @@ async function mountHoneyBeeGirl() {
     }
     queenEventTime = null;
     screen = 'title';
+    if (debugRun) game = new Game();
     debugRun = false;
+    renderedPilot = null;
     debugFps.hidden = true;
-    debugFps.textContent = 'DEBUG / FPS --';
-    fpsTime = fpsFrames = 0;
+    flightMeter.reset();
     hiveTrigger.hidden = true;
     input.reset();
     overlay.hidden = hud.hidden = controls.hidden = canvas.hidden = backdrop.hidden = true;
@@ -239,6 +248,8 @@ async function mountHoneyBeeGirl() {
       if (queenEventTime !== null) queenEvent.close();
       queenEventTime = null;
       game.reset(characterId);
+      renderedPilot = debugRun && wantsRenderedPilot ? render.renderedFlights[characterId] : null;
+      if (debugRun) flightMeter.reset();
       introSteps = characterId === 1 ? SISTER_TURN_STEPS + GO_STEPS : INTRO_STEPS;
     }
     screen = queenEventTime === null ? 'play' : 'queen-event';
@@ -545,7 +556,7 @@ async function mountHoneyBeeGirl() {
       } else attract.reset();
     }, true);
   }
-  document.addEventListener('visibilitychange', () => { last = performance.now(); fpsTime = fpsFrames = 0; });
+  document.addEventListener('visibilitychange', () => { last = performance.now(); flightMeter.reset(); });
 
   const loadingIcon = byId('title-loading');
   const loadingPaint = loadingIcon.querySelector('canvas').getContext('2d');
@@ -594,12 +605,11 @@ async function mountHoneyBeeGirl() {
       return;
     }
     if (debugRun && !document.hidden) {
-      fpsTime += delta;
-      fpsFrames++;
-      if (fpsTime >= .25) {
-        debugFps.textContent = 'DEBUG / FPS ' + (fpsFrames / fpsTime).toFixed(1);
-        fpsTime = fpsFrames = 0;
-      }
+      const inBattle = screen === 'play' || screen === 'pause' || screen === 'queen-event';
+      const art = introSteps ? 'PIXEL / INTRO' : renderedPilot ? 'RENDERED' : wantsRenderedPilot ? 'PIXEL / FALLBACK' : 'PIXEL';
+      flightMeter.sample(now, delta, inBattle ? game : null, art,
+        inBattle ? render.flightCacheBytes(game, renderedPilot) : 0,
+        screen === 'play' ? playerSample.drawMs : null);
     }
     const wasPlaying = screen === 'play';
     const pad = gamepad.poll(document.hasFocus());
@@ -619,6 +629,7 @@ async function mountHoneyBeeGirl() {
       while (accumulator >= STEP && !game.outcome) {
         if (introSteps > 0) {
           introSteps--;
+          if (!introSteps && debugRun && wantsRenderedPilot) renderedPilot = render.renderedFlights[game.characterId];
           game.moveWithInput(STEP, movement);
         } else {
           game.update(STEP, movement);
@@ -693,6 +704,36 @@ async function mountHoneyBeeGirl() {
     cancelAnimationFrame(loadingFrame);
   }
   requestAnimationFrame(frame);
+}
+
+function createFlightMeter(element) {
+  const times = new Float64Array(240);
+  let next = 0, count = 0, shownAt = 0;
+  function reset() {
+    next = count = shownAt = 0;
+    element.textContent = 'DEBUG / FPS --';
+  }
+  function sample(now, delta, game, art, bytes, drawMs) {
+    if (delta <= 0) return;
+    times[next] = delta * 1000;
+    next = (next + 1) % times.length;
+    count = Math.min(times.length, count + 1);
+    if (now - shownAt < 250) return;
+    shownAt = now;
+    const sorted = times.slice(0, count).sort();
+    const mean = sorted.reduce((sum, ms) => sum + ms, 0) / count;
+    const maximum = sorted[count - 1];
+    const p95 = sorted[Math.ceil(count * .95) - 1];
+    const fps = 'FPS ' + (1 / delta).toFixed(1) + ' / AVG ' + (1000 / mean).toFixed(1) + ' / MIN ' + (1000 / maximum).toFixed(1);
+    element.textContent = game ? [
+      'DEBUG / ' + game.pilot.name + ' / ' + art,
+      fps,
+      'FRAME AVG ' + mean.toFixed(1) + ' / MAX ' + maximum.toFixed(1) + ' / P95 ' + p95.toFixed(1) + ' ms',
+      'PLAYER ' + (drawMs === null ? '--' : drawMs.toFixed(2) + ' ms') + ' / CACHE ' + (bytes / 1024).toFixed(1) + ' KiB',
+      'BULLETS ' + game.bullets.length + ' / GEMS ' + game.gems.length
+    ].join('\n') : 'DEBUG / ' + fps;
+  }
+  return { reset, sample };
 }
 
 mountHoneyBeeGirl().catch(showHoneyBeeLoadError);

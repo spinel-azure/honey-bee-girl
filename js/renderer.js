@@ -34,8 +34,10 @@ const HoneyBeeRenderer = (() => {
     [157, 562, 167, 109], [334, 571, 137, 103], [478, 581, 142, 87],
   ];
 
+  const HONEY_FLIGHT_INTERVAL = .06;
+  const SISTER_FLIGHT_INTERVAL = .08;
   function flightFrame(seconds) {
-    return Math.floor(seconds / .06) % FLIGHT.length;
+    return Math.floor(seconds / HONEY_FLIGHT_INTERVAL) % FLIGHT.length;
   }
 
   function loadImage(url) {
@@ -91,8 +93,27 @@ const HoneyBeeRenderer = (() => {
     const sisterCell = i => [i % 5 * 388, Math.floor(i / 5) * 512, 388, 512];
     const sisterFlight = sisterSheet && Array.from({length:6}, (_,i) =>
       rasterize(sisterSheet, sisterCell(9+i), 100, 100, [13,1,74,98]));
-    function playerImage(game, time) {
-      return game.characterId === 1 ? sisterFlight[Math.floor(time / .08) % 6] : playerFrames[flightFrame(time)];
+    const renderedFlights = [null, null];
+    let renderedLoad;
+    function loadRenderedPilots() {
+      renderedLoad ??= Promise.all(['honey', 'sister'].map(async (name, id) => {
+        try {
+          const image = await loadImage('./assets/images/rendered/' + name + '-flight.png');
+          if (image.naturalWidth !== 768 || image.naturalHeight !== 512) throw new Error('Invalid 3 × 2 flight atlas');
+          // All six cells share the ortho camera and body axis in the source PNG.
+          renderedFlights[id] = Array.from({ length: 6 }, (_, i) => rasterize(image,
+            [i % 3 * 256, Math.floor(i / 3) * 256, 256, 256], PLAYER_SIZE, PLAYER_SIZE));
+        } catch (error) {
+          console.warn('Using pixel flight art for ' + name, error);
+        }
+      }));
+    }
+    function playerImage(game, time, frames) {
+      if (game.characterId === 1) return (frames || sisterFlight)[Math.floor(time / SISTER_FLIGHT_INTERVAL) % 6];
+      return (frames || playerFrames)[flightFrame(time)];
+    }
+    function flightCacheBytes(game, frames) {
+      return ((frames || (game.characterId === 1 ? sisterFlight : playerFrames))?.length || 0) * PLAYER_SIZE ** 2 * 4;
     }
     const playerFrames = FLIGHT.map(({ source, target }) => rasterize(pilotSheet, source, PLAYER_SIZE, PLAYER_SIZE, target));
     const enemies = ENEMIES.map(({ source, target, size }) => rasterize(enemySheet, source, size, size, target));
@@ -288,7 +309,7 @@ const HoneyBeeRenderer = (() => {
       backdrop.style.transform = 'translate3d(0,' + ((offset - TILE_HEIGHT) / backdrop.height * 100) + '%,0)';
     }
 
-    function battle(game, { slow, animationTime, introText, turnFrame, turnRemaining, debugRun = false }) {
+    function battle(game, { slow, animationTime, introText, turnFrame, turnRemaining, debugRun = false, renderedPilot = null, playerSample }) {
       drawBlink(animationTime, game.characterId);
       renderBackground(game.scroll);
       ctx.clearRect(0, 0, WIDTH, HEIGHT);
@@ -332,6 +353,7 @@ const HoneyBeeRenderer = (() => {
         }
       }
       const { player } = game;
+      if (playerSample) playerSample.drawMs = null;
       if (Math.floor(player.invincible * 14) % 2 === 0) {
         if (turnFrame >= 0) {
           const ease = turnRemaining * turnRemaining * (3 - 2 * turnRemaining);
@@ -349,7 +371,10 @@ const HoneyBeeRenderer = (() => {
             ctx.drawImage(turnSheet, sx, sy, sw, sh, Math.round(player.x - width / 2), feet - height, width, height);
           }
         } else {
-          drawPlayer(ctx, playerImage(game, animationTime), player, player.lean);
+          const before = playerSample ? performance.now() : 0;
+          // The stage introduction and character-select previews retain their original art.
+          drawPlayer(ctx, playerImage(game, animationTime, introText ? null : renderedPilot), player, player.lean);
+          if (playerSample) playerSample.drawMs = performance.now() - before;
         }
       }
       for (const bullet of game.bullets) {
@@ -435,7 +460,7 @@ const HoneyBeeRenderer = (() => {
       drawShots(target, game);
       drawPlayer(target, playerImage(game, seconds), game.player, game.player.lean);
     }
-    return { battle, title, portrait, flightDemo, sisterAvailable: !!sisterFlight };
+    return { battle, title, portrait, flightDemo, sisterAvailable: !!sisterFlight, loadRenderedPilots, renderedFlights, flightCacheBytes };
   }
 
   return { createRenderer };

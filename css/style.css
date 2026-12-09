@@ -374,8 +374,10 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 #debug-fps {
   position: absolute; z-index: 9; top: 1%; left: 2%; pointer-events: none;
   padding: .35em .55em; color: #fff1a4; background: #281522e6;
-  font: max(10px, 2.8cqw) "THS VRAM", monospace;
+  white-space: pre-line;
+  font: max(9px, 2.35cqw) / 1.35 "THS VRAM", monospace;
 }
+#game:has(#boss-hud[aria-hidden="false"]) #debug-fps { top: 13%; }
 #hive-access {
   width: min(100vw, 56.25dvh); max-width: none; max-height: none;
   height: min(100dvh, 177.778vw); padding: 0; border: 0;
