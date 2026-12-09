@@ -400,3 +400,26 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
   background: #ffe09a; color: #4b210a;
 }
 .hive-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Debug stage selector */
+#stage-select {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center;
+  gap: 4cqw; background: radial-gradient(ellipse at 50% 42%, #40242e 0%, #160a18 70%);
+}
+#stage-select-title { margin: 0; color: #ffdc83; font-size: 7cqw; }
+.stage-list { display: grid; gap: 1.5cqw; width: 64cqw; }
+.stage-list button, #stage-back {
+  position: relative; min-height: max(44px, 10cqw); color: #fff0c4;
+  border: 1px solid #8d6045; border-radius: 1cqw; background: #302031;
+  font-size: max(14px, 4.6cqw);
+}
+.stage-list button[aria-current="true"] { color: #ffdd87; border-color: #e1ac59; }
+.stage-list button:disabled { color: #929097; border-color: #534b57; opacity: 1; cursor: default; }
+#stage-cursor {
+  position: absolute; inset-inline-start: 1.8cqw; top: 50%; transform: translateY(-50%);
+  width: 8cqw; height: 8cqw; pointer-events: none;
+  background: center / 90% no-repeat url("../assets/bumble/bumble_icon.png");
+}
+#stage-cursor.is-animated { background: none; }
+#stage-back { padding-inline: 6cqw; }
+#stage-status { position: absolute; bottom: 8%; margin: 0; font: max(12px, 3cqw) "DotGothic16", sans-serif; }

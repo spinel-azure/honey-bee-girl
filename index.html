@@ -85,6 +85,19 @@
       <footer class="credits"><span>© 2026 Spinel azure</span></footer>
     </section>
 
+    <section id="stage-select" aria-labelledby="stage-select-title" hidden>
+      <h2 id="stage-select-title">SELECT STAGE</h2>
+      <div class="stage-list">
+        <button type="button" data-stage="1">STAGE 1</button>
+        <button type="button" data-stage="2">STAGE 2</button>
+        <button type="button" disabled>STAGE 3</button>
+        <button type="button" disabled>STAGE 4</button>
+        <button type="button" disabled>STAGE 5</button>
+      </div>
+      <canvas id="stage-cursor" width="64" height="64" aria-hidden="true"></canvas>
+      <button id="stage-back" type="button">BACK</button>
+      <p id="stage-status" role="status"></p>
+    </section>
     <section id="character-select" aria-label="SELECT YOUR GIRL!" hidden>
       <button type="button" class="girl-card honey" aria-label="ハニーちゃんを選択">
         <span class="girl-portrait"><canvas class="flight-demo" width="320" height="320" aria-hidden="true"></canvas><span class="demo-mode"></span></span><span class="girl-name">HONEY-chan</span><span class="girl-type">Balanced</span>

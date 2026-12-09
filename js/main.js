@@ -116,6 +116,13 @@ async function mountHoneyBeeGirl() {
   const playerSample = { drawMs: null };
   const hiveTrigger = byId('hive-trigger');
   const hiveDialog = byId('hive-access');
+  const stageSelect = byId('stage-select');
+  const stageButtons = [...stageSelect.querySelectorAll('[data-stage]')];
+  const stageStatus = byId('stage-status');
+  const stageCursor = byId('stage-cursor');
+  const cursorPaint = stageCursor.getContext('2d');
+  const cursorBumble = { x: 32, y: 32, size: 55, time: 0 };
+  let highlightedStage, stageRequest;
   const debugFps = byId('debug-fps');
   let debugRun = false;
   const flightMeter = createFlightMeter(debugFps);
@@ -124,22 +131,14 @@ async function mountHoneyBeeGirl() {
   }
   const hive = createHiveAccess({
     dialog: hiveDialog, trigger: hiveTrigger, bumble: () => bumble, tone: audio.hiveTone,
-    async onAccess() {
+    onAccess() {
       if (wantsRenderedPilot) render.loadRenderedPilots();
-      const stage = params.get('stage') === '2' ? 2 : 1;
-      if (stage === 2) {
-        hiveTrigger.disabled = true;
-        const loaded = await render.loadStageTwo();
-        hiveTrigger.disabled = false;
-        if (screen !== 'options') return;
-        if (!loaded) {
-          showPanel('stage-error', 'STAGE 2', '森のせせらぎを読み込めませんでした。', 'BACK');
-          return;
-        }
-      }
       debugRun = true;
-      game = new Game({ stage, measureQueenDrop: benchmarkGems });
-      start.click();
+      screen = 'stage-select';
+      title.hidden = overlay.hidden = hiveTrigger.hidden = true;
+      stageSelect.hidden = false;
+      stageStatus.textContent = '';
+      stageButtons[params.get('stage') === '2' ? 1 : 0].focus();
       debugFps.hidden = false;
     },
   });
@@ -247,6 +246,8 @@ async function mountHoneyBeeGirl() {
     }
     queenEventTime = null;
     screen = 'title';
+    stageSelect.hidden = true;
+    stageRequest = null;
     if (debugRun) game = new Game();
     debugRun = false;
     renderedPilot = null;
@@ -423,6 +424,53 @@ async function mountHoneyBeeGirl() {
 
   const picker = createCharacterSelect(byId('character-select'), titleHoney, audio, id => play(true, id), () => showTitle(),
     (ctx, demo, time) => render.flightDemo(ctx, demo, time), () => render.sisterAvailable);
+  function moveStage(step) {
+    if (stageRequest) return;
+    const from = stageButtons.indexOf(highlightedStage);
+    const next = stageButtons[Math.max(0, Math.min(stageButtons.length - 1, from + step))];
+    if (next === highlightedStage) return;
+    audio.play(['menu-cursor']);
+    next.focus();
+  }
+  for (const button of stageButtons) {
+    button.addEventListener('focus', () => {
+      highlightedStage?.removeAttribute('aria-current');
+      highlightedStage = button;
+      button.setAttribute('aria-current', 'true');
+      button.prepend(stageCursor);
+    });
+    button.addEventListener('click', async () => {
+      if (screen !== 'stage-select' || stageRequest) return;
+      button.focus();
+      audio.play(['menu-confirm']);
+      const stage = Number(button.dataset.stage);
+      if (stage === 2) {
+        const request = stageRequest = Symbol();
+        stageStatus.textContent = 'NOW LOADING';
+        const ready = await render.loadStageTwo();
+        if (stageRequest !== request) return;
+        stageRequest = null;
+        stageStatus.textContent = ready ? '' : 'ステージ2を読み込めませんでした。';
+        if (!ready) return;
+      }
+      game = new Game({ stage, measureQueenDrop: benchmarkGems });
+      stageSelect.hidden = true;
+      start.click();
+    });
+  }
+  byId('stage-back').addEventListener('click', () => showTitle(byId('options')));
+  stageSelect.addEventListener('keydown', event => {
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      moveStage(event.key === 'ArrowUp' ? -1 : 1);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      showTitle(byId('options'));
+    } else if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+    }
+  });
   start.addEventListener('click', () => {
     screen = 'select';
     hiveTrigger.hidden = true;
@@ -530,6 +578,12 @@ async function mountHoneyBeeGirl() {
     const horizontal = Math.abs(pad.dx) > .6 ? Math.sign(pad.dx) : 0;
     const stepX = horizontal !== previousHorizontal ? horizontal : 0;
     previousHorizontal = horizontal;
+    if (screen === 'stage-select') {
+      if (pad.secondary) showTitle(byId('options'));
+      else if (pad.confirm) (stageSelect.contains(document.activeElement) ? document.activeElement : highlightedStage)?.click();
+      else if (pad.menuStep) moveStage(pad.menuStep);
+      return;
+    }
     if (screen === 'select') {
       picker.pad(stepX, pad);
       return;
@@ -605,7 +659,10 @@ async function mountHoneyBeeGirl() {
   const loadingBumble = { x: 54, y: 54, size: 65, time: 0 };
   let loadingGame = true;
   if (typeof HoneyBeeBumble !== 'undefined') {
-    HoneyBeeBumble.load().then(sprite => { bumble = sprite; }).catch(() => {});
+    HoneyBeeBumble.load().then(sprite => {
+      bumble = sprite;
+      stageCursor.classList.toggle('is-animated', sprite.animated);
+    }).catch(() => {});
   }
   function countAsset() {
     loadedAssets += 1;
@@ -639,6 +696,11 @@ async function mountHoneyBeeGirl() {
     if (hiveDialog.open) {
       requestAnimationFrame(frame);
       return;
+    }
+    if (screen === 'stage-select' && cursorPaint && !document.hidden) {
+      cursorPaint.clearRect(0, 0, 64, 64);
+      cursorBumble.time = reducedMotion.matches ? 0 : now / 1000;
+      if (bumble?.animated) bumble.draw(cursorPaint, cursorBumble);
     }
     if (debugRun && !document.hidden) {
       const inBattle = screen === 'play' || screen === 'pause' || screen === 'queen-event';
