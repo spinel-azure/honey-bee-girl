@@ -164,8 +164,38 @@ function createHoneyBeeAudio() {
       if (clip) clip.gain.gain.value = settings.se.enabled ? level : 0;
     }
   }
+  let fileHiveContext;
+  const hiveNotes = {
+    digit: [920], delete: [510], confirm: [720, 920], granted: [660, 880, 1100, 1320], denied: [155, 120],
+  };
   applyVolumes();
   return {
+    hiveTone(name) {
+      if (!settings.se.enabled || !settings.se.level) return;
+      prepareSounds();
+      let output = context;
+      if (!output && location.protocol === 'file:' && window.AudioContext) {
+        try { output = fileHiveContext ??= new AudioContext(); } catch { return; }
+        if (output.state !== 'running') output.resume().catch(() => {});
+      }
+      if (!output) return;
+      const step = name === 'denied' ? .095 : .065;
+      const start = output.currentTime + (name === 'granted' || name === 'denied' ? .135 : 0);
+      for (const [i, frequency] of hiveNotes[name].entries()) {
+        const oscillator = output.createOscillator();
+        const gain = output.createGain();
+        const time = start + step * i;
+        oscillator.type = name === 'denied' ? 'sawtooth' : 'triangle';
+        oscillator.frequency.value = frequency;
+        oscillator.connect(gain);
+        gain.connect(output.destination);
+        gain.gain.setValueAtTime(.13 * Math.sqrt(settings.se.level / 10), time);
+        gain.gain.exponentialRampToValueAtTime(.001, time + step);
+        oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
+        oscillator.start(time);
+        oscillator.stop(time + step);
+      }
+    },
     settings,
     startSelection() {
       dialogueSilent = false;

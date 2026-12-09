@@ -123,18 +123,9 @@ const HoneyBeeRenderer = (() => {
       return frame;
     });
     let gemAtlas;
-    const gemMode = new URLSearchParams(location.search);
-    const debug = gemMode.has('gemDebug');
-    const liveDraw = debug && gemMode.get('gemArt') === 'live' ? HoneyGemArt.createLiveDrawer(GEM_DISPLAY_SIZE) : null;
-    let gemDrawMs = 0;
-    if (!liveDraw && !(gemMode.has('gemDebug') && gemMode.get('gemArt') === 'image')) {
-      try {
-        gemAtlas = HoneyGemArt.bake();
-        if (gemMode.has('gemDebug')) console.info('Honey gem cache (ms)', gemAtlas.buildMs);
-      } catch (error) {
-        console.warn('Using honey gem image fallback', error);
-      }
-    }
+    const liveGemDraw = HoneyGemArt.createLiveDrawer(GEM_DISPLAY_SIZE);
+    try { gemAtlas = HoneyGemArt.bake(); }
+    catch (error) { console.warn('Using honey gem image fallback', error); }
     const blasts = BLAST.map(source => rasterize(effectSheet, source, 180, 180, centered(source, 180, 180 / Math.max(source[2], source[3]))));
     const background = rasterize(garden, [0, 342, garden.width, 1098], WIDTH, TILE_HEIGHT);
     // Paint enough repeats to cover the field throughout a whole scroll cycle.
@@ -297,15 +288,13 @@ const HoneyBeeRenderer = (() => {
       backdrop.style.transform = 'translate3d(0,' + ((offset - TILE_HEIGHT) / backdrop.height * 100) + '%,0)';
     }
 
-    function battle(game, { slow, animationTime, introText, turnFrame, turnRemaining }) {
+    function battle(game, { slow, animationTime, introText, turnFrame, turnRemaining, debugRun = false }) {
       drawBlink(animationTime, game.characterId);
       renderBackground(game.scroll);
       ctx.clearRect(0, 0, WIDTH, HEIGHT);
-      const measuring = debug && game.gemHold > 0;
-      const begin = measuring ? performance.now() : 0;
-      if (liveDraw) {
+      if (debugRun) {
         const still = reducedMotion.matches;
-        for (const gem of game.gems) liveDraw(ctx, gem, still);
+        for (const gem of game.gems) liveGemDraw(ctx, gem, still);
       } else {
         for (const gem of game.gems) {
           if (gemAtlas) {
@@ -321,7 +310,6 @@ const HoneyBeeRenderer = (() => {
           sprite(frame, gem.x, gem.y, GEM_DISPLAY_SIZE);
         }
       }
-      if (measuring) gemDrawMs = performance.now() - begin;
       if (game.recovery) {
         const { age, x, y } = game.recovery;
         ctx.save();
@@ -405,6 +393,7 @@ const HoneyBeeRenderer = (() => {
         announcement('50,000pts', HEIGHT / 2 + 68, '#fff4d0', 25);
       }
       if (introText) {
+        if (debugRun) announcement('DEBUG MODE', HEIGHT / 2 - 127, '#ffcf56', 22);
         announcement('STAGE01', HEIGHT / 2 - 94, '#ffdf8b', 22);
         announcement('FLOWER GARDEN', HEIGHT / 2 - 57, '#fff4d0', 29);
         announcement(introText, HEIGHT / 2, '#fff0a5');
@@ -446,7 +435,7 @@ const HoneyBeeRenderer = (() => {
       drawShots(target, game);
       drawPlayer(target, playerImage(game, seconds), game.player, game.player.lean);
     }
-    return { battle, title, portrait, flightDemo, sisterAvailable: !!sisterFlight, gemMode: liveDraw ? 'LIVE' : gemAtlas ? 'SPRITE' : 'IMAGE', get gemDrawMs() { return gemDrawMs; } };
+    return { battle, title, portrait, flightDemo, sisterAvailable: !!sisterFlight };
   }
 
   return { createRenderer };

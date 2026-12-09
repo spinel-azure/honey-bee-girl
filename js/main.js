@@ -107,9 +107,19 @@ async function mountHoneyBeeGirl() {
   const life = byId('life');
   const lifeCount = byId('life-count');
   const bossHp = byId('boss-hp');
-  const params = new URLSearchParams(location.search);
-  const gemMeter = params.has('gemDebug') ? createGemMeter(canvas) : null;
-  const game = new Game({ measureQueenDrop: !!gemMeter && params.get('gemHold') !== '0' });
+  const game = new Game();
+  const hiveTrigger = byId('hive-trigger');
+  const hiveDialog = byId('hive-access');
+  const debugFps = byId('debug-fps');
+  let debugRun = false, fpsTime = 0, fpsFrames = 0;
+  const hive = createHiveAccess({
+    dialog: hiveDialog, trigger: hiveTrigger, bumble: () => bumble, tone: audio.hiveTone,
+    onAccess() {
+      debugRun = true;
+      start.click();
+      debugFps.hidden = false;
+    },
+  });
 
   let screen = 'title';
   let best = 0;
@@ -154,7 +164,7 @@ async function mountHoneyBeeGirl() {
     const introMs = introAge * STEP * 1000;
     const waving = introAge < WAVE_STEPS;
     render.battle(game, {
-      slow,
+      slow, debugRun,
       animationTime: game.elapsed + (sister ? Math.max(0, introAge - SISTER_TURN_STEPS) : introAge) * STEP,
       introText: ready ? 'READY' : introSteps > 0 ? 'GO!' : '',
       turnFrame: ready ? (sister ? SISTER_POSE_END_MS.findIndex(end => introMs < end) : waving ? Number(introAge >= FRONT_STEPS) : 2 + Math.floor((introAge - WAVE_STEPS) / (TURN_STEPS / 4))) : -1,
@@ -185,7 +195,8 @@ async function mountHoneyBeeGirl() {
 
   function showPanel(kind, heading, message, action) {
     overlay.dataset.screen = kind;
-    shareForm.hidden = kind !== 'clear';
+    shareForm.hidden = debugRun || kind !== 'clear';
+    hiveTrigger.hidden = kind !== 'options';
     resultArt.hidden = true;
     screen = kind;
     overlay.hidden = false;
@@ -209,6 +220,11 @@ async function mountHoneyBeeGirl() {
     }
     queenEventTime = null;
     screen = 'title';
+    debugRun = false;
+    debugFps.hidden = true;
+    debugFps.textContent = 'DEBUG / FPS --';
+    fpsTime = fpsFrames = 0;
+    hiveTrigger.hidden = true;
     input.reset();
     overlay.hidden = hud.hidden = controls.hidden = canvas.hidden = backdrop.hidden = true;
     title.hidden = title.inert = false;
@@ -223,7 +239,6 @@ async function mountHoneyBeeGirl() {
       if (queenEventTime !== null) queenEvent.close();
       queenEventTime = null;
       game.reset(characterId);
-      gemMeter?.reset();
       introSteps = characterId === 1 ? SISTER_TURN_STEPS + GO_STEPS : INTRO_STEPS;
     }
     screen = queenEventTime === null ? 'play' : 'queen-event';
@@ -241,25 +256,23 @@ async function mountHoneyBeeGirl() {
     if (screen !== 'play' && screen !== 'queen-event') return;
     audio.pauseMusic();
     input.reset();
-    gemMeter?.interrupt();
     if (queenEventTime === null) paint(false);
     showPanel('pause', 'PAUSE', 'P / Esc または RESUME で再開', 'RESUME');
   }
 
   function finish() {
-    const record = { score: game.score, characterId: game.characterId, timestamp: Date.now() };
-    clearRecord = game.outcome === 'clear' ? record : null;
-    if (!clearRecord) HbgRanking.save({ ...record, name: previousName || '---', code: '' });
+    clearRecord = null;
     resetCode();
-    if (clearRecord) audio.pauseMusic();
-    best = Math.max(best, game.score);
-    try {
-      localStorage.setItem(BEST_KEY, String(best));
-    } catch {
-      // Keep the record for the current page even if it cannot be written.
+    if (!debugRun) {
+      const record = { score: game.score, characterId: game.characterId, timestamp: Date.now() };
+      clearRecord = game.outcome === 'clear' ? record : null;
+      if (!clearRecord) HbgRanking.save({ ...record, name: previousName || '---', code: '' });
+      best = Math.max(best, game.score);
+      try { localStorage.setItem(BEST_KEY, String(best)); }
+      catch { /* Keep the record for this page. */ }
     }
+    if (game.outcome === 'clear') audio.pauseMusic();
     input.reset();
-    gemMeter?.interrupt();
     paint(false);
     const clear = game.outcome === 'clear';
     if (!clear) {
@@ -278,6 +291,10 @@ async function mountHoneyBeeGirl() {
       return;
     }
     audio.playResult(true);
+    if (debugRun) {
+      showResult();
+      return;
+    }
     screen = overlay.dataset.screen = 'art';
     controls.hidden = true;
     overlay.hidden = resultArt.hidden = false;
@@ -301,7 +318,7 @@ async function mountHoneyBeeGirl() {
     const bonus = clear ? 'HP × ' + game.hp + '   +' + game.clearBonus.life.toLocaleString('en-US')
       + '\nBOMB × ' + game.bombs + '   +' + game.clearBonus.bomb.toLocaleString('en-US') + '\n\n' : '';
     const chance = clear ? 'QUEEN CHANCE! +' + game.queenBonus.toLocaleString('en-US') + '（参考点）\n' : '';
-    const message = game.pilot.name + '\n' + chance + bonus + 'SCORE  ' + padded(game.score) + '\nBEST   ' + padded(best);
+    const message = game.pilot.name + '\n' + chance + bonus + 'SCORE  ' + padded(game.score) + (debugRun ? '' : '\nBEST   ' + padded(best));
     showPanel(game.outcome, clear ? 'STAGE CLEAR!' : 'GAME OVER', message, 'RETRY');
   }
 
@@ -375,7 +392,8 @@ async function mountHoneyBeeGirl() {
     (ctx, demo, time) => render.flightDemo(ctx, demo, time), () => render.sisterAvailable);
   start.addEventListener('click', () => {
     screen = 'select';
-    title.hidden = true;
+    hiveTrigger.hidden = true;
+    title.hidden = overlay.hidden = true;
     picker.open();
   });
   for (const menu of [title, overlay]) {
@@ -527,7 +545,7 @@ async function mountHoneyBeeGirl() {
       } else attract.reset();
     }, true);
   }
-  document.addEventListener('visibilitychange', () => { last = performance.now(); gemMeter?.interrupt(); });
+  document.addEventListener('visibilitychange', () => { last = performance.now(); fpsTime = fpsFrames = 0; });
 
   const loadingIcon = byId('title-loading');
   const loadingPaint = loadingIcon.querySelector('canvas').getContext('2d');
@@ -570,6 +588,19 @@ async function mountHoneyBeeGirl() {
     }
     const delta = Math.max(0, (now - last) / 1000);
     last = now;
+    hive.frame(now);
+    if (hiveDialog.open) {
+      requestAnimationFrame(frame);
+      return;
+    }
+    if (debugRun && !document.hidden) {
+      fpsTime += delta;
+      fpsFrames++;
+      if (fpsTime >= .25) {
+        debugFps.textContent = 'DEBUG / FPS ' + (fpsFrames / fpsTime).toFixed(1);
+        fpsTime = fpsFrames = 0;
+      }
+    }
     const wasPlaying = screen === 'play';
     const pad = gamepad.poll(document.hasFocus());
     if (gamepadStatus.hidden === gamepad.connected) gamepadStatus.hidden = !gamepad.connected;
@@ -616,7 +647,6 @@ async function mountHoneyBeeGirl() {
         paint(movement.slow);
         if (queenEventTime !== null) queenEvent.draw(queenEventTime);
       }
-      if (gemMeter && !document.hidden) gemMeter.frame(now, game, render);
     } else if (screen === 'queen-event' && !document.hidden) {
       queenEventTime += Math.min(delta, .1);
       if (queenEvent === queenEntrance) audio.advanceQueenIntro(queenEventTime);
@@ -655,7 +685,7 @@ async function mountHoneyBeeGirl() {
     render.title(0);
     await splashDone;
     last = performance.now();
-    start.disabled = false;
+    start.disabled = hiveTrigger.disabled = false;
     start.textContent = 'GAME START';
   } finally {
     loadingGame = false;
@@ -663,59 +693,6 @@ async function mountHoneyBeeGirl() {
     cancelAnimationFrame(loadingFrame);
   }
   requestAnimationFrame(frame);
-}
-
-// Sample presentation intervals from rAF, independently of the fixed simulation step.
-function createGemMeter(canvas) {
-  const ctx = canvas.getContext('2d');
-  let samples = [], total = 0, maximum = 0, previous = null, p95 = 0, drawn = 0;
-  let drawTotal = 0, drawFrames = 0;
-  function reset() {
-    drawTotal = drawFrames = 0;
-    samples = []; total = maximum = p95 = drawn = 0; previous = null;
-  }
-  function percentile() {
-    return samples.slice().sort((a,b) => a-b)[Math.ceil(samples.length * .95)-1] || 0;
-  }
-  function frame(now, game, renderer) {
-    if (previous !== null && now > previous) {
-      const ms = now - previous;
-      samples.push(ms);
-      total += ms;
-      maximum = Math.max(maximum, ms);
-    }
-    if (!game.gemHold) {
-      if (samples.length) {
-        console.info('Honey gem benchmark', JSON.stringify({
-          mode: renderer.gemMode, averageGemDrawMs: drawTotal / drawFrames, gems: drawn, frames: samples.length, averageFps: 1000*samples.length/total,
-          minimumFps: 1000/maximum, meanMs: total/samples.length, maxMs: maximum, p95Ms: percentile()
-        }));
-      }
-      if (previous !== null || samples.length) reset();
-      return;
-    }
-    drawTotal += renderer.gemDrawMs;
-    drawFrames++;
-    drawn = game.gems.length;
-    previous = now;
-    if (!samples.length) return;
-    if (samples.length % 10 === 1) p95 = percentile();
-    const mean = total / samples.length;
-    const lines = [
-      'FPS ' + (1000/samples[samples.length-1]).toFixed(1) + '   AVG ' + (1000/mean).toFixed(1) + '   MIN ' + (1000/maximum).toFixed(1),
-      'FRAME ' + mean.toFixed(1) + '   MAX ' + maximum.toFixed(1) + '   P95 ' + p95.toFixed(1) + ' ms',
-      'GEMS ' + drawn + '   TEST ' + game.gemHold.toFixed(2) + ' s',
-      renderer.gemMode + '  DRAW AVG ' + (drawTotal/drawFrames).toFixed(2) + ' ms'
-    ];
-    ctx.save();
-    ctx.fillStyle = '#201527';
-    ctx.fillRect(6, 165, 338, 78);
-    ctx.font = '14px monospace';
-    ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = '#fff4ac';
-    lines.forEach((line,i) => ctx.fillText(line,12,170+i*18));
-    ctx.restore();
-  }
-  return { frame, reset, interrupt() { previous = null; } };
 }
 
 mountHoneyBeeGirl().catch(showHoneyBeeLoadError);

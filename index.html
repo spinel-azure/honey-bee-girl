@@ -25,6 +25,7 @@
   <script defer src="./js/queen-event.js"></script>
   <script defer src="./js/studio-splash.js"></script>
   <script defer src="./js/bumble.js"></script>
+  <script defer src="./js/hive-access.js"></script>
   <script defer src="./js/main.js"></script>
 </head>
 <body>
@@ -131,7 +132,18 @@
           <span id="share-status" role="status"></span>
         </div>
       </div>
+      <button id="hive-trigger" type="button" aria-label="HIVE ACCESS" hidden disabled>
+        <canvas width="96" height="96" aria-hidden="true"></canvas>
+      </button>
     </section>
+    <div id="debug-fps" hidden aria-hidden="true">DEBUG / FPS --</div>
+    <dialog id="hive-access" aria-label="HIVE ACCESS">
+      <div class="hive-layout">
+        <div class="hive-board"><canvas width="540" height="540" aria-hidden="true"></canvas></div>
+        <p class="hive-status" role="status">0 / 4</p>
+        <button class="hive-back" type="button">BACK</button>
+      </div>
+    </dialog>
   </main>
   <script>
     function showHoneyBeeLoadError(error) {
