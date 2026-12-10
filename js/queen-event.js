@@ -67,7 +67,7 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
     ctx.fillText(lines[1].slice(0,Math.max(0,count-lines[0].length)),24,top+166);
   }
   return {
-    end, draw,
+    end, warningEnd, draw,
     close() {
       canvas.hidden = true;
       backdrop.style.filter = '';

@@ -45,6 +45,8 @@ async function mountHoneyBeeGirl() {
   const queenDefeat = createQueenEvent(...eventLayers, true);
   let queenEvent = queenEntrance;
   let queenEventTime = null;
+  let queenEventReplay = false;
+  const eventScenes = createEventScenes();
   const start = byId('start');
   const gamepadStatus = byId('gamepad-status');
   const primary = byId('primary-action');
@@ -196,6 +198,7 @@ async function mountHoneyBeeGirl() {
     showCombo(killCombo, game.killChain, 'KILL');
     showCombo(hitCombo, game.hitChain, 'HIT');
     setText(bombCount, game.bombs);
+    byId('bomb').disabled = game.bossProtection > 0;
     setText(speedValue, slow ? 'MOVE:SLOW' : 'MOVE:FAST');
     setText(lifeCount, 'HP ' + game.hp + ' / ' + game.pilot.maxHp);
     setHealth(life, game.hp / game.pilot.maxHp);
@@ -211,7 +214,7 @@ async function mountHoneyBeeGirl() {
     }
     const timer = byId('queen-time');
     timer.hidden = game.stage !== 1 || activeBoss?.kind !== HORNET_QUEEN;
-    if (!timer.hidden) setText(timer, 'TIME BONUS ' + Math.max(0, 30 - (Math.round(game.elapsed*60) - game.queenStart)/60).toFixed(1));
+    if (!timer.hidden) setText(timer, 'TIME BONUS ' + Math.max(0, 30 - game.queenElapsedTicks()/60).toFixed(1));
     if (activeBoss) {
       render.portrait(game.boss.kind, game.boss.age, game.stage);
       setHealth(bossHp, Math.max(0, game.boss.hp / game.boss.maxHp));
@@ -282,6 +285,38 @@ async function mountHoneyBeeGirl() {
     if (queenEventTime === null) paint(false);
     else queenEvent.draw(queenEventTime);
     if (retry) bossHud.getAnimations().forEach(animation => animation.finish());
+  }
+
+  function startBossEvent(defeated) {
+    queenEvent = defeated ? queenDefeat : queenEntrance;
+    queenEventReplay = eventScenes.shouldPlay(game.stage, HORNET_QUEEN, defeated ? 'after' : 'before');
+    game.warning = 0;
+    game.sounds.delete('boss-warning');
+    input.reset();
+    screen = 'queen-event';
+    queenEventTime = 0;
+    accumulator = 0;
+    if (defeated) {
+      audio.silenceQueenBattle();
+      if (!queenEventReplay) finishBossEvent({ skipped: true });
+    } else audio.startQueenWarning();
+  }
+
+  function finishBossEvent({ skipped }) {
+    if (queenEventTime === null) return;
+    const defeated = queenEvent === queenDefeat;
+    queenEvent.close();
+    queenEventTime = null;
+    accumulator = 0;
+    screen = 'play';
+    input.reset();
+    gamepad.suspend();
+    if (!skipped) eventScenes.complete(game.stage, HORNET_QUEEN, defeated ? 'after' : 'before');
+    if (defeated) game.beginQueenEscape();
+    else {
+      if (!skipped) game.protectBossEntrance();
+      audio.finishQueenIntro();
+    }
   }
 
   function pause() {
@@ -513,6 +548,14 @@ async function mountHoneyBeeGirl() {
     });
     refresh();
   }
+  const eventOption = byId('event-scene-option');
+  const eventMode = eventOption.querySelector('span');
+  eventMode.textContent = eventScenes.mode;
+  eventOption.addEventListener('click', () => {
+    eventScenes.cycle();
+    eventMode.textContent = eventScenes.mode;
+    audio.play(['menu-confirm']);
+  });
   const touchLayout = byId('touch-layout');
   const TOUCH_SIDE_KEY = 'hbg-touch-side';
   function setTouchSide(side) {
@@ -734,15 +777,7 @@ async function mountHoneyBeeGirl() {
           const defeated = game.stage === 1 && game.defeatedQueen && game.escapeTime === null;
           const warning = game.stage === 1 && game.sounds.has('boss-warning') && game.boss?.kind === HORNET_QUEEN;
           if (!game.outcome && (defeated || warning)) {
-            queenEvent = defeated ? queenDefeat : queenEntrance;
-            game.warning = 0;
-            game.sounds.delete('boss-warning');
-            input.releaseDrag();
-            screen = 'queen-event';
-            queenEventTime = 0;
-            accumulator = 0;
-            if (defeated) audio.silenceQueenBattle();
-            else audio.startQueenWarning();
+            startBossEvent(defeated);
             break;
           }
         }
@@ -759,14 +794,10 @@ async function mountHoneyBeeGirl() {
     } else if (screen === 'queen-event' && !document.hidden) {
       queenEventTime += Math.min(delta, .1);
       if (queenEvent === queenEntrance) audio.advanceQueenIntro(queenEventTime);
-      if (queenEventTime >= queenEvent.end) {
-        queenEvent.close();
-        queenEventTime = null;
-        accumulator = 0;
-        screen = 'play';
-        if (queenEvent === queenDefeat) game.beginQueenEscape();
-        else audio.finishQueenIntro();
-        paint(input.read().slow || pad.slow);
+      const end = queenEventReplay ? queenEvent.end : queenEvent.warningEnd;
+      if (queenEventTime >= end) {
+        finishBossEvent({ skipped: !queenEventReplay });
+        paint(false);
       } else queenEvent.draw(queenEventTime);
     } else if (screen === 'defeat' && !document.hidden) {
       const position = defeatSound ? audio.resultPlayhead : null;

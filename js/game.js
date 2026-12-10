@@ -14,6 +14,7 @@ const HoneyBeeGame = (() => {
   const HORNET_QUEEN = 3;
   const QUEEN_SCATTER_SECONDS = .82;
   const BOSS_CLEAR_DELAY_MS = 5000;
+  const BOSS_EVENT_PROTECTION_SECONDS = 2;
   const BOSS_BLAST_DURATION = .6;
   const PLAYER_SIZE = 100;
   const PLAYER_RADIUS = 4;
@@ -62,6 +63,7 @@ const HoneyBeeGame = (() => {
       this.laserActive = this.laserPulse = false;
       this.laserEnd = 0;
       this.queenStart = this.queenBonus = null;
+      this.bossProtection = this.queenProtectionElapsed = 0;
       this.outcome = null;
       this.elapsed = 0;
       this.scroll = 0;
@@ -105,13 +107,21 @@ const HoneyBeeGame = (() => {
       this.player.horizontalMotion += this.player.x - previousX;
     }
 
+    protectBossEntrance() {
+      if (this.boss?.hp > 0 && !this.victory) this.bossProtection = BOSS_EVENT_PROTECTION_SECONDS;
+    }
+
+    queenElapsedTicks() {
+      return Math.max(0, Math.round(this.elapsed * 60) - this.queenStart - Math.round(this.queenProtectionElapsed * 60));
+    }
+
     dragMove(dx, dy) {
       const { x, y } = this.player;
       this.move(dx, dy);
       const travelX = this.player.x - x;
       const travelY = this.player.y - y;
       const lengthSquared = travelX * travelX + travelY * travelY;
-      if (this.victory || !lengthSquared || this.player.invincible > 0) return;
+      if (this.victory || !lengthSquared || this.player.invincible > 0 || this.bossProtection > 0) return;
 
       // Check the closest point along the clamped drag, even between simulation ticks.
       const crosses = hazard => {
@@ -149,7 +159,7 @@ const HoneyBeeGame = (() => {
     }
 
     bomb() {
-      if (this.outcome || this.victory || this.bombs === 0) return;
+      if (this.outcome || this.victory || this.bombs === 0 || this.bossProtection > 0) return;
       this.bombs--;
       this.burst = 1.1;
       this.flash = .42;
@@ -344,6 +354,7 @@ const HoneyBeeGame = (() => {
     }
 
     damageByShot(enemy, power) {
+      if (enemy === this.boss && this.bossProtection > 0) return;
       const damage = Math.min(enemy.hp, power);
       enemy.hp -= damage;
       if (enemy.kind >= FLOWER_GUARD) {
@@ -471,7 +482,7 @@ const HoneyBeeGame = (() => {
         this.shots.length = 0;
       } else {
         this.laserActive = this.laserPulse = false;
-        const elapsedTicks = Math.round(this.elapsed * 60) - this.queenStart;
+        const elapsedTicks = this.queenElapsedTicks();
         this.queenBonus = this.queenStart === null ? 0 : Math.floor(Math.max(0, 1800 - elapsedTicks) * 10000 / 60);
         this.victory = true;
         this.defeatedQueen = enemy;
@@ -507,6 +518,7 @@ const HoneyBeeGame = (() => {
     }
 
     hit() {
+      if (this.bossProtection > 0) return;
       this.sounds.add('player-hit');
       this.hp--;
       this.player.invincible = 2.1;
@@ -530,7 +542,7 @@ const HoneyBeeGame = (() => {
         bullet.y += bullet.vy * dt;
         return bullet.x > -30 && bullet.x < WIDTH + 30 && bullet.y > TOP - 100 && bullet.y < BOTTOM + 30;
       });
-      if (player.invincible > 0) return;
+      if (player.invincible > 0 || this.bossProtection > 0) return;
       const touchingEnemy = this.enemies.some(enemy => overlaps(enemy, player, enemy.radius + PLAYER_RADIUS));
       if (touchingEnemy || this.bullets.some(bullet => overlaps(bullet, player, bullet.radius + PLAYER_RADIUS))) {
         this.hit();
@@ -567,6 +579,7 @@ const HoneyBeeGame = (() => {
         return;
       }
       this.elapsed += dt;
+      if (this.queenStart !== null) this.queenProtectionElapsed += Math.min(dt, this.bossProtection);
       const finalBoss = this.boss?.kind === HORNET_QUEEN;
       const speed = this.stage === 2 ? (finalBoss ? ACE_STREAM_SPEED : STREAM_SPEED) : finalBoss ? 190 : 76;
       const tileHeight = this.stage === 2 ? STREAM_PATTERN_HEIGHT : TILE_HEIGHT;
@@ -598,12 +611,14 @@ const HoneyBeeGame = (() => {
       this.advanceShots(dt);
       this.resolveKills();
       if (!this.victory) this.advanceHazards(dt);
+      const remaining = this.bossProtection - dt;
+      this.bossProtection = remaining > 1e-9 ? remaining : 0;
     }
   }
 
   return {
     Game, PILOTS, WIDTH, HEIGHT, TOP, BOTTOM, TILE_HEIGHT, PLAYER_SIZE, PLAYER_RADIUS, START_LIFE, BULLET_LIMIT,
-    FLOWER_GUARD, HORNET_QUEEN, BOSS_BLAST_DURATION, STREAM_TILE_HEIGHT, STREAM_PATTERN_HEIGHT,
+    FLOWER_GUARD, HORNET_QUEEN, BOSS_BLAST_DURATION, BOSS_EVENT_PROTECTION_SECONDS, STREAM_TILE_HEIGHT, STREAM_PATTERN_HEIGHT,
   };
 })();
 

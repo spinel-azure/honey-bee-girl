@@ -329,6 +329,18 @@ const HoneyBeeRenderer = (() => {
       ctx.fillText(text, WIDTH / 2, y);
     }
 
+    function drawEventBarrier(x, y, radius) {
+      ctx.save();
+      ctx.lineWidth = 2;
+      ctx.fillStyle = '#96dbff12';
+      ctx.strokeStyle = '#c0ecffae';
+      ctx.beginPath();
+      ctx.arc(Math.round(x), Math.round(y), radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
     function renderBackground(scroll) {
       const offset = Math.floor(scroll);
       if (offset === previousBackground) return;
@@ -409,6 +421,10 @@ const HoneyBeeRenderer = (() => {
           if (playerSample) playerSample.drawMs = performance.now() - before;
         }
       }
+      if (game.bossProtection > 0) {
+        drawEventBarrier(player.x, player.y, 49);
+        if (game.boss) drawEventBarrier(game.boss.x, game.boss.y, game.boss.radius + 13);
+      }
       for (const bullet of game.bullets) {
         const image = bulletSprite(bullet);
         sprite(image, bullet.x, bullet.y, image.width);
@@ -451,6 +467,7 @@ const HoneyBeeRenderer = (() => {
         announcement('SPECIAL BONUS', HEIGHT / 2 + 30, '#ffdf8b', 28);
         announcement('50,000pts', HEIGHT / 2 + 68, '#fff4d0', 25);
       }
+      if (game.bossProtection > 0) announcement(game.bossProtection > 1 + 1e-9 ? 'READY!' : 'GO!', HEIGHT / 2, '#d7f4ff');
       if (introText) {
         if (debugRun) announcement('DEBUG MODE', HEIGHT / 2 - 127, '#ffcf56', 22);
         announcement(stream ? 'STAGE02' : 'STAGE01', HEIGHT / 2 - 94, '#ffdf8b', 22);
