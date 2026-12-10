@@ -133,6 +133,39 @@ canvas, img, .meter, .honey-portrait { image-rendering: pixelated; }
 .life-meter .fill { top: 54%; left: 20%; right: 12%; bottom: 17%; }
 #life-count { position: absolute; inset: 57% 0 0 6%; text-align: center; font-size: 2.55cqw; }
 
+/* v1.1 frame and fill share a canvas. Reveal the fill without stretching its texture. */
+.has-debug-hp-bars .life-meter {
+  height: auto;
+  aspect-ratio: 616 / 145;
+  background-image: url("../assets/images/hp-bars/player_frame.png");
+}
+.has-debug-hp-bars .boss-meter {
+  height: auto;
+  aspect-ratio: 606 / 150;
+  background-image: url("../assets/images/hp-bars/boss_frame.png");
+}
+.has-debug-hp-bars .meter .fill {
+  inset: 0;
+  transform: none;
+  background: var(--hp-art) center / 100% 100% no-repeat;
+  clip-path: inset(0 calc((var(--hp-empty) - var(--hp-span) * var(--health, 1)) / var(--hp-width) * 100%) 0 0);
+}
+.has-debug-hp-bars .life-meter .fill {
+  --hp-art: url("../assets/images/hp-bars/player_fill.png");
+  --hp-width: 616;
+  --hp-empty: 485;
+  --hp-span: 398;
+}
+.has-debug-hp-bars .boss-meter .fill {
+  --hp-art: url("../assets/images/hp-bars/boss_fill.png");
+  --hp-width: 606;
+  --hp-empty: 508;
+  --hp-span: 421;
+}
+.has-debug-hp-bars #boss-hud.is-enraged .fill {
+  filter: sepia(1) saturate(3.6) hue-rotate(-22deg);
+}
+
 .pause, .touch {
   position: absolute;
   color: #fff8da;

@@ -131,6 +131,16 @@ async function mountHoneyBeeGirl() {
   let highlightedStage, stageRequest;
   const debugFps = byId('debug-fps');
   let debugRun = false;
+  let debugHealthBars;
+  function loadDebugHealthBars() {
+    return debugHealthBars ??= Promise.all(
+      ['player_frame', 'player_fill', 'boss_frame', 'boss_fill'].map(name => {
+        const image = new Image();
+        image.src = './assets/images/hp-bars/' + name + '.png';
+        return image.decode();
+      }),
+    ).then(() => true, () => false);
+  }
   const flightMeter = createFlightMeter(debugFps);
   function pilotArt() {
     return renderedPilot ? 'RENDERED' : wantsRenderedPilot ? 'PIXEL / FALLBACK' : 'PIXEL';
@@ -140,6 +150,9 @@ async function mountHoneyBeeGirl() {
     onAccess() {
       if (wantsRenderedPilot) render.loadRenderedPilots();
       debugRun = true;
+      loadDebugHealthBars().then(ready => {
+        if (debugRun && ready) hud.classList.add('has-debug-hp-bars');
+      });
       screen = 'stage-select';
       title.hidden = overlay.hidden = hiveTrigger.hidden = true;
       stageSelect.hidden = false;
@@ -259,6 +272,7 @@ async function mountHoneyBeeGirl() {
     stageRequest = null;
     if (debugRun) game = new Game();
     debugRun = false;
+    hud.classList.remove('has-debug-hp-bars');
     renderedPilot = null;
     debugFps.hidden = true;
     flightMeter.reset();
