@@ -110,6 +110,7 @@ canvas, img, .meter, .honey-portrait { image-rendering: pixelated; }
   background-image: url("../assets/images/avif/boss_hp_bar.avif");
   --gauge: #f183d4, #a7349f;
 }
+#boss-hud.is-enraged .boss-meter { --gauge: #ffbd4f, #e24035; }
 
 .life-meter {
   left: -1.7cqw;

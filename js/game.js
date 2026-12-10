@@ -15,6 +15,7 @@ const HoneyBeeGame = (() => {
   const FLOWER_GUARD = 2;
   const HORNET_QUEEN = 3;
   const QUEEN_SCATTER_SECONDS = .82;
+  const BOSS_ENRAGE_THRESHOLD = .45;
   const QUEEN_TURN_FRAME_SECONDS = .07;
   const QUEEN_RETREAT_START = QUEEN_TURN_FRAME_SECONDS * 6;
   const BOSS_CLEAR_DELAY_MS = 5000;
@@ -48,6 +49,10 @@ const HoneyBeeGame = (() => {
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const random = (min, max) => min + Math.random() * (max - min);
+
+  function isBossEnraged(enemy) {
+    return enemy.kind >= FLOWER_GUARD && enemy.hp > 0 && enemy.hp < enemy.maxHp * BOSS_ENRAGE_THRESHOLD;
+  }
 
   function overlaps(a, b, radius) {
     return (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < radius ** 2;
@@ -220,7 +225,7 @@ const HoneyBeeGame = (() => {
       } else {
         this.sounds.add('boss-shot');
         const queen = enemy.kind === HORNET_QUEEN;
-        const hard = enemy.hp < enemy.maxHp * .45;
+        const hard = isBossEnraged(enemy);
         const count = (hard ? 24 : 18) + (queen ? 4 : 0);
         for (let i = 0; i < count; i++) {
           this.enemyBullet(x, y + 20, i * TAU / count + enemy.turn, hard ? 170 : 135, 7, hard ? '#f4589c' : '#bd72f4');
@@ -244,7 +249,7 @@ const HoneyBeeGame = (() => {
         enemy.fire += 1.22;
       } else if (kind === FLOWER_GUARD) {
         this.sounds.add('boss-shot');
-        const hard = enemy.hp < enemy.maxHp * .45;
+        const hard = isBossEnraged(enemy);
         const count = hard ? 24 : 19;
         // Each pulse expands from the same center; the next wave uses a different phase.
         for (let i = 0; i < count; i++) {
@@ -255,7 +260,7 @@ const HoneyBeeGame = (() => {
         enemy.fire += hard ? .52 : .72;
       } else {
         this.sounds.add('boss-shot');
-        const hard = enemy.hp < enemy.maxHp * .45;
+        const hard = isBossEnraged(enemy);
         const gap = ACE_GAPS[enemy.turn++ % ACE_GAPS.length];
         for (let i = 0; i < 8; i++) {
           if (i === gap) continue;
@@ -686,7 +691,7 @@ const HoneyBeeGame = (() => {
 
   return {
     Game, PILOTS, WIDTH, HEIGHT, TOP, BOTTOM, TILE_HEIGHT, PLAYER_SIZE, PLAYER_RADIUS, START_LIFE, BULLET_LIMIT,
-    FLOWER_GUARD, HORNET_QUEEN, BOSS_BLAST_DURATION, BOSS_EVENT_PROTECTION_SECONDS, STREAM_TILE_HEIGHT, STREAM_PATTERN_HEIGHT, STREAM_BRIDGE_ORIGINS, DIVE_WINDOW, QUEEN_TURN_FRAME_SECONDS, QUEEN_RETREAT_START,
+    FLOWER_GUARD, HORNET_QUEEN, BOSS_BLAST_DURATION, BOSS_EVENT_PROTECTION_SECONDS, STREAM_TILE_HEIGHT, STREAM_PATTERN_HEIGHT, STREAM_BRIDGE_ORIGINS, DIVE_WINDOW, QUEEN_TURN_FRAME_SECONDS, QUEEN_RETREAT_START, isBossEnraged,
   };
 })();
 

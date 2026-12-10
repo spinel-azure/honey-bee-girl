@@ -1,7 +1,7 @@
 function createHoneyBeeAudio() {
   const stageTrack = './assets/bgm/garden_dash.mp3';
   const streamTrack = './assets/bgm/forest_stream_adventure.mp3';
-  const queenTrack = './assets/bgm/hornet_queen.mp3';
+  const bossTrack = './assets/bgm/hornet_queen.mp3';
   const music = new Audio(stageTrack);
   music.loop = true;
   const clearTrack = './assets/bgm/stage_clear_01.mp3';
@@ -108,14 +108,18 @@ function createHoneyBeeAudio() {
   }));
 
   const alarm = effects.get('boss-warning');
-  function finishQueenIntro(stage = 1) {
+  const roadTrack = stage => stage === 2 ? streamTrack : stageTrack;
+  function switchBattleTrack(track) {
+    if (music.getAttribute("src") !== track) music.src = track;
+    setMusicLevel();
+    resumeMusic();
+  }
+  function finishQueenIntro() {
     if (!queenIntro || !musicWanted) return;
     pauseIntroAlarm();
     dialogueSilent = false;
     queenIntro = false;
-    if (stage === 1) music.src = queenTrack;
-    setMusicLevel();
-    resumeMusic();
+    switchBattleTrack(bossTrack);
   }
 
   function pauseIntroAlarm() {
@@ -282,6 +286,8 @@ function createHoneyBeeAudio() {
       music.pause();
     },
     finishQueenIntro,
+    playBossTrack() { switchBattleTrack(bossTrack); },
+    playRoadTrack(stage) { switchBattleTrack(roadTrack(stage)); },
     cancelQueenIntro() {
       pauseIntroAlarm();
       queenIntro = dialogueSilent = false;
@@ -316,7 +322,7 @@ function createHoneyBeeAudio() {
         alarm.pause();
         lastGem = -Infinity;
         setMusicLevel();
-        const track = stage === 2 ? streamTrack : stageTrack;
+        const track = roadTrack(stage);
         if (music.getAttribute('src') !== track) music.src = track;
         else music.currentTime = 0;
       }

@@ -1,5 +1,5 @@
 async function mountHoneyBeeGirl() {
-  const { Game, HORNET_QUEEN } = HoneyBeeGame;
+  const { Game, HORNET_QUEEN, isBossEnraged } = HoneyBeeGame;
   const { createRenderer } = HoneyBeeRenderer;
   const gamepad = createHoneyBeeGamepad();
   const audio = createHoneyBeeAudio();
@@ -217,6 +217,7 @@ async function mountHoneyBeeGirl() {
       }
       else setHealth(bossHp, 0);
     }
+    bossHud.classList.toggle('is-enraged', Boolean(activeBoss && isBossEnraged(activeBoss)));
     const timer = byId('queen-time');
     timer.hidden = game.stage !== 1 || activeBoss?.kind !== HORNET_QUEEN;
     if (!timer.hidden) setText(timer, 'TIME BONUS ' + Math.max(0, 30 - game.queenElapsedTicks()/60).toFixed(1));
@@ -325,7 +326,7 @@ async function mountHoneyBeeGirl() {
     }
     else {
       if (!skipped) game.protectBossEntrance();
-      audio.finishQueenIntro(game.stage);
+      audio.finishQueenIntro();
     }
   }
 
@@ -799,6 +800,8 @@ async function mountHoneyBeeGirl() {
         accumulator -= STEP;
       }
 
+      if (game.sounds.has('boss-warning') && game.boss?.kind !== HORNET_QUEEN) audio.playBossTrack();
+      else if (game.sounds.has('boss-defeat') && !game.victory) audio.playRoadTrack(game.stage);
       audio.play(game.sounds);
       game.sounds.clear();
       if (game.outcome) finish();

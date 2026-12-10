@@ -22,6 +22,8 @@ const HoneyBeeRenderer = (() => {
     [151, 526, 241, 455], [636, 528, 257, 453], [1119, 528, 289, 453],
   ];
   const QUEEN_SCALE = .258;
+  const QUEEN_HOVER_FRAME_SECONDS = .057;
+  const QUEEN_REAR_FLAP_FRAME_SECONDS = .052;
   // The turning sheet spaces poses unevenly. Each crop uses the same head/body axis.
   const QUEEN_RETREAT_CELLS = [[36, 335, 173], [413, 646, 502], [706, 1008, 856],
     [1040, 1404, 1224], [1404, 1767, 1594], [1793, 2106, 1938]];
@@ -274,9 +276,9 @@ const HoneyBeeRenderer = (() => {
     }
 
     function drawQueen(enemy, retreatTime = null) {
-      const frame = retreatTime === null ? Math.floor(enemy.age / .11) % 6 : retreatTime < QUEEN_RETREAT_START
+      const frame = retreatTime === null ? Math.floor(enemy.age / QUEEN_HOVER_FRAME_SECONDS) % 6 : retreatTime < QUEEN_RETREAT_START
         ? Math.min(5, Math.floor(retreatTime / QUEEN_TURN_FRAME_SECONDS))
-        : 3 + Math.floor((retreatTime - QUEEN_RETREAT_START) / .09) % 3;
+        : 3 + Math.floor((retreatTime - QUEEN_RETREAT_START) / QUEEN_REAR_FLAP_FRAME_SECONDS) % 3;
       const image = (retreatTime === null ? queenFrames : queenRetreatFrames)[frame];
       const x = Math.round(enemy.x - enemy.size / 2);
       const y = Math.round(enemy.y - enemy.size / 2);
