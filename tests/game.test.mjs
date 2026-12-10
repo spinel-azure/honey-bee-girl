@@ -18,6 +18,9 @@ test('gem drops scatter, home in, score once and settle before the clear tally',
       assert.equal(game.outcome, null);
       game.beginQueenEscape();
       game.beginQueenEscape();
+      tick(game, 8);
+      assert.equal(game.gems.length, 0);
+      tick(game, 1);
     }
     assert.equal(game.gems.length, count);
     assert.equal(Boolean(game.recovery), kind === FLOWER_GUARD);
@@ -260,6 +263,7 @@ test('Hornet Queen crosses the middle of her figure eight and stage clear waits 
   assert.equal(game.bossBlasts.length, 0);
   game.beginQueenEscape();
   const finalTime = game.elapsed;
+  tick(game, 9);
   const drops = game.gems.length; // Includes uncollected Flower Guard gems.
   const beforeCollection = game.score;
   tick(game, 12);

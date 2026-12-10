@@ -1,5 +1,5 @@
 const HoneyBeeRenderer = (() => {
-  const { WIDTH, HEIGHT, TILE_HEIGHT, PLAYER_SIZE, PLAYER_RADIUS, HORNET_QUEEN, BOSS_BLAST_DURATION, DIVE_WINDOW } = HoneyBeeGame;
+  const { WIDTH, HEIGHT, TILE_HEIGHT, PLAYER_SIZE, PLAYER_RADIUS, HORNET_QUEEN, BOSS_BLAST_DURATION, DIVE_WINDOW, QUEEN_TURN_FRAME_SECONDS, QUEEN_RETREAT_START } = HoneyBeeGame;
   const art = './assets/images/avif/';
   const GEM_DISPLAY_SIZE = 18 * 1.25;
 
@@ -21,14 +21,10 @@ const HoneyBeeRenderer = (() => {
     [126, 13, 286, 452], [615, 15, 288, 455], [1128, 14, 253, 455],
     [151, 526, 241, 455], [636, 528, 257, 453], [1119, 528, 289, 453],
   ];
-  const QUEEN = [
-    { source: [38, 34, 328, 521] },
-    { source: [381, 30, 355, 479], masks: [[709, 30, 27, 180]] },
-    { source: [709, 25, 411, 462], masks: [[709, 210, 27, 277], [1095, 216, 25, 271]] },
-    { source: [1095, 32, 351, 480], masks: [[1095, 32, 25, 183]] },
-    { source: [1459, 45, 327, 499] },
-    { source: [1815, 46, 317, 514] },
-  ];
+  const QUEEN_SCALE = .258;
+  // The turning sheet spaces poses unevenly. Each crop uses the same head/body axis.
+  const QUEEN_RETREAT_CELLS = [[36, 335, 173], [413, 646, 502], [706, 1008, 856],
+    [1040, 1404, 1224], [1404, 1767, 1594], [1793, 2106, 1938]];
   const BLAST = [
     [323, 478, 71, 72], [399, 464, 122, 98], [2, 567, 150, 104],
     [157, 562, 167, 109], [334, 571, 137, 103], [478, 581, 142, 87],
@@ -49,19 +45,13 @@ const HoneyBeeRenderer = (() => {
     });
   }
 
-  function rasterize(image, source, width, height, target = [0, 0, width, height], masks = []) {
+  function rasterize(image, source, width, height, target = [0, 0, width, height]) {
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(image, ...source, ...target);
-    // The edges of three adjacent queen poses share columns in the source sheet.
-    const scaleX = target[2] / source[2];
-    const scaleY = target[3] / source[3];
-    for (const [x, y, w, h] of masks) {
-      ctx.clearRect(target[0] + (x - source[0]) * scaleX, target[1] + (y - source[1]) * scaleY, w * scaleX, h * scaleY);
-    }
     return canvas;
   }
 
@@ -73,11 +63,12 @@ const HoneyBeeRenderer = (() => {
 
   async function createRenderer({ field, backdrop, titleHoney, bossPortrait, honeyPortrait, onAsset, bridgeEnabled = true, bridgeGuide = false }) {
     const load = name => loadImage(art + name).finally(onAsset);
-    const [pilotSheet, turnSheet, enemySheet, queenSheet, effectSheet, garden, blinkSheet, titleSheet, faceSheet, itemSheet, gemArt] = await Promise.all([
+    const [pilotSheet, turnSheet, enemySheet, queenSheet, queenRetreatSheet, effectSheet, garden, blinkSheet, titleSheet, faceSheet, itemSheet, gemArt] = await Promise.all([
       load('honey_bee_girl.avif'),
       load('honey_bee_girl_02.avif'),
       load('enemy_prototype.avif'),
-      load('hornet_queen_01.avif'),
+      load('hornet_queen_02.avif'),
+      load('hornet_queen_03.avif'),
       load('effects_01.avif'),
       load('background_01.avif'),
       load('honey_blink_01.avif'),
@@ -164,7 +155,13 @@ const HoneyBeeRenderer = (() => {
       });
       return stageTwoLoad;
     }
-    const queenFrames = QUEEN.map(({ source, masks }) => rasterize(queenSheet, source, 180, 180, centered(source, 180, .31, 9), masks));
+    const queenFrames = Array.from({ length: 6 }, (_, i) => {
+      const rect = [i * 362, 45, 362, 650];
+      return rasterize(queenSheet, rect, 180, 180, centered(rect, 180, QUEEN_SCALE, 6));
+    });
+    const queenRetreatFrames = QUEEN_RETREAT_CELLS.map(([left, right, axis]) => rasterize(queenRetreatSheet,
+      [left, 45, right - left, 650], 180, 180, [Math.round(90 + (left - axis) * QUEEN_SCALE),
+        6, Math.round((right - left) * QUEEN_SCALE), Math.round(650 * QUEEN_SCALE)]));
     function gridFrames(sheet, size) {
       const w = sheet.width / 3, h = sheet.height / 2;
       const scale = size / Math.max(w, h);
@@ -276,18 +273,22 @@ const HoneyBeeRenderer = (() => {
       ctx.drawImage(image, Math.round(x - size / 2), Math.round(y - size / 2), size, size);
     }
 
-    function drawQueen(enemy) {
-      const image = queenFrames[Math.floor(enemy.age / .11) % queenFrames.length];
+    function drawQueen(enemy, retreatTime = null) {
+      const frame = retreatTime === null ? Math.floor(enemy.age / .11) % 6 : retreatTime < QUEEN_RETREAT_START
+        ? Math.min(5, Math.floor(retreatTime / QUEEN_TURN_FRAME_SECONDS))
+        : 3 + Math.floor((retreatTime - QUEEN_RETREAT_START) / .09) % 3;
+      const image = (retreatTime === null ? queenFrames : queenRetreatFrames)[frame];
       const x = Math.round(enemy.x - enemy.size / 2);
       const y = Math.round(enemy.y - enemy.size / 2);
       ctx.drawImage(image, x, y);
 
-      const drift = Math.round(1.45 * Math.sin(enemy.age * 11 - .8) + .45 * Math.sin(enemy.age * 2.5));
+      if (retreatTime !== null || reducedMotion.matches) return;
+      const drift = Math.round(1.35 * Math.sin(enemy.age * 10 - .8));
       if (!drift) return;
       // Stretch the two halves around a moving center while keeping the torso edges anchored.
-      for (const [left, width, shift] of [[73, 5, Math.sign(drift)], [78, 24, drift], [102, 5, Math.sign(drift)]]) {
-        ctx.drawImage(image, left, 53, width, 13, x + left, y + 53, width, 13 + shift);
-        ctx.drawImage(image, left, 66, width, 13, x + left, y + 66 + shift, width, 13 - shift);
+      for (const [left, width, shift] of [[76, 4, Math.sign(drift)], [80, 20, drift], [100, 4, Math.sign(drift)]]) {
+        ctx.drawImage(image, left, 43, width, 10, x + left, y + 43, width, 10 + shift);
+        ctx.drawImage(image, left, 53, width, 10, x + left, y + 53 + shift, width, 10 - shift);
       }
     }
 
@@ -420,7 +421,7 @@ const HoneyBeeRenderer = (() => {
       const stream = game.stage === 2 && stageTwo;
       if (stream) stream.draw(ctx, game.scroll, game.environmentTime);
       else renderBackground(game.scroll);
-      const bridge = stream && stream.bridge;
+      const bridge = stream ? stream.bridge : null;
       const bridgePose = bridge?.visibleAt(game.streamDistance, game.bridgePasses) || null;
       const bridgeY = bridgePose?.y;
       let bridgeDrawMs = 0;
@@ -430,7 +431,7 @@ const HoneyBeeRenderer = (() => {
         bridge.drawBack(ctx, bridgeY, bridgePose.frame);
         if (playerSample) bridgeDrawMs = performance.now() - before;
       } else drawPickups(game, debugRun);
-      if (game.defeatedQueen) drawQueen(game.defeatedQueen);
+      if (game.defeatedQueen) drawQueen(game.defeatedQueen, game.escapeTime);
       if (stream && game.defeatedAce) {
         const time = game.aceRetreatTime || 0;
         const frame = time < .42 ? Math.min(5, Math.floor(time / .07)) : 3 + Math.floor((time - .42) * 18) % 3;

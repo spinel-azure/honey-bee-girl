@@ -15,6 +15,8 @@ const HoneyBeeGame = (() => {
   const FLOWER_GUARD = 2;
   const HORNET_QUEEN = 3;
   const QUEEN_SCATTER_SECONDS = .82;
+  const QUEEN_TURN_FRAME_SECONDS = .07;
+  const QUEEN_RETREAT_START = QUEEN_TURN_FRAME_SECONDS * 6;
   const BOSS_CLEAR_DELAY_MS = 5000;
   const BOSS_EVENT_PROTECTION_SECONDS = 2;
   const BOSS_BLAST_DURATION = .6;
@@ -100,6 +102,7 @@ const HoneyBeeGame = (() => {
       this.victory = false;
       this.defeatedQueen = null;
       this.escapeTime = null;
+      this.queenGemsReleased = false;
       this.gemHold = 0;
       this.wave = 0;
       this.shotTimer = 0;
@@ -544,6 +547,10 @@ const HoneyBeeGame = (() => {
       if (!this.defeatedQueen || this.escapeTime !== null) return;
       this.escapeTime = 0;
       this.escapeStartY = this.defeatedQueen.y;
+    }
+
+    releaseQueenGems() {
+      this.queenGemsReleased = true;
       this.dropGems(this.defeatedQueen);
       this.gemHold = this.bossClearDelayMs / 1000;
       for (const gem of this.gems) {
@@ -620,10 +627,10 @@ const HoneyBeeGame = (() => {
         if (this.escapeTime !== null) {
           const previous = this.escapeTime;
           this.escapeTime += dt;
-          if (previous < .43 && this.escapeTime >= .43) this.sounds.add('queen-escape');
+          if (previous < QUEEN_RETREAT_START && this.escapeTime >= QUEEN_RETREAT_START) this.sounds.add('queen-escape');
           if (this.defeatedQueen) {
-            this.defeatedQueen.age += dt;
-            this.defeatedQueen.y = this.escapeStartY - 1300 * Math.max(0, this.escapeTime - .43) ** 2;
+            if (!this.queenGemsReleased && this.escapeTime >= QUEEN_TURN_FRAME_SECONDS * 2) this.releaseQueenGems();
+            this.defeatedQueen.y = this.escapeStartY - 1300 * Math.max(0, this.escapeTime - QUEEN_RETREAT_START) ** 2;
             if (this.defeatedQueen.y < -this.defeatedQueen.size) this.defeatedQueen = null;
           }
         }
@@ -679,7 +686,7 @@ const HoneyBeeGame = (() => {
 
   return {
     Game, PILOTS, WIDTH, HEIGHT, TOP, BOTTOM, TILE_HEIGHT, PLAYER_SIZE, PLAYER_RADIUS, START_LIFE, BULLET_LIMIT,
-    FLOWER_GUARD, HORNET_QUEEN, BOSS_BLAST_DURATION, BOSS_EVENT_PROTECTION_SECONDS, STREAM_TILE_HEIGHT, STREAM_PATTERN_HEIGHT, STREAM_BRIDGE_ORIGINS, DIVE_WINDOW,
+    FLOWER_GUARD, HORNET_QUEEN, BOSS_BLAST_DURATION, BOSS_EVENT_PROTECTION_SECONDS, STREAM_TILE_HEIGHT, STREAM_PATTERN_HEIGHT, STREAM_BRIDGE_ORIGINS, DIVE_WINDOW, QUEEN_TURN_FRAME_SECONDS, QUEEN_RETREAT_START,
   };
 })();
 

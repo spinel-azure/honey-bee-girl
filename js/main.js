@@ -709,7 +709,7 @@ async function mountHoneyBeeGirl() {
   const loadingPaint = loadingIcon.querySelector('canvas').getContext('2d');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const loadStartedAt = performance.now();
-  const assetCount = 17; // 13 renderer images and 4 game-over images.
+  const assetCount = 18; // 14 renderer images and 4 game-over images.
   let loadedAssets = 0;
   let loadingFrame;
   let bumble;
