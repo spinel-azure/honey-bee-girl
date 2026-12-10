@@ -1,0 +1,175 @@
+{
+  "triangles": 4620,
+  "faces": 1650,
+  "bridge_width": 10,
+  "water_level_blender_z": 0,
+  "clear_envelope_blender": {
+    "x": [
+      -2.34,
+      2.34
+    ],
+    "y": [
+      -1.45,
+      1.45
+    ],
+    "z": [
+      0,
+      1.5
+    ]
+  },
+  "coordinates": "Blender (x,y,z) \u2192 GLB (x,z,-y); screen pixels from top left",
+  "image_size_px": [
+    768,
+    400
+  ],
+  "camera": {
+    "type": "orthographic",
+    "matrix": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.6256459355354309,
+        -0.7801071405410767,
+        -10.0
+      ],
+      [
+        0.0,
+        0.7801071405410767,
+        0.6256459355354309,
+        9.25
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "ortho_scale": 11.25
+  },
+  "markers": {
+    "Water_Level_Origin": {
+      "blender": [
+        0,
+        0,
+        0
+      ],
+      "gltf": [
+        0,
+        0,
+        0
+      ],
+      "png_px": [
+        384.0,
+        265.5
+      ]
+    },
+    "Pass_Left": {
+      "blender": [
+        -2.34,
+        0,
+        0.8
+      ],
+      "gltf": [
+        -2.34,
+        0.8,
+        0
+      ],
+      "png_px": [
+        224.26,
+        222.9
+      ]
+    },
+    "Pass_Right": {
+      "blender": [
+        2.34,
+        0,
+        0.8
+      ],
+      "gltf": [
+        2.34,
+        0.8,
+        0
+      ],
+      "png_px": [
+        543.74,
+        222.9
+      ]
+    },
+    "Pass_Entry_From_Near": {
+      "blender": [
+        0,
+        -1.45,
+        0.8
+      ],
+      "gltf": [
+        0,
+        0.8,
+        1.45
+      ],
+      "png_px": [
+        384.0,
+        284.83
+      ]
+    },
+    "Pass_Exit_To_Far": {
+      "blender": [
+        0,
+        1.45,
+        0.8
+      ],
+      "gltf": [
+        0,
+        0.8,
+        -1.45
+      ],
+      "png_px": [
+        384.0,
+        160.97
+      ]
+    },
+    "Pass_Center": {
+      "blender": [
+        0,
+        0,
+        0.8
+      ],
+      "gltf": [
+        0,
+        0.8,
+        0
+      ],
+      "png_px": [
+        384.0,
+        222.9
+      ]
+    },
+    "Pass_Height_Limit": {
+      "blender": [
+        0,
+        0,
+        1.5
+      ],
+      "gltf": [
+        0,
+        1.5,
+        0
+      ],
+      "png_px": [
+        384.0,
+        185.62
+      ]
+    }
+  },
+  "mesh_names": [
+    "Bridge_Upper_Deck",
+    "Bridge_Railings",
+    "Bridge_Piers",
+    "Bridge_Ironwork"
+  ]
+}

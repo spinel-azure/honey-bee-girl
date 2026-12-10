@@ -71,7 +71,7 @@ const HoneyBeeRenderer = (() => {
     return [Math.round((size - width) / 2), top ?? Math.round((size - height) / 2), width, height];
   }
 
-  async function createRenderer({ field, backdrop, titleHoney, bossPortrait, honeyPortrait, onAsset }) {
+  async function createRenderer({ field, backdrop, titleHoney, bossPortrait, honeyPortrait, onAsset, bridgeEnabled = true, bridgeGuide = false }) {
     const load = name => loadImage(art + name).finally(onAsset);
     const [pilotSheet, turnSheet, enemySheet, queenSheet, effectSheet, garden, blinkSheet, titleSheet, faceSheet, itemSheet, gemArt] = await Promise.all([
       load('honey_bee_girl.avif'),
@@ -118,13 +118,26 @@ const HoneyBeeRenderer = (() => {
     const playerFrames = FLIGHT.map(({ source, target }) => rasterize(pilotSheet, source, PLAYER_SIZE, PLAYER_SIZE, target));
     const enemies = ENEMIES.map(({ source, target, size }) => rasterize(enemySheet, source, size, size, target));
     let stageTwo, stageTwoLoad;
+    async function loadStreamBridge() {
+      if (!bridgeEnabled) return null;
+      try {
+        const folder = './assets/stage02/';
+        const [back, deck] = await Promise.all([loadImage(folder + 'bridge_back_piers.png'),
+          loadImage(folder + 'bridge_front_deck.png')]);
+        return createStreamBridge(back, deck);
+      } catch (error) {
+        console.warn('Stage 2 bridge unavailable', error);
+        return null;
+      }
+    }
     function loadStageTwo() {
       stageTwoLoad ??= Promise.all([
         loadImage(art + 'stage2_forest_stream_loop.webp'),
         loadImage(art + 'stage2_forest_trees_overlay.avif'),
         loadImage(art + 'stage2_enemy_01.avif'),
         loadImage(art + 'dragonfly_ace.avif'),
-      ]).then(([tile, trees, streamSheet, aceSheet]) => {
+        loadStreamBridge(),
+      ]).then(([tile, trees, streamSheet, aceSheet, bridge]) => {
         const streamEnemies = [[39, 377, 313, 295], [389, 270, 459, 429], [864, 150, 796, 595]]
           .map((rect, i) => {
             const size = ENEMIES[i].size;
@@ -134,7 +147,7 @@ const HoneyBeeRenderer = (() => {
           const rect = [362 * i, 84, 362, 572];
           return rasterize(aceSheet, rect, 190, 190, centered(rect, 190, 184 / rect[3]));
         });
-        stageTwo = { streamEnemies, aceFrames, draw: createStreamLandscape(tile, trees),
+        stageTwo = { streamEnemies, aceFrames, bridge, draw: createStreamLandscape(tile, trees),
           aceFace: rasterize(aceSheet, [61, 81, 238, 238], 240, 240) };
         return true;
       }).catch(error => {
@@ -348,12 +361,7 @@ const HoneyBeeRenderer = (() => {
       backdrop.style.transform = 'translate3d(0,' + ((offset - TILE_HEIGHT) / backdrop.height * 100) + '%,0)';
     }
 
-    function battle(game, { slow, animationTime, introText, turnFrame, turnRemaining, debugRun = false, renderedPilot = null, playerSample }) {
-      drawBlink(animationTime, game.characterId);
-      ctx.clearRect(0, 0, WIDTH, HEIGHT);
-      const stream = game.stage === 2 && stageTwo;
-      if (stream) stream.draw(ctx, game.scroll, game.environmentTime);
-      else renderBackground(game.scroll);
+    function drawPickups(game, debugRun) {
       if (debugRun) {
         const still = reducedMotion.matches;
         for (const gem of game.gems) liveGemDraw(ctx, gem, still);
@@ -380,9 +388,9 @@ const HoneyBeeRenderer = (() => {
         ctx.drawImage(items[Math.floor(age * 8) % 6], -27, -27);
         ctx.restore();
       }
+    }
 
-      if (game.defeatedQueen) drawQueen(game.defeatedQueen);
-      drawShots(ctx, game);
+    function drawEnemies(game, stream) {
       for (const enemy of game.enemies) {
         if (stream) {
           const image = enemy.kind === HORNET_QUEEN ? stream.aceFrames[Math.floor(enemy.age * 15) % 6] : stream.streamEnemies[enemy.kind];
@@ -396,6 +404,27 @@ const HoneyBeeRenderer = (() => {
           ctx.fillRect(enemy.x - 22, enemy.y + 49, 44 * enemy.hp / enemy.maxHp, 5);
         }
       }
+    }
+
+    function battle(game, { slow, animationTime, introText, turnFrame, turnRemaining, debugRun = false, renderedPilot = null, playerSample }) {
+      drawBlink(animationTime, game.characterId);
+      ctx.clearRect(0, 0, WIDTH, HEIGHT);
+      const stream = game.stage === 2 && stageTwo;
+      if (stream) stream.draw(ctx, game.scroll, game.environmentTime);
+      else renderBackground(game.scroll);
+      const bridge = stream && stream.bridge;
+      const bridgeY = bridge ? bridge.visibleAt(game.streamDistance) : null;
+      const bridgeVisible = bridgeY !== null;
+      let bridgeDrawMs = 0;
+      if (playerSample) playerSample.bridge = null;
+      if (bridgeVisible) {
+        const before = playerSample ? performance.now() : 0;
+        bridge.drawBack(ctx, bridgeY);
+        if (playerSample) bridgeDrawMs = performance.now() - before;
+      } else drawPickups(game, debugRun);
+      if (game.defeatedQueen) drawQueen(game.defeatedQueen);
+      drawShots(ctx, game);
+      if (!bridgeVisible) drawEnemies(game, stream);
       const { player } = game;
       if (playerSample) playerSample.drawMs = null;
       if (Math.floor(player.invincible * 14) % 2 === 0) {
@@ -421,6 +450,16 @@ const HoneyBeeRenderer = (() => {
           if (playerSample) playerSample.drawMs = performance.now() - before;
         }
       }
+      if (bridgeVisible) {
+        const before = playerSample ? performance.now() : 0;
+        bridge.drawFront(ctx, bridgeY);
+        if (playerSample) playerSample.bridge = { y: bridgeY, scale: bridge.scale,
+          ms: bridgeDrawMs + performance.now() - before };
+        // Keep pickups and collision hazards legible against the bridge.
+        drawPickups(game, debugRun);
+        drawEnemies(game, stream);
+        if (debugRun && bridgeGuide) bridge.guide(ctx, bridgeY);
+      }
       if (game.bossProtection > 0) {
         drawEventBarrier(player.x, player.y, 49);
         if (game.boss) drawEventBarrier(game.boss.x, game.boss.y, game.boss.radius + 13);
@@ -444,7 +483,7 @@ const HoneyBeeRenderer = (() => {
         ctx.fillStyle = 'rgba(255,229,115,' + game.flash * .9 + ')';
         ctx.fillRect(0, 0, WIDTH, HEIGHT);
       }
-      if (slow && !game.outcome) {
+      if (!game.outcome && (slow || (bridgeVisible && bridge.covers(player.x, player.y, bridgeY)))) {
         ctx.beginPath();
         ctx.arc(player.x, player.y, PLAYER_RADIUS, 0, Math.PI * 2);
         ctx.strokeStyle = '#ed3552';

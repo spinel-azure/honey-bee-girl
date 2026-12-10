@@ -750,7 +750,8 @@ async function mountHoneyBeeGirl() {
       const art = introSteps ? 'PIXEL / INTRO' : pilotArt();
       flightMeter.sample(now, delta, inBattle ? game : null, art,
         inBattle ? render.flightCacheBytes(game, renderedPilot) : 0,
-        screen === 'play' ? playerSample.drawMs : null, screen === 'play' && !introSteps);
+        screen === 'play' ? playerSample.drawMs : null, screen === 'play' && !introSteps,
+        screen === 'play' ? playerSample.bridge : null);
     }
     const wasPlaying = screen === 'play';
     const pad = gamepad.poll(document.hasFocus());
@@ -820,7 +821,8 @@ async function mountHoneyBeeGirl() {
   loadingFrame = requestAnimationFrame(frame);
   try {
     render = await createRenderer({ field: canvas, backdrop, titleHoney, bossPortrait: byId('boss-portrait'),
-      honeyPortrait: byId('honey-portrait'), onAsset: countAsset });
+      honeyPortrait: byId('honey-portrait'), onAsset: countAsset,
+      bridgeEnabled: params.get('bridge') !== 'off', bridgeGuide: params.has('bridgeGuide') });
     defeatScene = await createGameOverScene(defeatCanvas, countAsset);
     render.title(0);
     await splashDone;
@@ -855,7 +857,7 @@ function createFlightMeter(element) {
     return { totalMs, mean: totalMs / sorted.length, maximum: sorted[sorted.length - 1],
       p95: sorted[Math.ceil(sorted.length * .95) - 1] };
   }
-  function sample(now, delta, game, art, bytes, drawMs, active) {
+  function sample(now, delta, game, art, bytes, drawMs, active, bridge) {
     if (active && recording && delta > 0) {
       runTimes.push(delta * 1000);
       if (drawMs !== null) { drawTotal += drawMs; drawCount++; }
@@ -876,7 +878,8 @@ function createFlightMeter(element) {
       fps,
       'FRAME AVG ' + mean.toFixed(1) + ' / MAX ' + maximum.toFixed(1) + ' / P95 ' + p95.toFixed(1) + ' ms',
       'PLAYER ' + (drawMs === null ? '--' : drawMs.toFixed(2) + ' ms') + ' / CACHE ' + (bytes / 1024).toFixed(1) + ' KiB',
-      'BULLETS ' + game.bullets.length + ' / GEMS ' + game.gems.length
+      'BULLETS ' + game.bullets.length + ' / GEMS ' + game.gems.length,
+      ...(bridge ? ['BRIDGE Y ' + bridge.y + ' / x' + bridge.scale.toFixed(3) + ' / ' + bridge.ms.toFixed(2) + ' ms'] : [])
     ].join('\n') : 'DEBUG / ' + fps;
   }
   function finish(game, art, bytes) {

@@ -67,6 +67,7 @@ const HoneyBeeGame = (() => {
       this.outcome = null;
       this.elapsed = 0;
       this.scroll = 0;
+      this.streamDistance = 0;
       this.environmentTime = 0;
       this.score = 0;
       this.killChain = { count: 0, points: 0, expires: -1 };
@@ -584,6 +585,7 @@ const HoneyBeeGame = (() => {
       const speed = this.stage === 2 ? (finalBoss ? ACE_STREAM_SPEED : STREAM_SPEED) : finalBoss ? 190 : 76;
       const tileHeight = this.stage === 2 ? STREAM_PATTERN_HEIGHT : TILE_HEIGHT;
       this.scroll = (this.scroll + speed * dt) % tileHeight;
+      if (this.stage === 2) this.streamDistance += speed * dt;
       this.player.invincible = Math.max(0, this.player.invincible - dt);
       this.moveWithInput(dt, input);
       if (this.gems.length) this.advanceGems(dt);

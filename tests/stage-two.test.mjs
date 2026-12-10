@@ -16,10 +16,12 @@ test('forest scroll wraps with the tree pattern and accelerates for the ace', ()
   const before = game.scroll;
   game.update(step, { slow: true });
   assert.equal(game.scroll - before, 300 * step);
+  assert.ok(Math.abs(game.streamDistance - (76 + 300) * step) < 1e-9);
   game.reset(1);
   assert.equal(game.stage, 2);
   assert.equal(game.characterId, 1);
   assert.equal(game.environmentTime, 0);
+  assert.equal(game.streamDistance, 0);
   assert.equal(game.scroll, 0);
 });
 
