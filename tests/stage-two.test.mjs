@@ -39,7 +39,7 @@ test('ripple guard fires an expanding ring and drops the usual recovery', () => 
   assert.equal(game.gems.length, 30);
 });
 
-test('ace fires weaving lanes and can clear without a queen event', () => {
+test('ace turns, releases gems once at the first rear pose and then clears', () => {
   const game = new Game({ stage: 2 });
   const ace = game.boss = game.spawn(HORNET_QUEEN, 270, 192);
   game.shootEnemy(ace);
@@ -54,10 +54,19 @@ test('ace fires weaving lanes and can clear without a queen event', () => {
   game.resolveKills();
   assert.ok(game.victory);
   assert.equal(game.defeatedQueen, null);
-  assert.equal(game.gems.length, 100);
-  game.gems.length = 0;
+  assert.equal(game.gems.length, 0);
   const scroll = game.scroll;
-  for (let i = 0; i < 45; i++) game.update(step);
+  game.update(step);
+  assert.equal(game.aceRetreatTime, null);
+  game.beginAceEscape();
+  for (let i = 0; i < 12; i++) game.update(step);
+  assert.equal(game.gems.length, 0);
+  game.update(step);
+  assert.equal(game.gems.length, 100);
+  game.beginAceEscape();
+  game.gems.length = 0;
+  for (let i = 0; i < 150; i++) game.update(step);
+  assert.equal(game.gems.length, 0);
   assert.equal(game.outcome, 'clear');
   assert.equal(game.scroll, scroll);
   assert.ok(game.environmentTime > 0);
@@ -95,4 +104,36 @@ test('both pilots can follow the moving ace gap at slow speed, even in the final
     }
     assert.equal(game.hp, game.pilot.maxHp);
   }
+});
+
+test('each bridge has its own dive window and can deal damage only once', () => {
+  const game = new Game({ stage: 2 });
+  game.streamDistance = 835;
+  game.advanceBridges(step);
+  assert.equal(game.bridgePasses[0].state, "warning");
+  game.dive();
+  for (let i = 0; i < 30; i++) game.advanceBridges(step);
+  assert.equal(game.diveAmount, 1);
+  game.streamDistance = 1080;
+  game.advanceBridges(step);
+  assert.equal(game.bridgePasses[0].state, "done");
+  assert.equal(game.hp, game.pilot.maxHp);
+  game.streamDistance = 2200;
+  game.advanceBridges(step);
+  assert.equal(game.bridgePasses[1].state, "warning");
+  for (let i = 0; i < 110; i++) game.advanceBridges(step);
+  game.dive();
+  assert.equal(game.bridgePasses[1].state, "missed");
+  game.streamDistance = 2220;
+  game.advanceBridges(step);
+  assert.equal(game.hp, game.pilot.maxHp - 1);
+  game.player.invincible = 0;
+  game.advanceBridges(step);
+  assert.equal(game.hp, game.pilot.maxHp - 1);
+  assert.ok(game.bridgePasses[1].farStart === null);
+  game.streamDistance = 2350;
+  game.advanceBridges(step);
+  assert.equal(game.bridgePasses[1].farStart, 2350);
+  game.reset();
+  assert.ok(game.bridgePasses.every(bridge => bridge.state === "waiting"));
 });

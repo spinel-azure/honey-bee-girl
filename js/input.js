@@ -17,7 +17,7 @@ const bindHoneyBeeInput = (() => {
     });
   }
 
-  return function bindInput({ canvas, field, slowButton, bombButton, pauseButton, canPlay, getPilot = () => HoneyBeeGame.PILOTS[0], onMove, onPauseKey, onAutoPause, onBomb }) {
+  return function bindInput({ canvas, field, slowButton, bombButton, diveButton, pauseButton, canPlay, getPilot = () => HoneyBeeGame.PILOTS[0], onMove, onPauseKey, onAutoPause, onBomb, onDive }) {
     const keys = new Set();
     let drag = null;
     let touchSlow = false;
@@ -53,6 +53,7 @@ const bindHoneyBeeInput = (() => {
         if (!event.repeat) keys.add(key);
       }
       if (key === 'x' && !event.repeat) onBomb();
+      if (key === 'c' && !event.repeat) onDive?.();
     });
     window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
     window.addEventListener('blur', onAutoPause);
@@ -102,6 +103,7 @@ const bindHoneyBeeInput = (() => {
       if (canPlay()) setTouchSlow(!touchSlow);
     });
     bindPlayButton(bombButton, onBomb);
+    if (diveButton) bindPlayButton(diveButton, onDive);
     bindPlayButton(pauseButton, onPauseKey);
 
     return {

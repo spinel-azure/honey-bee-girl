@@ -1,5 +1,5 @@
 const HoneyBeeRenderer = (() => {
-  const { WIDTH, HEIGHT, TILE_HEIGHT, PLAYER_SIZE, PLAYER_RADIUS, HORNET_QUEEN, BOSS_BLAST_DURATION } = HoneyBeeGame;
+  const { WIDTH, HEIGHT, TILE_HEIGHT, PLAYER_SIZE, PLAYER_RADIUS, HORNET_QUEEN, BOSS_BLAST_DURATION, DIVE_WINDOW } = HoneyBeeGame;
   const art = './assets/images/avif/';
   const GEM_DISPLAY_SIZE = 18 * 1.25;
 
@@ -124,7 +124,9 @@ const HoneyBeeRenderer = (() => {
         const folder = './assets/stage02/';
         const [back, deck] = await Promise.all([loadImage(folder + 'bridge_back_piers.png'),
           loadImage(folder + 'bridge_front_deck.png')]);
-        return createStreamBridge(back, deck);
+        const views = await Promise.all([loadImage(folder + 'bridge_pier_views.png'),
+          loadImage(folder + 'bridge_deck_views.png')]).catch(() => null);
+        return createStreamBridge(back, deck, views);
       } catch (error) {
         console.warn('Stage 2 bridge unavailable', error);
         return null;
@@ -137,7 +139,8 @@ const HoneyBeeRenderer = (() => {
         loadImage(art + 'stage2_enemy_01.avif'),
         loadImage(art + 'dragonfly_ace.avif'),
         loadStreamBridge(),
-      ]).then(([tile, trees, streamSheet, aceSheet, bridge]) => {
+        loadImage(art + 'dragonfly_ace_02.avif').catch(() => null),
+      ]).then(([tile, trees, streamSheet, aceSheet, bridge, aceRetreatSheet]) => {
         const streamEnemies = [[39, 377, 313, 295], [389, 270, 459, 429], [864, 150, 796, 595]]
           .map((rect, i) => {
             const size = ENEMIES[i].size;
@@ -147,7 +150,11 @@ const HoneyBeeRenderer = (() => {
           const rect = [362 * i, 84, 362, 572];
           return rasterize(aceSheet, rect, 190, 190, centered(rect, 190, 184 / rect[3]));
         });
-        stageTwo = { streamEnemies, aceFrames, bridge, draw: createStreamLandscape(tile, trees),
+        const retreatFrames = aceRetreatSheet ? Array.from({ length: 6 }, (_, i) => {
+          const rect = [362 * i, 84, 362, 572];
+          return rasterize(aceRetreatSheet, rect, 190, 190, centered(rect, 190, 184 / rect[3]));
+        }) : aceFrames;
+        stageTwo = { streamEnemies, aceFrames, retreatFrames, bridge, draw: createStreamLandscape(tile, trees),
           aceFace: rasterize(aceSheet, [61, 81, 238, 238], 240, 240) };
         return true;
       }).catch(error => {
@@ -302,14 +309,15 @@ const HoneyBeeRenderer = (() => {
       }
     }
 
-    function drawPlayer(target, image, player, lean) {
-      if (Math.abs(lean) < .01) {
+    function drawPlayer(target, image, player, lean, scale = 1) {
+      if (Math.abs(lean) < .01 && scale === 1) {
         target.drawImage(image, Math.round(player.x - PLAYER_SIZE / 2), Math.round(player.y - PLAYER_SIZE / 2));
         return;
       }
       target.save();
       target.translate(Math.round(player.x), Math.round(player.y));
       target.rotate(lean * Math.PI / 30);
+      if (scale !== 1) target.scale(scale, scale);
       target.drawImage(image, -PLAYER_SIZE / 2, -PLAYER_SIZE / 2);
       target.restore();
     }
@@ -413,18 +421,23 @@ const HoneyBeeRenderer = (() => {
       if (stream) stream.draw(ctx, game.scroll, game.environmentTime);
       else renderBackground(game.scroll);
       const bridge = stream && stream.bridge;
-      const bridgeY = bridge ? bridge.visibleAt(game.streamDistance) : null;
-      const bridgeVisible = bridgeY !== null;
+      const bridgePose = bridge?.visibleAt(game.streamDistance, game.bridgePasses) || null;
+      const bridgeY = bridgePose?.y;
       let bridgeDrawMs = 0;
       if (playerSample) playerSample.bridge = null;
-      if (bridgeVisible) {
+      if (bridgePose) {
         const before = playerSample ? performance.now() : 0;
-        bridge.drawBack(ctx, bridgeY);
+        bridge.drawBack(ctx, bridgeY, bridgePose.frame);
         if (playerSample) bridgeDrawMs = performance.now() - before;
       } else drawPickups(game, debugRun);
       if (game.defeatedQueen) drawQueen(game.defeatedQueen);
+      if (stream && game.defeatedAce) {
+        const time = game.aceRetreatTime || 0;
+        const frame = time < .42 ? Math.min(5, Math.floor(time / .07)) : 3 + Math.floor((time - .42) * 18) % 3;
+        sprite(stream.retreatFrames[frame], game.defeatedAce.x, game.defeatedAce.y, 190);
+      }
       drawShots(ctx, game);
-      if (!bridgeVisible) drawEnemies(game, stream);
+      if (!bridgePose) drawEnemies(game, stream);
       const { player } = game;
       if (playerSample) playerSample.drawMs = null;
       if (Math.floor(player.invincible * 14) % 2 === 0) {
@@ -446,13 +459,13 @@ const HoneyBeeRenderer = (() => {
         } else {
           const before = playerSample ? performance.now() : 0;
           // The stage introduction and character-select previews retain their original art.
-          drawPlayer(ctx, playerImage(game, animationTime, introText ? null : renderedPilot), player, player.lean);
+          drawPlayer(ctx, playerImage(game, animationTime, introText ? null : renderedPilot), player, player.lean, 1 - .26 * game.diveAmount);
           if (playerSample) playerSample.drawMs = performance.now() - before;
         }
       }
-      if (bridgeVisible) {
+      if (bridgePose) {
         const before = playerSample ? performance.now() : 0;
-        bridge.drawFront(ctx, bridgeY);
+        bridge.drawFront(ctx, bridgeY, bridgePose.frame);
         if (playerSample) playerSample.bridge = { y: bridgeY, scale: bridge.scale,
           ms: bridgeDrawMs + performance.now() - before };
         // Keep pickups and collision hazards legible against the bridge.
@@ -483,7 +496,7 @@ const HoneyBeeRenderer = (() => {
         ctx.fillStyle = 'rgba(255,229,115,' + game.flash * .9 + ')';
         ctx.fillRect(0, 0, WIDTH, HEIGHT);
       }
-      if (!game.outcome && (slow || (bridgeVisible && bridge.covers(player.x, player.y, bridgeY)))) {
+      if (!game.outcome && (slow || (bridgePose && bridge.covers(player.x, player.y, bridgeY, bridgePose.frame)))) {
         ctx.beginPath();
         ctx.arc(player.x, player.y, PLAYER_RADIUS, 0, Math.PI * 2);
         ctx.strokeStyle = '#ed3552';
@@ -491,6 +504,17 @@ const HoneyBeeRenderer = (() => {
         ctx.stroke();
         ctx.fillStyle = '#fff';
         ctx.fill();
+      }
+      const diveWarning = game.bridgePasses.find(pass => pass.state === "warning");
+      if (diveWarning) {
+        announcement("CAUTION!", 330, "#ffdc81", 37);
+        ctx.fillStyle = "#301926";
+        ctx.fillRect(127, 358, 286, 22);
+        ctx.fillStyle = "#ffb940";
+        ctx.fillRect(131, 362, Math.round(278 * diveWarning.remaining / DIVE_WINDOW), 14);
+        ctx.strokeStyle = "#ffd889";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(128, 359, 284, 20);
       }
       if (game.warning > 0) {
         ctx.globalAlpha = reducedMotion.matches ? 1 : .55 + .45 * Math.cos(game.warning * Math.PI * 4);
@@ -553,7 +577,10 @@ const HoneyBeeRenderer = (() => {
       drawShots(target, game);
       drawPlayer(target, playerImage(game, seconds), game.player, game.player.lean);
     }
-    return { battle, title, portrait, flightDemo, sisterAvailable: !!sisterFlight, loadRenderedPilots, renderedFlights, flightCacheBytes, loadStageTwo };
+    function renderStreamSnapshot(target, game) {
+      stageTwo?.draw(target.getContext("2d"), game.scroll, game.environmentTime);
+    }
+    return { battle, title, portrait, flightDemo, renderStreamSnapshot, sisterAvailable: !!sisterFlight, loadRenderedPilots, renderedFlights, flightCacheBytes, loadStageTwo, hasStreamBridge: () => !!stageTwo?.bridge };
   }
 
   return { createRenderer };

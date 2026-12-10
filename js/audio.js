@@ -1,5 +1,6 @@
 function createHoneyBeeAudio() {
   const stageTrack = './assets/bgm/garden_dash.mp3';
+  const streamTrack = './assets/bgm/forest_stream_adventure.mp3';
   const queenTrack = './assets/bgm/hornet_queen.mp3';
   const music = new Audio(stageTrack);
   music.loop = true;
@@ -107,12 +108,12 @@ function createHoneyBeeAudio() {
   }));
 
   const alarm = effects.get('boss-warning');
-  function finishQueenIntro() {
+  function finishQueenIntro(stage = 1) {
     if (!queenIntro || !musicWanted) return;
     pauseIntroAlarm();
     dialogueSilent = false;
     queenIntro = false;
-    music.src = queenTrack;
+    if (stage === 1) music.src = queenTrack;
     setMusicLevel();
     resumeMusic();
   }
@@ -303,7 +304,7 @@ function createHoneyBeeAudio() {
       }
       if (time >= 2.19 && (alarmSource || !alarm.paused)) pauseIntroAlarm();
     },
-    startMusic(restart) {
+    startMusic(restart, stage = 1) {
       prepareSounds();
       stopJingle();
       rankingWanted = false;
@@ -315,7 +316,8 @@ function createHoneyBeeAudio() {
         alarm.pause();
         lastGem = -Infinity;
         setMusicLevel();
-        if (music.getAttribute('src') !== stageTrack) music.src = stageTrack;
+        const track = stage === 2 ? streamTrack : stageTrack;
+        if (music.getAttribute('src') !== track) music.src = track;
         else music.currentTime = 0;
       }
       musicWanted = true;

@@ -59,6 +59,7 @@
     </div>
 
     <div id="controls" hidden>
+      <button id="dive" type="button" hidden aria-label="DIVE (C)">DIVE</button>
       <button id="pause" class="pause" type="button" aria-label="ポーズ">Ⅱ</button>
       <div class="touch-controls">
         <button id="bomb" class="touch bomb" type="button">BOMB</button>
@@ -66,6 +67,7 @@
       </div>
     </div>
 
+    <canvas id="ace-event-backdrop" width="540" height="960" hidden aria-hidden="true"></canvas>
     <canvas id="queen-event" width="540" height="960" hidden aria-label="ホーネットクイーンの登場イベント"></canvas>
     <section id="title" aria-label="タイトル画面">
       <span id="gamepad-status" role="status" hidden>ゲームパッド接続中</span>

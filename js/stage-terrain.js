@@ -1,9 +1,8 @@
-function createStreamBridge(backImage, deckImage) {
+function createStreamBridge(backImage, deckImage, views) {
   const { WIDTH, HEIGHT } = HoneyBeeGame;
   const sourceWidth = 768, sourceHeight = 400;
   const scale = WIDTH / sourceWidth;
   const height = sourceHeight * scale;
-  const worldY = -300;
   // Visible artwork bounds; the cached images retain their original aligned padding.
   const paintedTop = 54 * scale, paintedBottom = 328 * scale;
   function layer(image) {
@@ -29,24 +28,41 @@ function createStreamBridge(backImage, deckImage) {
     if (error.name !== 'SecurityError') throw error;
   }
 
+  const viewFrame = (ctx, image, y, frame) => {
+    const i = frame - 1;
+    ctx.drawImage(image, i % 3 * sourceWidth, Math.floor(i / 3) * sourceHeight,
+      sourceWidth, sourceHeight, 0, y, WIDTH, height);
+  };
   return {
     scale,
-    visibleAt(distance) {
-      const y = Math.round(worldY + distance);
-      return y + paintedTop < HEIGHT && y + paintedBottom > 0 ? y : null;
+    visibleAt(distance, passes) {
+      for (const pass of passes) {
+        const y = Math.round(pass.origin + distance);
+        if (y + paintedTop >= HEIGHT || y + paintedBottom <= 0) continue;
+        const approach = Math.max(0, Math.min(5, Math.round((y + 150 - 285) / 40)));
+        const retreat = pass.farStart === null ? 0 : Math.min(4, Math.floor((distance - pass.farStart) / 39));
+        return { y, frame: views ? Math.min(9, approach + retreat) : 0 };
+      }
+      return null;
     },
-    drawBack(ctx, y) {
+    drawBack(ctx, y, frame) {
       ctx.save();
       ctx.fillStyle = 'rgba(10, 23, 24, .23)';
       ctx.beginPath();
       ctx.ellipse(WIDTH / 2, y + 265.5 * scale, 127, 20, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
-      ctx.drawImage(back, 0, y);
+      if (frame) viewFrame(ctx, views[0], y, frame);
+      else ctx.drawImage(back, 0, y);
     },
-    drawFront(ctx, y) { ctx.drawImage(deck, 0, y); },
-    covers(x, y, top) {
+    drawFront(ctx, y, frame) {
+      if (frame) viewFrame(ctx, views[1], y, frame);
+      else ctx.drawImage(deck, 0, y);
+    },
+    covers(x, y, top, frame) {
       const column = Math.round(x), row = Math.round(y) - top;
+      if (frame) return column >= 34 * scale && column <= 734 * scale
+        && row >= (frame >= 6 ? 193 : 132) * scale && row <= (frame >= 6 ? 339 : 328) * scale;
       if (!alpha) return column >= 31 * scale && column <= 737 * scale
         && row >= 118 * scale && row <= 263 * scale;
       return column >= 0 && column < WIDTH && row >= 0 && row < deck.height
