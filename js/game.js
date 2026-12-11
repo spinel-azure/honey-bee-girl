@@ -28,6 +28,37 @@ const HoneyBeeGame = (() => {
     { name: 'HONEY', maxHp: START_LIFE, speed: 330, slowSpeed: 145, drag: 1, slowDrag: .44, interval: .115, slowInterval: .115, stats: [3,3,5,4] },
     { name: 'SISTER', maxHp: 8, speed: 400, slowSpeed: 160, drag: 1.12, slowDrag: .44, interval: .105, slowInterval: .15, stats: [5,5,2,3] }
   ];
+  const SHOT_PATTERNS = [
+    {
+      fast: [
+        [[-12, 0], [12, 0], [-24, -75], [24, 75]],
+        [[-12, 0], [12, 0], [-24, -75], [24, 75]],
+        [[-12, -26], [12, 26], [-24, -75], [24, 75], [-32, -145], [32, 145]],
+        [[-12, -26], [12, 26], [-24, -75], [24, 75], [-32, -145], [32, 145], [-40, -215], [40, 215]],
+      ],
+      slow: [
+        [[-12, 0], [12, 0]], [[-12, 0], [12, 0]],
+        [[-12, 0], [0, 0], [12, 0]], [[-15, 0], [-5, 0], [5, 0], [15, 0]],
+      ],
+    },
+    { fast: [[[-8, 0], [8, 0]], [[-8, 0], [8, 0]], [[-8, 0], [8, 0]], [[-18, 0], [-6, 0], [6, 0], [18, 0]]] },
+  ];
+  const SHOT_DAMAGE = [[1, 1.25, 1, 1], [2, 2.5, 3, 2]];
+  const LASER_DAMAGE = [4, 5, 6, 8];
+  const LASER_WIDTH = [6, 8, 10, 14];
+  const POWER_HONEY_SIZE = 36;
+  const POWER_HONEY_LIMIT = 24;
+  const POWER_NOTICE_SECONDS = .8;
+  const ATTACK_PROFILES = PILOTS.map((pilot, id) => ({
+    fast: SHOT_PATTERNS[id].fast.map((pattern, i) => profile(pattern, SHOT_DAMAGE[id][i], pilot.interval)),
+    slow: id === 1
+      ? LASER_DAMAGE.map((damage, i) => profile(null, damage, pilot.slowInterval, LASER_WIDTH[i]))
+      : SHOT_PATTERNS[id].slow.map((pattern, i) => profile(pattern, SHOT_DAMAGE[id][i], pilot.slowInterval)),
+  }));
+  function profile(pattern, damage, interval, width = 0) {
+    const count = pattern?.length ?? 1;
+    return { pattern, count, damage, interval, width, dps: count * damage / interval };
+  }
   const START_BOMBS = 3;
   const BULLET_LIMIT = 1500;
   const COMBO_POINTS = [100, 300, 500, 800, 1000];
@@ -59,8 +90,9 @@ const HoneyBeeGame = (() => {
   }
 
   class Game {
-    constructor({ stage = 1, measureQueenDrop = false, bridgeEnabled = true } = {}) {
+    constructor({ stage = 1, measureQueenDrop = false, bridgeEnabled = true, powerEnabled = false } = {}) {
       this.stage = stage === 2 ? 2 : 1;
+      this.powerEnabled = powerEnabled;
       this.bridgeEnabled = this.stage === 2 && bridgeEnabled;
       this.enemyTypes = this.stage === 2 ? STREAM_ENEMIES : ENEMIES;
       this.bossClearDelayMs = measureQueenDrop ? BOSS_CLEAR_DELAY_MS : 0;
@@ -69,6 +101,9 @@ const HoneyBeeGame = (() => {
 
     reset(characterId = this.characterId ?? 0) {
       this.characterId = characterId;
+      this.powerLevel = 1;
+      this.powerHoneys = [];
+      this.powerNoticeUntil = 0;
       this.pilot = PILOTS[characterId];
       this.laserActive = this.laserPulse = false;
       this.laserEnd = 0;
@@ -309,26 +344,71 @@ const HoneyBeeGame = (() => {
       this.diveAmount = clamp(this.diveAmount + (diving ? dt * 4.5 : -dt * 3.2), 0, 1);
     }
 
+    attackProfile(slow) {
+      return ATTACK_PROFILES[this.characterId][slow ? 'slow' : 'fast'][this.powerLevel - 1];
+    }
+
+    get laserWidth() { return this.attackProfile(true).width; }
+
+    setPowerLevel(level, announce = false) {
+      if (!this.powerEnabled) return;
+      const previous = this.powerLevel;
+      this.powerLevel = clamp(level, 1, 4);
+      if (this.powerLevel < previous) this.powerNoticeUntil = 0;
+      if (!announce || this.powerLevel <= previous) return;
+      this.powerNoticeUntil = this.elapsed + POWER_NOTICE_SECONDS;
+      if (this.powerLevel === 4) this.sounds.delete('power-up');
+      this.sounds.add(this.powerLevel === 4 ? 'full-power' : 'power-up');
+    }
+
+    spawnPowerHoney(count) {
+      if (!this.powerEnabled || this.outcome || this.victory) return;
+      const remaining = Math.min(count, POWER_HONEY_LIMIT - this.powerHoneys.length);
+      for (let index = 0; index < remaining; index++) {
+        this.powerHoneys.push({
+          x: clamp(this.player.x, 18, WIDTH - 18),
+          y: Math.max(18, this.player.y - 68 - 42 * index),
+          age: index * .23,
+        });
+      }
+    }
+
+    advancePowerHoneys(dt) {
+      for (let index = 0; index < this.powerHoneys.length;) {
+        const item = this.powerHoneys[index];
+        item.age += dt;
+        item.y += 40 * dt;
+        if (overlaps(item, this.player, 26)) {
+          this.powerHoneys.splice(index, 1);
+          this.setPowerLevel(this.powerLevel + 1, true);
+        } else if (item.y > HEIGHT + POWER_HONEY_SIZE / 2) {
+          this.powerHoneys.splice(index, 1);
+        } else index++;
+      }
+    }
+
     advanceAutoFire(dt, slow) {
       this.laserActive = this.characterId === 1 && slow;
       this.shotTimer -= dt;
       if (this.shotTimer <= 0) {
         this.shootPlayer(slow);
-        this.shotTimer += slow ? this.pilot.slowInterval : this.pilot.interval;
+        this.shotTimer += this.attackProfile(slow).interval;
       }
     }
 
     shootPlayer(slow) {
       this.sounds.add('player-shot');
       const { x, y } = this.player;
-      if (this.characterId === 1) {
-        if (slow) this.laserPulse = true;
-        else for (const offset of [-8, 8]) this.shots.push({ x: x + offset, y: y - 38, vx: 0, vy: -780, damage: 2 });
+      const { pattern, damage } = this.attackProfile(slow);
+      if (!pattern) {
+        this.laserPulse = true;
         return;
       }
-      this.shots.push({ x: x - 12, y: y - 38, vx: 0, vy: -780 }, { x: x + 12, y: y - 38, vx: 0, vy: -780 });
-      if (!slow) {
-        this.shots.push({ x: x - 24, y: y - 28, vx: -75, vy: -740 }, { x: x + 24, y: y - 28, vx: 75, vy: -740 });
+      for (const [offset, vx] of pattern) {
+        const shot = { x: x + offset, y: y - (vx ? 28 : 38), vx, vy: vx ? -740 : -780 };
+        if (this.characterId === 1 || damage !== 1) shot.damage = damage;
+        if (this.characterId === 1 && damage !== 2) shot.sister = true;
+        this.shots.push(shot);
       }
     }
 
@@ -409,20 +489,23 @@ const HoneyBeeGame = (() => {
 
     damageByShot(enemy, power) {
       if (enemy === this.boss && this.bossProtection > 0) return;
-      const damage = Math.min(enemy.hp, power);
-      enemy.hp -= damage;
+      const previousHp = enemy.hp;
+      enemy.hp -= Math.min(previousHp, power);
       if (enemy.kind >= FLOWER_GUARD) {
         this.sounds.add('boss-hit');
-        for (let n = 0; n < damage; n++) this.awardCombo(this.hitChain, .5);
+        // Credit whole HP crossed so fractional damage cannot round up the combo per hit.
+        const comboHits = Math.ceil(previousHp) - Math.ceil(enemy.hp);
+        for (let n = 0; n < comboHits; n++) this.awardCombo(this.hitChain, .5);
       }
     }
 
     advanceLaser() {
+      const { width, damage } = this.attackProfile(true);
       const origin = this.player.y - 38;
       let target = null;
       this.laserEnd = 0;
       for (const enemy of this.enemies) {
-        const dx = Math.max(0, Math.abs(this.player.x - enemy.x) - 3);
+        const dx = Math.max(0, Math.abs(this.player.x - enemy.x) - width / 2);
         if (enemy.hp <= 0 || dx > enemy.radius) continue;
         const half = Math.sqrt(enemy.radius ** 2 - dx ** 2);
         const end = Math.min(origin, enemy.y + half);
@@ -430,7 +513,7 @@ const HoneyBeeGame = (() => {
         this.laserEnd = end;
         target = enemy;
       }
-      if (target && this.laserPulse) this.damageByShot(target, 4);
+      if (target && this.laserPulse) this.damageByShot(target, damage);
       this.laserPulse = false;
     }
 
@@ -678,6 +761,7 @@ const HoneyBeeGame = (() => {
         } else if (item.y > HEIGHT + 28) this.recovery = null;
       }
 
+      if (this.powerHoneys.length) this.advancePowerHoneys(dt);
       this.advanceAutoFire(dt, input.slow);
       this.updateStage(dt);
       this.advanceEnemies(dt);
@@ -690,7 +774,7 @@ const HoneyBeeGame = (() => {
   }
 
   return {
-    Game, PILOTS, WIDTH, HEIGHT, TOP, BOTTOM, TILE_HEIGHT, PLAYER_SIZE, PLAYER_RADIUS, START_LIFE, BULLET_LIMIT,
+    Game, PILOTS, WIDTH, HEIGHT, TOP, BOTTOM, TILE_HEIGHT, PLAYER_SIZE, PLAYER_RADIUS, START_LIFE, BULLET_LIMIT, POWER_HONEY_SIZE, POWER_NOTICE_SECONDS,
     FLOWER_GUARD, HORNET_QUEEN, BOSS_BLAST_DURATION, BOSS_EVENT_PROTECTION_SECONDS, STREAM_TILE_HEIGHT, STREAM_PATTERN_HEIGHT, STREAM_BRIDGE_ORIGINS, DIVE_WINDOW, QUEEN_TURN_FRAME_SECONDS, QUEEN_RETREAT_START, isBossEnraged,
   };
 })();

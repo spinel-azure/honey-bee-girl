@@ -93,6 +93,8 @@ function createHoneyBeeAudio() {
     'hp-recovery': .46,
     'special-bonus': .53,
     'gem-pickup': .42,
+    'power-up': .55,
+    'full-power': .56,
     'rank-tick': .20,
     'rank-buzz': .17,
     'rank-pop': .25,
@@ -339,6 +341,9 @@ function createHoneyBeeAudio() {
       if (!settings.se.enabled || settings.se.level === 0) return;
       for (const name of events) {
         if (queenIntro && name === 'boss-warning') continue;
+        const power = name === 'full-power' || name === 'power-up';
+        const voiceKey = power ? 'power-up' : name;
+        if (power) effects.get(name === 'power-up' ? 'full-power' : 'power-up').pause();
         let pitch = 1;
         if (name === 'gem-pickup') {
           const now = performance.now();
@@ -349,17 +354,17 @@ function createHoneyBeeAudio() {
         }
         const clip = clips.get(name);
         if (clip && context.state === 'running') {
-          const previous = voices.get(name);
+          const previous = voices.get(voiceKey);
           if (name === 'boss-hit' && previous && context.currentTime - previous.start < .075) continue;
           if (previous) previous.source.stop();
           const source = context.createBufferSource();
           source.buffer = clip.buffer;
           source.playbackRate.value = pitch;
           source.connect(clip.gain);
-          voices.set(name, { source, start: context.currentTime });
+          voices.set(voiceKey, { source, start: context.currentTime });
           source.onended = () => {
             source.disconnect();
-            if (voices.get(name)?.source === source) voices.delete(name);
+            if (voices.get(voiceKey)?.source === source) voices.delete(voiceKey);
           };
           source.start();
           continue;

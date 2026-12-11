@@ -1,5 +1,5 @@
 const HoneyBeeRenderer = (() => {
-  const { WIDTH, HEIGHT, TILE_HEIGHT, PLAYER_SIZE, PLAYER_RADIUS, HORNET_QUEEN, BOSS_BLAST_DURATION, DIVE_WINDOW, QUEEN_TURN_FRAME_SECONDS, QUEEN_RETREAT_START } = HoneyBeeGame;
+  const { WIDTH, HEIGHT, TILE_HEIGHT, POWER_HONEY_SIZE, POWER_NOTICE_SECONDS, PLAYER_SIZE, PLAYER_RADIUS, HORNET_QUEEN, BOSS_BLAST_DURATION, DIVE_WINDOW, QUEEN_TURN_FRAME_SECONDS, QUEEN_RETREAT_START } = HoneyBeeGame;
   const art = './assets/images/avif/';
   const GEM_DISPLAY_SIZE = 18 * 1.25;
 
@@ -87,6 +87,22 @@ const HoneyBeeRenderer = (() => {
     const sisterFlight = sisterSheet && Array.from({length:6}, (_,i) =>
       rasterize(sisterSheet, sisterCell(9+i), 100, 100, [13,1,74,98]));
     const renderedFlights = [null, null];
+    let powerHoneyArt;
+    let powerHoneyLoad;
+    function loadPowerHoney() {
+      const root = './assets/images/power-honey/';
+      async function loadSized(name, width, height) {
+        const image = await loadImage(root + name);
+        if (image.naturalWidth !== width || image.naturalHeight !== height) throw new Error('Invalid POWER HONEY image');
+        return image;
+      }
+      powerHoneyLoad ??= loadSized('power_honey_rotation_64.png', 768, 384)
+        .then(image => ({ image, rotating: true }))
+        .catch(() => loadSized('power_honey_front.png', 64, 64).then(image => ({ image, rotating: false })))
+        .then(art => { powerHoneyArt = art; return true; }, () => false);
+      return powerHoneyLoad;
+    }
+
     let renderedLoad;
     function loadRenderedPilots() {
       renderedLoad ??= Promise.all(['honey', 'sister'].map(async (name, id) => {
@@ -299,15 +315,18 @@ const HoneyBeeRenderer = (() => {
         const x = Math.round(game.player.x), y = Math.round(game.laserEnd);
         const length = Math.max(0, Math.round(game.player.y - 38) - y);
         target.fillStyle = '#328fff';
-        target.fillRect(x - 3, y, 6, length);
+        const width = game.laserWidth ?? 6;
+        target.fillRect(x - width / 2, y, width, length);
         target.fillStyle = '#edffff';
-        target.fillRect(x - 1, y, 2, length);
-        if (y > 0) target.fillRect(x - 5, y, 10, 2);
+        const core = Math.max(2, Math.round(width / 6) * 2);
+        target.fillRect(x - core / 2, y, core, length);
+        if (y > 0) target.fillRect(x - width / 2 - 2, y, width + 4, 2);
       }
       for (const shot of game.shots) {
-        target.fillStyle = shot.damage === 2 ? '#5854cb' : '#b36b10';
+        const sister = shot.sister || shot.damage === 2;
+        target.fillStyle = sister ? '#5854cb' : '#b36b10';
         target.fillRect(Math.round(shot.x) - 4, Math.round(shot.y) - 10, 8, 21);
-        target.fillStyle = shot.damage === 2 ? '#dbfaff' : '#fff6a5';
+        target.fillStyle = sister ? '#dbfaff' : '#fff6a5';
         target.fillRect(Math.round(shot.x) - 2, Math.round(shot.y) - 9, 4, 17);
       }
     }
@@ -341,16 +360,16 @@ const HoneyBeeRenderer = (() => {
       return image;
     }
 
-    function announcement(text, y, color, size = 35) {
+    function announcement(text, y, color, size = 35, x = WIDTH / 2) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.font = size + 'px "THS VRAM", monospace';
       ctx.strokeStyle = '#321529';
       ctx.lineWidth = 7;
       ctx.lineJoin = 'round';
-      ctx.strokeText(text, WIDTH / 2, y);
+      ctx.strokeText(text, x, y);
       ctx.fillStyle = color;
-      ctx.fillText(text, WIDTH / 2, y);
+      ctx.fillText(text, x, y);
     }
 
     function drawEventBarrier(x, y, radius) {
@@ -372,6 +391,18 @@ const HoneyBeeRenderer = (() => {
       backdrop.style.transform = 'translate3d(0,' + ((offset - TILE_HEIGHT) / backdrop.height * 100) + '%,0)';
     }
 
+    function drawPowerHoneys(items) {
+      if (!powerHoneyArt || !items.length) return;
+      const { image, rotating } = powerHoneyArt;
+      const still = !rotating || reducedMotion.matches;
+      for (const item of items) {
+        const frame = still ? 0 : Math.floor(item.age * 30) % 72;
+        ctx.drawImage(image, (frame % 12) * 64, Math.floor(frame / 12) * 64, 64, 64,
+          Math.round(item.x - POWER_HONEY_SIZE / 2), Math.round(item.y - POWER_HONEY_SIZE / 2),
+          POWER_HONEY_SIZE, POWER_HONEY_SIZE);
+      }
+    }
+
     function drawPickups(game, debugRun) {
       if (debugRun) {
         const still = reducedMotion.matches;
@@ -391,6 +422,7 @@ const HoneyBeeRenderer = (() => {
           sprite(frame, gem.x, gem.y, GEM_DISPLAY_SIZE);
         }
       }
+      if (debugRun) drawPowerHoneys(game.powerHoneys);
       if (game.recovery) {
         const { age, x, y } = game.recovery;
         ctx.save();
@@ -508,6 +540,14 @@ const HoneyBeeRenderer = (() => {
         ctx.fillStyle = '#fff';
         ctx.fill();
       }
+      if (debugRun && game.powerNoticeUntil > game.elapsed) {
+        const remaining = game.powerNoticeUntil - game.elapsed;
+        const x = Math.max(104, Math.min(WIDTH - 104, player.x));
+        const y = Math.max(44, player.y - 50 - (POWER_NOTICE_SECONDS - remaining) * 24);
+        ctx.globalAlpha = Math.min(1, remaining / .18);
+        announcement(game.powerLevel === 4 ? 'FULL POWER!' : 'POWER UP!', y, '#fff0ac', 22, x);
+        ctx.globalAlpha = 1;
+      }
       const diveWarning = game.bridgePasses.find(pass => pass.state === "warning");
       if (diveWarning) {
         announcement("CAUTION!", 330, "#ffdc81", 37);
@@ -583,7 +623,7 @@ const HoneyBeeRenderer = (() => {
     function renderStreamSnapshot(target, game) {
       stageTwo?.draw(target.getContext("2d"), game.scroll, game.environmentTime);
     }
-    return { battle, title, portrait, flightDemo, renderStreamSnapshot, sisterAvailable: !!sisterFlight, loadRenderedPilots, renderedFlights, flightCacheBytes, loadStageTwo, hasStreamBridge: () => !!stageTwo?.bridge };
+    return { battle, title, portrait, loadPowerHoney, flightDemo, renderStreamSnapshot, sisterAvailable: !!sisterFlight, loadRenderedPilots, renderedFlights, flightCacheBytes, loadStageTwo, hasStreamBridge: () => !!stageTwo?.bridge };
   }
 
   return { createRenderer };

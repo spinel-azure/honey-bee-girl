@@ -133,6 +133,10 @@ async function mountHoneyBeeGirl() {
   let debugRun = false;
   const fpsCheck = byId('fps-check');
   const powerTest = byId('power-test');
+  const powerStats = byId('power-stats');
+  const powerDrops = [byId('power-drop-one'), byId('power-drop-three')];
+  let powerArtReady = false;
+  let shownPowerAttack, shownPowerItems;
   const honeycomb = createHoneycombIndicator([...hud.querySelectorAll('.honeycomb-cell')], byId('power-step'));
   let fpsVisible = true;
   let debugHealthBars;
@@ -144,13 +148,23 @@ async function mountHoneyBeeGirl() {
     fpsCheck.firstElementChild.textContent = fpsVisible ? 'ON' : 'OFF';
     debugFps.hidden = !fpsVisible;
   });
+  function canTestPower() {
+    return debugRun && screen === 'play' && !powerTest.hidden && !game.outcome && !game.victory;
+  }
+  for (const [index, button] of powerDrops.entries()) {
+    button.disabled = true;
+    button.addEventListener('click', () => {
+      if (canTestPower() && powerArtReady) game.spawnPowerHoney(index ? 3 : 1);
+    });
+  }
   byId('power-step').addEventListener('click', () => {
-    if (screen === 'play' && !powerTest.hidden) {
-      honeycomb.setLevel(honeycomb.level + 1, { flash: true, nowMs: game.elapsed * 1000 });
-    }
+    if (canTestPower()) game.setPowerLevel(game.powerLevel + 1, true);
   });
   byId('power-reset').addEventListener('click', () => {
-    if (screen === 'play' && !powerTest.hidden) honeycomb.setLevel(1);
+    if (canTestPower()) game.setPowerLevel(1);
+  });
+  byId('power-max').addEventListener('click', () => {
+    if (canTestPower()) game.setPowerLevel(4, true);
   });
 
   function loadHudImages(names) {
@@ -169,6 +183,10 @@ async function mountHoneyBeeGirl() {
     onAccess() {
       if (wantsRenderedPilot) render.loadRenderedPilots();
       debugRun = true;
+      render.loadPowerHoney().then(ready => {
+        powerArtReady = ready;
+        for (const button of powerDrops) button.disabled = !ready;
+      });
       canvas.parentElement.classList.add('is-debug-run');
       debugHealthBars ??= loadHudImages(['player_frame', 'player_fill', 'boss_frame', 'boss_fill']);
       debugHoneycombs ??= loadHudImages(['player_frame_v1.2', 'honeycomb_off', 'honeycomb_on', 'honeycomb_flash']);
@@ -245,9 +263,24 @@ async function mountHoneyBeeGirl() {
     setText(speedValue, slow ? 'MOVE:SLOW' : 'MOVE:FAST');
     setText(lifeCount, 'HP ' + game.hp + ' / ' + game.pilot.maxHp);
     setHealth(life, game.hp / game.pilot.maxHp);
-    powerTest.hidden = !debugRun || screen !== 'play' || Boolean(introSteps)
-      || !hud.classList.contains('has-debug-honeycombs');
-    if (!powerTest.hidden) honeycomb.update(game.elapsed * 1000);
+    powerTest.hidden = !debugRun || screen !== 'play' || Boolean(introSteps) || game.victory || Boolean(game.outcome);
+    if (debugRun) {
+      const nowMs = game.elapsed * 1000;
+      if (honeycomb.level !== game.powerLevel) honeycomb.setLevel(game.powerLevel, { flash: true, nowMs });
+      honeycomb.update(nowMs);
+      if (!powerTest.hidden) {
+        const attack = game.attackProfile(slow);
+        const items = game.powerHoneys.length;
+        if (shownPowerAttack !== attack || shownPowerItems !== items) {
+          shownPowerAttack = attack;
+          shownPowerItems = items;
+          setText(powerStats, game.pilot.name + ' / ' + (slow ? 'SLOW' : 'FAST')
+            + '\n' + (attack.width ? 'LASER ' + attack.width + 'px' : 'SHOT x' + attack.count)
+            + ' / DPS ' + attack.dps.toFixed(2)
+            + '\nCELLS ' + (game.powerLevel - 1) + '/3 / ITEMS ' + items);
+        }
+      }
+    }
     const activeBoss = queenEventTime === null && game.boss && game.boss.hp > 0 ? game.boss : null;
     if ((activeBoss?.kind ?? null) !== shownBoss) {
       shownBoss = activeBoss?.kind ?? null;
@@ -314,7 +347,7 @@ async function mountHoneyBeeGirl() {
     focus.focus();
   }
 
-  function play(retry, characterId = game.characterId) {
+  function play(retry, characterId = game.characterId, carryPower = 1) {
     if (!render) return;
     audio.play(['menu-confirm']);
     input.reset();
@@ -325,7 +358,9 @@ async function mountHoneyBeeGirl() {
       renderedPilot = debugRun && wantsRenderedPilot ? render.renderedFlights[characterId] : null;
       if (debugRun) {
         flightMeter.reset();
+        game.setPowerLevel(carryPower);
         honeycomb.setLevel(1);
+        if (game.powerLevel > 1) honeycomb.setLevel(game.powerLevel);
       }
       introSteps = characterId === 1 ? SISTER_TURN_STEPS + GO_STEPS : INTRO_STEPS;
     }
@@ -553,7 +588,7 @@ async function mountHoneyBeeGirl() {
         if (!ready) return;
       }
       if (stage === 2) { aceEntrance.load(); aceDefeat.load(); }
-      game = new Game({ stage, measureQueenDrop: benchmarkGems, bridgeEnabled: render.hasStreamBridge() });
+      game = new Game({ stage, powerEnabled: debugRun, measureQueenDrop: benchmarkGems, bridgeEnabled: render.hasStreamBridge() });
       stageSelect.hidden = true;
       start.click();
     });
@@ -650,10 +685,10 @@ async function mountHoneyBeeGirl() {
       byId('overlay-text').textContent += '\n\nSTAGE 2 LOAD ERROR';
       return;
     }
-    const characterId = game.characterId;
+    const { characterId, powerLevel } = game;
     aceEntrance.load(); aceDefeat.load();
-    game = new Game({ stage: 2, measureQueenDrop: benchmarkGems, bridgeEnabled: render.hasStreamBridge() });
-    play(true, characterId);
+    game = new Game({ stage: 2, powerEnabled: debugRun, measureQueenDrop: benchmarkGems, bridgeEnabled: render.hasStreamBridge() });
+    play(true, characterId, powerLevel);
   });
   backTitle.addEventListener('click', () => {
     if (performance.now() >= resultInputsAfter) showTitle();
