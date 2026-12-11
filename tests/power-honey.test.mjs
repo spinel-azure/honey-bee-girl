@@ -12,7 +12,8 @@ test('debug attack profiles preserve default volleys and meet the four DPS targe
       normal.reset(id);
       debug.reset(id);
       normal.setPowerLevel(4, true);
-      normal.spawnPowerHoney(3);
+      normal.elapsed = 28;
+      normal.advancePowerHoneys(1 / 60);
       normal.shootPlayer(slow);
       debug.shootPlayer(slow);
       assert.equal(normal.powerLevel, 1);
@@ -33,38 +34,75 @@ test('debug attack profiles preserve default volleys and meet the four DPS targe
   }
 });
 
-test('power honey falls, collects once, and caps at level four without altering score', () => {
+test('each debug stage spawns exactly three scheduled items and retry restarts the schedule', () => {
+  for (const [stage, times, lanes] of [[1, [5, 14, 23], [160, 270, 380]], [2, [6, 17, 28], [380, 160, 270]]]) {
+    const game = new Game({ stage, powerEnabled: true });
+    for (const [index, time] of times.entries()) {
+      game.elapsed = time - .1;
+      game.advancePowerHoneys(0);
+      assert.equal(game.powerHoneys.length, index);
+      game.elapsed = time;
+      game.advancePowerHoneys(0);
+      assert.equal(game.powerHoneys.length, index + 1);
+      assert.equal(game.powerHoneys[index].x, lanes[index]);
+      assert.equal(game.powerLevel, 1);
+    }
+    game.elapsed = 60;
+    game.advancePowerHoneys(0);
+    assert.equal(game.powerHoneys.length, 3);
+    game.reset();
+    game.advancePowerHoneys(0);
+    assert.equal(game.powerHoneys.length, 0);
+    game.elapsed = times[0];
+    game.advancePowerHoneys(0);
+    assert.equal(game.powerHoneys.length, 1);
+    assert.equal(game.powerLevel, 1);
+  }
+});
+
+test('contact upgrades new shots, queues the pickup SE, and counts each item once', () => {
   const game = new Game({ powerEnabled: true });
   game.shootPlayer(false);
   const oldShot = game.shots[0];
-  game.spawnPowerHoney(3);
-  const startY = game.powerHoneys[0].y;
+  game.elapsed = 23;
   game.advancePowerHoneys(.25);
-  assert.equal(game.powerHoneys[0].y, startY + 10);
-  game.advancePowerHoneys(1);
-  assert.equal(game.powerLevel, 2);
-  assert.equal(game.powerHoneys.length, 2);
-  assert.ok(game.sounds.has('power-up'));
-  game.shootPlayer(false);
-  assert.equal(oldShot.damage ?? 1, 1);
-  assert.equal(game.shots.at(-1).damage, 1.25);
-  game.advancePowerHoneys(1);
-  game.advancePowerHoneys(1);
-  assert.equal(game.powerHoneys.length, 0);
+  assert.equal(game.powerHoneys[0].y, 460);
+  for (let level = 2; level <= 4; level++) {
+    const item = game.powerHoneys[0];
+    game.player.x = item.x;
+    game.player.y = item.y;
+    game.sounds.clear();
+    game.advancePowerHoneys(0);
+    assert.equal(game.powerLevel, level);
+    assert.equal(game.powerHoneys.length, 4 - level);
+    assert.ok(game.sounds.has(level === 4 ? 'full-power' : 'power-up'));
+    game.advancePowerHoneys(0);
+    assert.equal(game.powerLevel, level);
+    if (level === 2) {
+      game.shootPlayer(false);
+      assert.equal(oldShot.damage ?? 1, 1);
+      assert.equal(game.shots.at(-1).damage, 1.25);
+    }
+  }
+  assert.equal(game.score, 0);
+});
+
+test('carried full power still plays a pickup SE, and missed items expire', () => {
+  const game = new Game({ stage: 2, powerEnabled: true });
+  game.setPowerLevel(4);
+  game.elapsed = 6;
+  game.advancePowerHoneys(0);
+  Object.assign(game.player, game.powerHoneys[0]);
+  game.advancePowerHoneys(0);
   assert.equal(game.powerLevel, 4);
   assert.ok(game.sounds.has('full-power'));
-  assert.ok(!game.sounds.has('power-up'));
-  game.spawnPowerHoney(1);
-  game.advancePowerHoneys(1.25);
-  game.spawnPowerHoney(1);
+  assert.equal(game.score, 0);
+  assert.equal(game.powerHoneys.length, 0);
+  game.elapsed = 17;
+  game.advancePowerHoneys(0);
   game.powerHoneys[0].y = HEIGHT + 18;
   game.advancePowerHoneys(.25);
   assert.equal(game.powerHoneys.length, 0);
-  assert.equal(game.powerLevel, 4);
-  assert.equal(game.score, 0);
-  game.reset(1);
-  assert.equal(game.powerLevel, 1);
-  assert.equal(game.powerNoticeUntil, 0);
 });
 
 test('wider laser reaches the nearest target only and uses the current level on each pulse', () => {

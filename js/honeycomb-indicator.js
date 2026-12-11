@@ -1,7 +1,7 @@
 const createHoneycombIndicator = (() => {
   const HONEYCOMB_FLASH_MS = 200;
 
-  return function createHoneycombIndicator(cells, stepButton) {
+  return function createHoneycombIndicator(cells) {
     const flashUntil = cells.map(() => 0);
     let level = 1;
 
@@ -21,8 +21,6 @@ const createHoneycombIndicator = (() => {
           if (index >= level - 1) flashUntil[index] = 0;
           else if (index >= previous - 1) flashUntil[index] = flash ? nowMs + HONEYCOMB_FLASH_MS : 0;
         }
-        stepButton.textContent = 'POWER ' + level + ' / ' + (cells.length + 1);
-        stepButton.disabled = level === cells.length + 1;
         update(nowMs);
       },
       update,

@@ -47,7 +47,11 @@ const HoneyBeeGame = (() => {
   const LASER_DAMAGE = [4, 5, 6, 8];
   const LASER_WIDTH = [6, 8, 10, 14];
   const POWER_HONEY_SIZE = 36;
-  const POWER_HONEY_LIMIT = 24;
+  // [combat seconds, lane X] for the approach to each stage's midboss.
+  const POWER_HONEY_DROPS = [
+    [[5, 160], [14, 270], [23, 380]],
+    [[6, 380], [17, 160], [28, 270]],
+  ];
   const POWER_NOTICE_SECONDS = .8;
   const ATTACK_PROFILES = PILOTS.map((pilot, id) => ({
     fast: SHOT_PATTERNS[id].fast.map((pattern, i) => profile(pattern, SHOT_DAMAGE[id][i], pilot.interval)),
@@ -103,6 +107,7 @@ const HoneyBeeGame = (() => {
       this.characterId = characterId;
       this.powerLevel = 1;
       this.powerHoneys = [];
+      this.nextPowerHoney = 0;
       this.powerNoticeUntil = 0;
       this.pilot = PILOTS[characterId];
       this.laserActive = this.laserPulse = false;
@@ -361,26 +366,24 @@ const HoneyBeeGame = (() => {
       this.sounds.add(this.powerLevel === 4 ? 'full-power' : 'power-up');
     }
 
-    spawnPowerHoney(count) {
-      if (!this.powerEnabled || this.outcome || this.victory) return;
-      const remaining = Math.min(count, POWER_HONEY_LIMIT - this.powerHoneys.length);
-      for (let index = 0; index < remaining; index++) {
-        this.powerHoneys.push({
-          x: clamp(this.player.x, 18, WIDTH - 18),
-          y: Math.max(18, this.player.y - 68 - 42 * index),
-          age: index * .23,
-        });
-      }
-    }
-
     advancePowerHoneys(dt) {
+      if (!this.powerEnabled) return;
+      const drops = POWER_HONEY_DROPS[this.stage - 1];
+      while (this.nextPowerHoney < drops.length && this.elapsed >= drops[this.nextPowerHoney][0]) {
+        const [, x] = drops[this.nextPowerHoney++];
+        this.powerHoneys.push({ x, y: 450, age: 0 });
+      }
       for (let index = 0; index < this.powerHoneys.length;) {
         const item = this.powerHoneys[index];
         item.age += dt;
         item.y += 40 * dt;
         if (overlaps(item, this.player, 26)) {
           this.powerHoneys.splice(index, 1);
-          this.setPowerLevel(this.powerLevel + 1, true);
+          if (this.powerLevel < 4) this.setPowerLevel(this.powerLevel + 1, true);
+          else {
+            this.sounds.delete('power-up');
+            this.sounds.add('full-power');
+          }
         } else if (item.y > HEIGHT + POWER_HONEY_SIZE / 2) {
           this.powerHoneys.splice(index, 1);
         } else index++;
@@ -761,7 +764,7 @@ const HoneyBeeGame = (() => {
         } else if (item.y > HEIGHT + 28) this.recovery = null;
       }
 
-      if (this.powerHoneys.length) this.advancePowerHoneys(dt);
+      this.advancePowerHoneys(dt);
       this.advanceAutoFire(dt, input.slow);
       this.updateStage(dt);
       this.advanceEnemies(dt);

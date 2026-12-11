@@ -6,8 +6,7 @@ const { createHoneycombIndicator } = createRequire(import.meta.url)('../js/honey
 
 test('honeycombs light in order and overlapping flashes expire independently in game time', () => {
   const cells = Array.from({ length: 3 }, () => ({ dataset: {} }));
-  const button = {};
-  const indicator = createHoneycombIndicator(cells, button);
+  const indicator = createHoneycombIndicator(cells);
   const states = () => cells.map(cell => cell.dataset.state);
 
   indicator.setLevel(1);
@@ -24,8 +23,6 @@ test('honeycombs light in order and overlapping flashes expire independently in 
   assert.deepEqual(states(), ['on', 'on', 'on']);
   indicator.setLevel(5);
   assert.equal(indicator.level, 4);
-  assert.equal(button.disabled, true);
   indicator.setLevel(1);
   assert.deepEqual(states(), ['off', 'off', 'off']);
-  assert.equal(button.disabled, false);
 });

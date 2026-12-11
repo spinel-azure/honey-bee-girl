@@ -156,20 +156,11 @@ canvas, img, .meter, .honey-portrait { image-rendering: pixelated; }
 .honeycomb-cell[data-state="off"] { background-image: url("../assets/images/hp-bars/honeycomb_off.png"); }
 .honeycomb-cell[data-state="on"] { background-image: url("../assets/images/hp-bars/honeycomb_on.png"); }
 .honeycomb-cell[data-state="flash"] { background-image: url("../assets/images/hp-bars/honeycomb_flash.png"); }
-#power-test {
-  position: absolute; bottom: 0; left: 0; width: 35cqw; display: grid;
-  pointer-events: auto;
-}
-#power-test button {
-  min-height: 32px; padding: 0 .6cqw; border: 1px solid #946145;
-  color: #fff3d0; background: #302031ed; font-size: max(8px, 2.2cqw);
-}
 #power-stats {
+  position: absolute; bottom: 0; left: 0; width: 35cqw;
   padding: .5cqw; background: #211426d9; color: #fff5cd;
   font-size: max(7px, 1.85cqw); white-space: pre-line;
 }
-.power-actions { display: flex; }
-.power-actions button { flex: 1; }
 .has-debug-hp-bars .boss-meter {
   height: auto;
   aspect-ratio: 606 / 150;
