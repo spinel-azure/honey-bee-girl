@@ -139,6 +139,32 @@ canvas, img, .meter, .honey-portrait { image-rendering: pixelated; }
   aspect-ratio: 616 / 145;
   background-image: url("../assets/images/hp-bars/player_frame.png");
 }
+.life-meter .honeycomb-cell { display: none; }
+.has-debug-honeycombs .life-meter { background-image: url("../assets/images/hp-bars/player_frame_v1.2.png"); }
+.has-debug-honeycombs .honeycomb-cell {
+  display: block;
+  position: absolute;
+  width: calc(100% * 36 / 616);
+  height: calc(100% * 38 / 145);
+  left: calc(100% * var(--cell-x) / 616);
+  top: calc(100% * var(--cell-y) / 145);
+  background: center / 100% 100% no-repeat;
+}
+.honeycomb-cell:nth-of-type(1) { --cell-x: 72; --cell-y: 40; }
+.honeycomb-cell:nth-of-type(2) { --cell-x: 51; --cell-y: 77; }
+.honeycomb-cell:nth-of-type(3) { --cell-x: 94; --cell-y: 77; }
+.honeycomb-cell[data-state="off"] { background-image: url("../assets/images/hp-bars/honeycomb_off.png"); }
+.honeycomb-cell[data-state="on"] { background-image: url("../assets/images/hp-bars/honeycomb_on.png"); }
+.honeycomb-cell[data-state="flash"] { background-image: url("../assets/images/hp-bars/honeycomb_flash.png"); }
+#power-test {
+  position: absolute; bottom: 0; left: 0; width: 35cqw; display: flex;
+  pointer-events: auto;
+}
+#power-test button {
+  min-height: 32px; padding: 0 .6cqw; border: 1px solid #946145;
+  color: #fff3d0; background: #302031ed; font-size: max(8px, 2.2cqw);
+}
+#power-step { flex: 1; }
 .has-debug-hp-bars .boss-meter {
   height: auto;
   aspect-ratio: 606 / 150;
@@ -281,9 +307,9 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 
 .panel h2 { margin: 0; color: #ffdb82; font-size: 6cqw; }
 #overlay[data-screen="clear"] .panel { max-height: 98%; overflow-y: auto; padding: 4cqw; gap: 1.5cqw; touch-action: pan-y; }
-#game:has(#debug-fps:not([hidden])) #overlay[data-screen="clear"] { background: #120b1738; }
-#game:has(#debug-fps:not([hidden])) #overlay[data-screen="clear"] .panel { background: #261a2c99; }
-#game:has(#debug-fps:not([hidden])) #overlay[data-screen="clear"] #overlay-text { text-shadow: 1px 2px #140b12; }
+#game.is-debug-run #overlay[data-screen="clear"] { background: #120b1738; }
+#game.is-debug-run #overlay[data-screen="clear"] .panel { background: #261a2c99; }
+#game.is-debug-run #overlay[data-screen="clear"] #overlay-text { text-shadow: 1px 2px #140b12; }
 #overlay:not([data-screen="clear"]) #share-record { display: none; }
 #share-record, #share-code { font: 2.6cqw/1.4 "THS VRAM", "DotGothic16", sans-serif; }
 #share-form { color: #bcaebb; text-align: center; font: max(11px, 2.2cqw)/1.4 "DotGothic16", sans-serif; }
@@ -449,7 +475,7 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 }
 #stage-select-title { margin: 0; color: #ffdc83; font-size: 7cqw; }
 .stage-list { display: grid; gap: 1.5cqw; width: 64cqw; }
-.stage-list button, #stage-back {
+.stage-list button, #stage-back, #fps-check {
   position: relative; min-height: max(44px, 10cqw); color: #fff0c4;
   border: 1px solid #8d6045; border-radius: 1cqw; background: #302031;
   font-size: max(14px, 4.6cqw);
@@ -462,5 +488,7 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
   background: center / 90% no-repeat url("../assets/bumble/bumble_icon.png");
 }
 #stage-cursor.is-animated { background: none; }
+#fps-check { width: 64cqw; }
+#fps-check span { color: #ffdd87; }
 #stage-back { padding-inline: 6cqw; }
 #stage-status { position: absolute; bottom: 8%; margin: 0; font: max(12px, 3cqw) "DotGothic16", sans-serif; }

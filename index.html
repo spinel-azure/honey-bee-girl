@@ -29,6 +29,7 @@
   <script defer src="./js/studio-splash.js"></script>
   <script defer src="./js/bumble.js"></script>
   <script defer src="./js/hive-access.js"></script>
+  <script defer src="./js/honeycomb-indicator.js"></script>
   <script defer src="./js/main.js"></script>
 </head>
 <body>
@@ -53,7 +54,11 @@
           </div>
           <div class="score-row">SCORE:<b id="score">00000000</b></div>
           <div class="pilot-row"><span>BOMB:<b id="bomb-count">3</b></span><span id="speed">MOVE:FAST</span></div>
-          <div class="meter life-meter"><div id="life" class="fill"></div><span id="life-count">HP 10 / 10</span></div>
+          <div class="meter life-meter"><div id="life" class="fill"></div><span class="honeycomb-cell" data-state="off" aria-hidden="true"></span><span class="honeycomb-cell" data-state="off" aria-hidden="true"></span><span class="honeycomb-cell" data-state="off" aria-hidden="true"></span><span id="life-count">HP 10 / 10</span></div>
+        </div>
+        <div id="power-test" role="group" aria-label="ショット強化表示のテスト" hidden>
+          <button id="power-step" type="button" aria-label="ショット強化表示を1段階上げる">POWER 1 / 4</button>
+          <button id="power-reset" type="button" aria-label="ショット強化表示をリセット">RESET</button>
         </div>
       </footer>
     </div>
@@ -99,6 +104,7 @@
         <button type="button" disabled>STAGE 5</button>
       </div>
       <canvas id="stage-cursor" width="64" height="64" aria-hidden="true"></canvas>
+      <button id="fps-check" type="button" aria-pressed="true">FPS CHECK <span>ON</span></button>
       <button id="stage-back" type="button">BACK</button>
       <p id="stage-status" role="status"></p>
     </section>

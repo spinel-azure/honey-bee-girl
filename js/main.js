@@ -131,15 +131,34 @@ async function mountHoneyBeeGirl() {
   let highlightedStage, stageRequest;
   const debugFps = byId('debug-fps');
   let debugRun = false;
+  const fpsCheck = byId('fps-check');
+  const powerTest = byId('power-test');
+  const honeycomb = createHoneycombIndicator([...hud.querySelectorAll('.honeycomb-cell')], byId('power-step'));
+  let fpsVisible = true;
   let debugHealthBars;
-  function loadDebugHealthBars() {
-    return debugHealthBars ??= Promise.all(
-      ['player_frame', 'player_fill', 'boss_frame', 'boss_fill'].map(name => {
-        const image = new Image();
-        image.src = './assets/images/hp-bars/' + name + '.png';
-        return image.decode();
-      }),
-    ).then(() => true, () => false);
+  let debugHoneycombs;
+
+  fpsCheck.addEventListener('click', () => {
+    fpsVisible = !fpsVisible;
+    fpsCheck.setAttribute('aria-pressed', String(fpsVisible));
+    fpsCheck.firstElementChild.textContent = fpsVisible ? 'ON' : 'OFF';
+    debugFps.hidden = !fpsVisible;
+  });
+  byId('power-step').addEventListener('click', () => {
+    if (screen === 'play' && !powerTest.hidden) {
+      honeycomb.setLevel(honeycomb.level + 1, { flash: true, nowMs: game.elapsed * 1000 });
+    }
+  });
+  byId('power-reset').addEventListener('click', () => {
+    if (screen === 'play' && !powerTest.hidden) honeycomb.setLevel(1);
+  });
+
+  function loadHudImages(names) {
+    return Promise.all(names.map(name => {
+      const image = new Image();
+      image.src = './assets/images/hp-bars/' + name + '.png';
+      return image.decode();
+    })).then(() => true, () => false);
   }
   const flightMeter = createFlightMeter(debugFps);
   function pilotArt() {
@@ -150,15 +169,21 @@ async function mountHoneyBeeGirl() {
     onAccess() {
       if (wantsRenderedPilot) render.loadRenderedPilots();
       debugRun = true;
-      loadDebugHealthBars().then(ready => {
+      canvas.parentElement.classList.add('is-debug-run');
+      debugHealthBars ??= loadHudImages(['player_frame', 'player_fill', 'boss_frame', 'boss_fill']);
+      debugHoneycombs ??= loadHudImages(['player_frame_v1.2', 'honeycomb_off', 'honeycomb_on', 'honeycomb_flash']);
+      debugHealthBars.then(ready => {
         if (debugRun && ready) hud.classList.add('has-debug-hp-bars');
+      });
+      Promise.all([debugHealthBars, debugHoneycombs]).then(([barsReady, cellsReady]) => {
+        if (debugRun && barsReady && cellsReady) hud.classList.add('has-debug-honeycombs');
       });
       screen = 'stage-select';
       title.hidden = overlay.hidden = hiveTrigger.hidden = true;
       stageSelect.hidden = false;
       stageStatus.textContent = '';
       stageButtons[params.get('stage') === '2' ? 1 : 0].focus();
-      debugFps.hidden = false;
+      debugFps.hidden = !fpsVisible;
     },
   });
 
@@ -220,6 +245,9 @@ async function mountHoneyBeeGirl() {
     setText(speedValue, slow ? 'MOVE:SLOW' : 'MOVE:FAST');
     setText(lifeCount, 'HP ' + game.hp + ' / ' + game.pilot.maxHp);
     setHealth(life, game.hp / game.pilot.maxHp);
+    powerTest.hidden = !debugRun || screen !== 'play' || Boolean(introSteps)
+      || !hud.classList.contains('has-debug-honeycombs');
+    if (!powerTest.hidden) honeycomb.update(game.elapsed * 1000);
     const activeBoss = queenEventTime === null && game.boss && game.boss.hp > 0 ? game.boss : null;
     if ((activeBoss?.kind ?? null) !== shownBoss) {
       shownBoss = activeBoss?.kind ?? null;
@@ -241,6 +269,7 @@ async function mountHoneyBeeGirl() {
   }
 
   function showPanel(kind, heading, message, action) {
+    powerTest.hidden = true;
     overlay.dataset.screen = kind;
     shareForm.hidden = debugRun || kind !== 'clear';
     hiveTrigger.hidden = kind !== 'options';
@@ -272,7 +301,9 @@ async function mountHoneyBeeGirl() {
     stageRequest = null;
     if (debugRun) game = new Game();
     debugRun = false;
-    hud.classList.remove('has-debug-hp-bars');
+    canvas.parentElement.classList.remove('is-debug-run');
+    hud.classList.remove('has-debug-hp-bars', 'has-debug-honeycombs');
+    powerTest.hidden = true;
     renderedPilot = null;
     debugFps.hidden = true;
     flightMeter.reset();
@@ -292,7 +323,10 @@ async function mountHoneyBeeGirl() {
       queenEventTime = null;
       game.reset(characterId);
       renderedPilot = debugRun && wantsRenderedPilot ? render.renderedFlights[characterId] : null;
-      if (debugRun) flightMeter.reset();
+      if (debugRun) {
+        flightMeter.reset();
+        honeycomb.setLevel(1);
+      }
       introSteps = characterId === 1 ? SISTER_TURN_STEPS + GO_STEPS : INTRO_STEPS;
     }
     screen = queenEventTime === null ? 'play' : 'queen-event';
@@ -353,6 +387,7 @@ async function mountHoneyBeeGirl() {
   }
 
   function finish() {
+    powerTest.hidden = true;
     clearRecord = null;
     resetCode();
     if (!debugRun) {
@@ -488,9 +523,11 @@ async function mountHoneyBeeGirl() {
     (ctx, demo, time) => render.flightDemo(ctx, demo, time), () => render.sisterAvailable);
   function moveStage(step) {
     if (stageRequest) return;
-    const from = stageButtons.indexOf(highlightedStage);
-    const next = stageButtons[Math.max(0, Math.min(stageButtons.length - 1, from + step))];
-    if (next === highlightedStage) return;
+    const choices = [...stageButtons, fpsCheck, byId('stage-back')];
+    const focused = document.activeElement;
+    const from = choices.indexOf(choices.includes(focused) ? focused : highlightedStage);
+    const next = choices[Math.max(0, Math.min(choices.length - 1, from + step))];
+    if (next === focused) return;
     audio.play(['menu-cursor']);
     next.focus();
   }
