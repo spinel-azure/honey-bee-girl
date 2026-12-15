@@ -96,6 +96,7 @@
       <div class="stage-list">
         <button type="button" data-stage="1">STAGE 1</button>
         <button type="button" data-stage="2">STAGE 2</button>
+        <button type="button" data-stage="bonus">BONUS STAGE</button>
         <button type="button" disabled>STAGE 3</button>
         <button type="button" disabled>STAGE 4</button>
         <button type="button" disabled>STAGE 5</button>
@@ -104,6 +105,19 @@
       <button id="fps-check" type="button" aria-pressed="true">FPS CHECK <span>ON</span></button>
       <button id="stage-back" type="button">BACK</button>
       <p id="stage-status" role="status"></p>
+    </section>
+    <section id="sky-dash" tabindex="-1" aria-label="HONEY SKY DASH" hidden>
+      <canvas width="540" height="960" aria-label="ボーナスステージ"></canvas>
+      <button id="sky-pause" type="button" aria-label="ポーズ">Ⅱ</button>
+      <div id="sky-panel" hidden>
+        <div class="panel">
+          <h2 id="sky-heading">HONEY SKY DASH!</h2>
+          <p id="sky-result"></p>
+          <button id="sky-course" type="button">FLOWER EXPRESS</button>
+          <button id="sky-start" type="button">START</button>
+          <button id="sky-back" type="button">STAGE SELECT</button>
+        </div>
+      </div>
     </section>
     <section id="character-select" aria-label="SELECT YOUR GIRL!" hidden>
       <button type="button" class="girl-card honey" aria-label="ハニーちゃんを選択">

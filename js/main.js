@@ -309,6 +309,7 @@ async function mountHoneyBeeGirl() {
     }
     queenEventTime = null;
     screen = 'title';
+    bonusSelected = false;
     stageSelect.hidden = true;
     stageRequest = null;
     if (debugRun) game = new Game();
@@ -533,8 +534,39 @@ async function mountHoneyBeeGirl() {
     onDive() { if (screen === "play" && !introSteps) game.dive(); },
   });
 
-  const picker = createCharacterSelect(byId('character-select'), titleHoney, audio, id => play(true, id), () => showTitle(),
+  let bonusSelected = false;
+  const skyRoot = byId('sky-dash');
+  let skyScreen;
+  const picker = createCharacterSelect(byId('character-select'), titleHoney, audio,
+    id => bonusSelected && debugRun ? openSkyDash(id) : play(true, id),
+    () => bonusSelected && debugRun ? leaveSkyDash() : showTitle(),
     (ctx, demo, time) => render.flightDemo(ctx, demo, time), () => render.sisterAvailable);
+  function leaveSkyDash() {
+    skyScreen?.dispose();
+    skyScreen = null;
+    skyRoot.hidden = true;
+    screen = 'stage-select';
+    stageSelect.hidden = false;
+    stageStatus.textContent = '';
+    stageButtons.find(button => button.dataset.stage === 'bonus').focus();
+    gamepad.suspend();
+  }
+
+  async function openSkyDash(characterId) {
+    screen = 'bonus';
+    skyRoot.hidden = false;
+    skyRoot.focus();
+    try {
+      const { mountSkyDash } = await import('./sky-dash-scene.mjs');
+      if (screen !== 'bonus' || !debugRun) return;
+      skyScreen = mountSkyDash(skyRoot, { characterId, audio, onExit: leaveSkyDash,
+        playerHp: HoneyBeeGame.PILOTS[characterId].maxHp });
+    } catch {
+      leaveSkyDash();
+      stageStatus.textContent = 'BONUS STAGE LOAD ERROR';
+    }
+  }
+
   function moveStage(step) {
     if (stageRequest) return;
     const choices = [...stageButtons, fpsCheck, byId('stage-back')];
@@ -556,6 +588,12 @@ async function mountHoneyBeeGirl() {
       if (screen !== 'stage-select' || stageRequest) return;
       button.focus();
       audio.play(['menu-confirm']);
+      bonusSelected = button.dataset.stage === 'bonus';
+      if (bonusSelected) {
+        stageSelect.hidden = true;
+        start.click();
+        return;
+      }
       const stage = Number(button.dataset.stage);
       if (stage === 2) {
         const request = stageRequest = Symbol();
@@ -836,6 +874,11 @@ async function mountHoneyBeeGirl() {
     const wasPlaying = screen === 'play';
     const pad = gamepad.poll(document.hasFocus());
     if (gamepadStatus.hidden === gamepad.connected) gamepadStatus.hidden = !gamepad.connected;
+    if (screen === 'bonus') {
+      skyScreen?.frame(document.hidden ? 0 : delta, pad, gamepad.connected);
+      requestAnimationFrame(frame);
+      return;
+    }
     handleGamepad(pad);
     attract.tick(Math.min(delta,.25),screen === 'title',title);
     if (screen === 'title') title.inert = attract.active;
