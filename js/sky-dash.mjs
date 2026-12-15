@@ -4,7 +4,7 @@ export const courses=[
  {title:'FLOWER EXPRESS',async load(){const res=await fetch(asset('flower-express.json'));if(!res.ok)throw Error('Course unavailable');return compileCourse(await res.json());}},
  {title:'PROTOTYPE 026',async load(){return legacyCourse();}},
 ];
-export async function createSkyDash({canvas,course,characterId,audio,onComplete}) {
+export async function createSkyDash({canvas,course,characterId,audio,drawHoneyGem,onComplete}) {
  const total=course.items.filter(item=>!item.bee).length;
 const g=canvas.getContext('2d'),pi=Math.PI,S=Math.sin,C=Math.cos,R=Math.random,D=Math.hypot,ink='#29143f',gold='#ffdc44',white='#fff',pink='#ff3877'
 function load(src,key){return new Promise((ok,reject)=>{let i=new Image;i.onload=()=>{if(!key)return ok(i)
@@ -181,7 +181,15 @@ function update(dt){if(dt<=0)return;
  let d=o.at-t
  if(d>early)continue
  if(crosses(o,dt)){
- o.done=true;if(o.bee)stock[o.item]++;else{got++;longest=Math.max(longest,++chain)}beep(720+Math.min(chain,12)*65,.105,.065)
+ o.done=true;
+ if(o.bee){
+  stock[o.item]++;
+  beep(720+Math.min(chain,12)*65,.105,.065);
+ } else {
+  got++;
+  longest=Math.max(longest,++chain);
+  audio.play(['gem-pickup']);
+ }
  for(let i=0;i<12;i++)stars.push({u:o.u,v:o.v,a:i*pi/6,b:95+R()*140,life:.41})
  }else if(d< -late){o.done=true;if(!o.bee)chain=0}}
  trail=[[x,y]]
@@ -370,29 +378,30 @@ function garden(list){
  }
 }
 function hex(u,v,r,k){g.beginPath();for(let j=0;j<6;j++)g.lineTo(u+r*C(j*pi/3),v+r*S(j*pi/3));g.closePath();g.fillStyle=k;g.fill()}
-function gem(u,v,r,a){
- local(u,v,r/32,0,()=>{g.scale(.69+.31*Math.abs(C(a)),1);hex(0,0,35,'#672459');hex(0,0,31,'#ff940f');hex(0,-3,28,'#fff484');hex(0,-1,22,'#e06406');hex(0,0,18,'#ffbe0e')
- for(let j=0;j<6;j++){g.rotate(pi/3);g.beginPath();g.moveTo(0,0);g.lineTo(18,0);g.lineTo(9,15.6);g.fillStyle=['#ffe96b','#ffb10e','#fff8b0','#ffed58','#ffb30e','#ff8c09'][j];g.fill()}
- dot(-12,-11,3,white,11);dot(-12,-11,10,white,3)})
+function gem(x,y,radius,phase=0){
+ g.save();
+ g.imageSmoothingEnabled=false;
+ drawHoneyGem(g,x,y,radius*2,t,phase);
+ g.restore();
 }
 function race(list){
  let first=list[0]
  if(first){
  g.save();g.strokeStyle='#fffce8ab';g.lineWidth=4;g.setLineDash([5,9]);g.beginPath()
  for(let o of list)g.lineTo(o.a,o.b);g.stroke();g.restore()
- for(let o of list.reverse())o.bee?dropIcon(o):gem(o.a,o.b,34*o.r,t*5+o.id)
+ for(let o of list.reverse())o.bee?dropIcon(o):gem(o.a,o.b,34*o.r,(o.id*.173)%1)
  }
  delivery();honey()
  if(first){
  let {u,v}=first
  g.lineWidth=4;g.strokeStyle='#502557';g.beginPath();g.arc(u,v,44,0,2*pi);g.stroke()
  g.strokeStyle='#fffbe0';g.beginPath();g.arc(u,v,41,-pi/2,pi*2*clamp(1-(first.at-t-early)/.9,0,1)-pi/2);g.stroke()
- if(first.at-t<=early)first.bee?dropIcon(first):gem(u,v,24,t*6)
+ if(first.at-t<=early)first.bee?dropIcon(first):gem(u,v,24,(first.id*.173)%1)
  }
  for(let f of stars){let r=(.41-f.life)*f.b;dot(f.u+r*C(f.a),f.v+r*S(f.a),f.life*14,gold)}
  if(chain>1)txt(chain+' CHAIN',270,147,24,gold)
  countdown()
- box(0,0,540,94,'#211539ed');gem(37,44,23,t*4);txt(got+'/'+total,111,54,27)
+ box(0,0,540,94,'#211539ed');gem(37,44,23);txt(got+'/'+total,111,54,27)
  txt(pad(got*500),267,57,37,gold);txt(Math.max(0,course.duration-t).toFixed(1),402,55,31,t>course.duration-5?pink:white)
  box(493,30,6,22,white);box(505,30,6,22,white);box(0,87,540*(1-t/course.duration),7,gold)
  box(0,908,540,52,'#211539ed');txt(grounded?'DASH':'FLY',58,942,21,gold);txt('HP '+stock.HP+'   BOMB '+stock.BOMB,267,941,16);txt('SE',494,942,19)

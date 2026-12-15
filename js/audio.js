@@ -337,6 +337,7 @@ function createHoneyBeeAudio() {
       music.pause();
       if (queenIntro) pauseIntroAlarm();
     },
+    resetGemPitch() { lastGem = -Infinity; },
     play(events) {
       if (!settings.se.enabled || settings.se.level === 0) return;
       for (const name of events) {

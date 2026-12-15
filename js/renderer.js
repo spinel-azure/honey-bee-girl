@@ -403,23 +403,28 @@ const HoneyBeeRenderer = (() => {
       }
     }
 
+    function drawHoneyGem(target, x, y, size, age, rotationPhase = 0, glintPhase = rotationPhase) {
+      const left = Math.round(x - size / 2);
+      const top = Math.round(y - size / 2);
+      if (gemAtlas) {
+        const cell = HoneyGemArt.SIZE;
+        const phase = (age / HoneyGemArt.PERIOD + rotationPhase) % 1;
+        const frame = reducedMotion.matches ? 0 : Math.floor(phase * HoneyGemArt.COUNT);
+        target.drawImage(gemAtlas.canvas, frame * cell, 0, cell, cell, left, top, size, size);
+      } else {
+        const phase = (age / 1.5 + glintPhase) % 1;
+        const frame = reducedMotion.matches ? gemGlints[2] : gemGlints[Math.floor(phase * 32)] || gemSprite;
+        target.drawImage(frame, left, top, size, size);
+      }
+    }
+
     function drawPickups(game, debugRun) {
       if (debugRun) {
         const still = reducedMotion.matches;
         for (const gem of game.gems) liveGemDraw(ctx, gem, still);
       } else {
         for (const gem of game.gems) {
-          if (gemAtlas) {
-            const frame = reducedMotion.matches ? 0 : Math.floor(((gem.age / HoneyGemArt.PERIOD + gem.rotationPhase) % 1) * HoneyGemArt.COUNT);
-            const size = HoneyGemArt.SIZE;
-            ctx.drawImage(gemAtlas.canvas, frame * size, 0, size, size,
-              Math.round(gem.x - GEM_DISPLAY_SIZE / 2), Math.round(gem.y - GEM_DISPLAY_SIZE / 2),
-              GEM_DISPLAY_SIZE, GEM_DISPLAY_SIZE);
-            continue;
-          }
-          const phase = (gem.age / 1.5 + gem.glintPhase) % 1;
-          const frame = reducedMotion.matches ? gemGlints[2] : gemGlints[Math.floor(phase * 32)] || gemSprite;
-          sprite(frame, gem.x, gem.y, GEM_DISPLAY_SIZE);
+          drawHoneyGem(ctx, gem.x, gem.y, GEM_DISPLAY_SIZE, gem.age, gem.rotationPhase, gem.glintPhase);
         }
       }
       if (debugRun) drawPowerHoneys(game.powerHoneys);
@@ -623,7 +628,7 @@ const HoneyBeeRenderer = (() => {
     function renderStreamSnapshot(target, game) {
       stageTwo?.draw(target.getContext("2d"), game.scroll, game.environmentTime);
     }
-    return { battle, title, portrait, loadPowerHoney, flightDemo, renderStreamSnapshot, sisterAvailable: !!sisterFlight, loadRenderedPilots, renderedFlights, flightCacheBytes, loadStageTwo, hasStreamBridge: () => !!stageTwo?.bridge };
+    return { battle, title, portrait, drawHoneyGem, loadPowerHoney, flightDemo, renderStreamSnapshot, sisterAvailable: !!sisterFlight, loadRenderedPilots, renderedFlights, flightCacheBytes, loadStageTwo, hasStreamBridge: () => !!stageTwo?.bridge };
   }
 
   return { createRenderer };

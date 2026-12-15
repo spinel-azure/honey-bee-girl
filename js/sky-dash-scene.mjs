@@ -1,6 +1,6 @@
 import { courses, createSkyDash } from './sky-dash.mjs';
 
-export function mountSkyDash(root, {characterId, audio, onExit, playerHp}) {
+export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, playerHp}) {
   const canvas = root.querySelector('canvas');
   const panel = root.querySelector('#sky-panel');
   const title = root.querySelector('#sky-heading');
@@ -66,9 +66,10 @@ export function mountSkyDash(root, {characterId, audio, onExit, playerHp}) {
     try {
       const course=await courses[index].load();
       if (abort.signal.aborted) return;
-      const prepared=await createSkyDash({canvas,course,characterId,audio,onComplete:complete});
+      const prepared=await createSkyDash({canvas,course,characterId,audio,drawHoneyGem,onComplete:complete});
       if (abort.signal.aborted) {prepared.dispose();return;}
       session=prepared;
+      audio.resetGemPitch();
       phase='play';
       panel.hidden=true;pause.hidden=false;
       root.focus();session.unlock();

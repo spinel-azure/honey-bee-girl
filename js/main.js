@@ -559,7 +559,7 @@ async function mountHoneyBeeGirl() {
     try {
       const { mountSkyDash } = await import('./sky-dash-scene.mjs');
       if (screen !== 'bonus' || !debugRun) return;
-      skyScreen = mountSkyDash(skyRoot, { characterId, audio, onExit: leaveSkyDash,
+      skyScreen = mountSkyDash(skyRoot, { characterId, audio, drawHoneyGem: render.drawHoneyGem, onExit: leaveSkyDash,
         playerHp: HoneyBeeGame.PILOTS[characterId].maxHp });
     } catch {
       leaveSkyDash();
