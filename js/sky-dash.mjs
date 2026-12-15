@@ -68,6 +68,17 @@ function horizon(){
 }
 function scaleBee(){return cam.on?1-(1-cam.zoom/100)*clamp((floorY-y)/618,0,1):1}
 function dropIcon(o){
+ const atlas = supplyArt[o.item];
+ if (atlas) {
+  const frame = reducedMotion.matches ? 0 : Math.floor((t % 2.4) * 30);
+  const size = 36 * o.r;
+  g.save();
+  g.imageSmoothingEnabled = false;
+  g.drawImage(atlas, frame % 12 * 64, Math.floor(frame / 12) * 64, 64, 64,
+   Math.round(o.a - size / 2), Math.round(o.b - size / 2), size, size);
+  g.restore();
+  return;
+ }
  const r=o.r,hp=o.item==='HP'
  local(o.a,o.b,r,0,()=>{
  dot(0,0,40,ink);dot(0,0,35,hp?'#ee3971':'#6052cc');dot(0,0,29,ink)
@@ -396,7 +407,7 @@ function race(list){
  let {u,v}=first
  g.lineWidth=4;g.strokeStyle='#502557';g.beginPath();g.arc(u,v,44,0,2*pi);g.stroke()
  g.strokeStyle='#fffbe0';g.beginPath();g.arc(u,v,41,-pi/2,pi*2*clamp(1-(first.at-t-early)/.9,0,1)-pi/2);g.stroke()
- if(first.at-t<=early)first.bee?dropIcon(first):gem(u,v,24,(first.id*.173)%1)
+ if(!first.bee && first.at-t<=early)gem(u,v,24,(first.id*.173)%1)
  }
  for(let f of stars){let r=(.41-f.life)*f.b;dot(f.u+r*C(f.a),f.v+r*S(f.a),f.life*14,gold)}
  if(chain>1)txt(chain+' CHAIN',270,147,24,gold)
@@ -407,7 +418,10 @@ function race(list){
  box(0,908,540,52,'#211539ed');txt(grounded?'DASH':'FLY',58,942,21,gold);txt('HP '+stock.HP+'   BOMB '+stock.BOMB,267,941,16);txt('SE',494,942,19)
 }
 
- const [hFly,hRun,flowerArt,cloudArt,ridgeArt,treeArt,sFly,sRun,bumbleArt]=await Promise.all([
+ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+ const loadSupply = name => load(name).then(image =>
+  image.naturalWidth === 768 && image.naturalHeight === 384 ? image : null, () => null);
+ const [hFly,hRun,flowerArt,cloudArt,ridgeArt,treeArt,sFly,sRun,bumbleArt,bombHoney,hpHoney]=await Promise.all([
  load("honey-flight.png"),
  load("honey-run.png"),
  load("flowers.png"),
@@ -416,8 +430,11 @@ function race(list){
  load("trees.png"),
  load("sister-flight.png"),
  load("sister-run.png"),
- load("bumble.webp",true)
+ load("bumble.webp",true),
+ loadSupply("bomb_honey_rotation_64.png"),
+ loadSupply("hp_honey_rotation_64.png"),
  ]);
+ const supplyArt = { BOMB: bombHoney, HP: hpHoney };
  beeImage=bumbleArt;grove=prepareTrees(treeArt);ridge=makeRidge(ridgeArt);
  banks=makeSky(cloudArt);flowers=prepareFlowers(flowerArt);
  sets=[[hFly,hRun],[sFly,sRun]];choose(characterId);start();
