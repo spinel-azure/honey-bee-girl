@@ -132,6 +132,13 @@ async function mountHoneyBeeGirl() {
   const debugFps = byId('debug-fps');
   let debugRun = false;
   const fpsCheck = byId('fps-check');
+  const gemShadowTest = byId('gem-shadow-test');
+  const gemTestLabels = ['GEM TEST: OFF', 'GEM TEST: SHADOW OFF', 'GEM TEST: SHADOW ON'];
+  let gemTestMode = 0;
+  gemShadowTest.addEventListener('click', () => {
+    gemTestMode = (gemTestMode + 1) % gemTestLabels.length;
+    gemShadowTest.textContent = gemTestLabels[gemTestMode];
+  });
   const powerStats = byId('power-stats');
   let powerArtReady = false;
   let shownPowerAttack, shownPowerItems;
@@ -227,7 +234,7 @@ async function mountHoneyBeeGirl() {
     const introMs = introAge * STEP * 1000;
     const waving = introAge < WAVE_STEPS;
     render.battle(game, {
-      slow, debugRun, renderedPilot, playerSample: debugRun ? playerSample : null,
+      slow, debugRun, gemShadows: !debugRun || gemTestMode !== 1, renderedPilot, playerSample: debugRun ? playerSample : null,
       animationTime: game.elapsed + (sister ? Math.max(0, introAge - SISTER_TURN_STEPS) : introAge) * STEP,
       introText: ready ? 'READY' : introSteps > 0 ? 'GO!' : '',
       turnFrame: ready ? (sister ? SISTER_POSE_END_MS.findIndex(end => introMs < end) : waving ? Number(introAge >= FRONT_STEPS) : 2 + Math.floor((introAge - WAVE_STEPS) / (TURN_STEPS / 4))) : -1,
@@ -462,7 +469,7 @@ async function mountHoneyBeeGirl() {
     const chance = clear && game.stage === 1 ? 'QUEEN CHANCE! +' + game.queenBonus.toLocaleString('en-US') + '（参考点）\n' : '';
     let message = (game.stage === 2 ? 'STAGE02 / FOREST STREAM\n' : '') + game.pilot.name + '\n' + chance + bonus + 'SCORE  ' + padded(game.score);
     if (!debugRun) message += '\nBEST   ' + padded(best);
-    else if (clear) message += '\n\n' + flightMeter.finish(game, pilotArt(), render.flightCacheBytes(game, renderedPilot));
+    else if (clear) message += '\n\n' + flightMeter.finish(game, pilotArt(), render.flightCacheBytes(game, renderedPilot), gemTestMode);
     showPanel(game.outcome, clear ? 'STAGE CLEAR!' : 'GAME OVER', message, 'RETRY');
   }
 
@@ -569,7 +576,7 @@ async function mountHoneyBeeGirl() {
 
   function moveStage(step) {
     if (stageRequest) return;
-    const choices = [...stageButtons, fpsCheck, byId('stage-back')];
+    const choices = [...stageButtons, fpsCheck, gemShadowTest, byId('stage-back')];
     const focused = document.activeElement;
     const from = choices.indexOf(choices.includes(focused) ? focused : highlightedStage);
     const next = choices[Math.max(0, Math.min(choices.length - 1, from + step))];
@@ -605,7 +612,7 @@ async function mountHoneyBeeGirl() {
         if (!ready) return;
       }
       if (stage === 2) { aceEntrance.load(); aceDefeat.load(); }
-      game = new Game({ stage, powerEnabled: debugRun && powerArtReady, measureQueenDrop: benchmarkGems, bridgeEnabled: render.hasStreamBridge() });
+      game = new Game({ stage, powerEnabled: debugRun && powerArtReady, measureQueenDrop: benchmarkGems || gemTestMode !== 0, bridgeEnabled: render.hasStreamBridge() });
       stageSelect.hidden = true;
       start.click();
     });
@@ -704,7 +711,7 @@ async function mountHoneyBeeGirl() {
     }
     const { characterId, powerLevel } = game;
     aceEntrance.load(); aceDefeat.load();
-    game = new Game({ stage: 2, powerEnabled: debugRun && powerArtReady, measureQueenDrop: benchmarkGems, bridgeEnabled: render.hasStreamBridge() });
+    game = new Game({ stage: 2, powerEnabled: debugRun && powerArtReady, measureQueenDrop: benchmarkGems || gemTestMode !== 0, bridgeEnabled: render.hasStreamBridge() });
     play(true, characterId, powerLevel);
   });
   backTitle.addEventListener('click', () => {
@@ -869,7 +876,7 @@ async function mountHoneyBeeGirl() {
       flightMeter.sample(now, delta, inBattle ? game : null, art,
         inBattle ? render.flightCacheBytes(game, renderedPilot) : 0,
         screen === 'play' ? playerSample.drawMs : null, screen === 'play' && !introSteps,
-        screen === 'play' ? playerSample.bridge : null);
+        screen === 'play' ? playerSample.bridge : null, gemTestMode !== 0);
     }
     const wasPlaying = screen === 'play';
     const pad = gamepad.poll(document.hasFocus());
@@ -965,6 +972,7 @@ async function mountHoneyBeeGirl() {
 function createFlightMeter(element) {
   const times = new Float64Array(240);
   const runTimes = [];
+  const gemWindowTimes = [];
   let next = 0, count = 0, shownAt = 0;
   let recording = false, drawTotal = 0, drawCount = 0, peakBullets = 0, peakGems = 0;
   function interrupt() {
@@ -975,6 +983,7 @@ function createFlightMeter(element) {
   function reset() {
     interrupt();
     runTimes.length = 0;
+    gemWindowTimes.length = 0;
     drawTotal = drawCount = peakBullets = peakGems = 0;
   }
   function frameStats(sorted) {
@@ -982,9 +991,10 @@ function createFlightMeter(element) {
     return { totalMs, mean: totalMs / sorted.length, maximum: sorted[sorted.length - 1],
       p95: sorted[Math.ceil(sorted.length * .95) - 1] };
   }
-  function sample(now, delta, game, art, bytes, drawMs, active, bridge) {
+  function sample(now, delta, game, art, bytes, drawMs, active, bridge, gemBenchmark) {
     if (active && recording && delta > 0) {
       runTimes.push(delta * 1000);
+      if (gemBenchmark && game.gemHold > 0 && game.gems.length === 100) gemWindowTimes.push(delta * 1000);
       if (drawMs !== null) { drawTotal += drawMs; drawCount++; }
       peakBullets = Math.max(peakBullets, game.bullets.length);
       peakGems = Math.max(peakGems, game.gems.length);
@@ -1007,7 +1017,7 @@ function createFlightMeter(element) {
       ...(bridge ? ['BRIDGE Y ' + bridge.y + ' / x' + bridge.scale.toFixed(3) + ' / ' + bridge.ms.toFixed(2) + ' ms'] : [])
     ].join('\n') : 'DEBUG / ' + fps;
   }
-  function finish(game, art, bytes) {
+  function finish(game, art, bytes, gemTestMode) {
     if (!runTimes.length) return 'DEBUG REPORT：計測データなし';
     const { totalMs, mean, maximum, p95 } = frameStats(runTimes.sort((a, b) => a - b));
     const averageFps = 1000 / mean, minimumFps = 1000 / maximum;
@@ -1022,7 +1032,17 @@ function createFlightMeter(element) {
       'FRAME AVG ' + mean.toFixed(1) + ' / MAX ' + maximum.toFixed(1) + ' / P95 ' + p95.toFixed(1) + ' ms',
       'PLAYER AVG ' + (averageDrawMs === null ? '--' : averageDrawMs.toFixed(3)) + ' ms / CACHE ' + (bytes / 1024).toFixed(1) + ' KiB',
       'PEAK BULLETS ' + peakBullets + ' / GEMS ' + peakGems,
+      ...gemWindowReport(gemTestMode),
     ].join('\n');
+  }
+  function gemWindowReport(mode) {
+    if (!mode) return [];
+    const heading = '100 GEMS / SHADOW ' + (mode === 2 ? 'ON' : 'OFF');
+    if (!gemWindowTimes.length) return [heading + ' / NO DATA'];
+    const stats = frameStats(gemWindowTimes.sort((a, b) => a - b));
+    console.info('HBG 100-gem benchmark', { shadow: mode === 2, frames: gemWindowTimes.length, ...stats });
+    return [heading + ' / ' + gemWindowTimes.length + 'F',
+      'P95 ' + stats.p95.toFixed(1) + ' / MAX ' + stats.maximum.toFixed(1) + ' ms'];
   }
   return { reset, interrupt, sample, finish };
 }

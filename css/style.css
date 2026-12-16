@@ -471,7 +471,7 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 }
 #stage-select-title { margin: 0; color: #ffdc83; font-size: 7cqw; }
 .stage-list { display: grid; gap: 1.5cqw; width: 64cqw; }
-.stage-list button, #stage-back, #fps-check {
+.stage-list button, #stage-back, #fps-check, #gem-shadow-test {
   position: relative; min-height: max(44px, 10cqw); color: #fff0c4;
   border: 1px solid #8d6045; border-radius: 1cqw; background: #302031;
   font-size: max(14px, 4.6cqw);
@@ -484,12 +484,13 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
   background: center / 90% no-repeat url("../assets/bumble/bumble_icon.png");
 }
 #stage-cursor.is-animated { background: none; }
-#fps-check { width: 64cqw; }
+#fps-check, #gem-shadow-test { width: 64cqw; }
+#gem-shadow-test { font-size: max(12px, 3.4cqw); }
 #fps-check span { color: #ffdd87; }
 #stage-back { padding-inline: 6cqw; }
 #stage-status { position: absolute; bottom: 8%; margin: 0; font: max(12px, 3cqw) "DotGothic16", sans-serif; }
 
-#stage-select { gap: 2.5cqw; }
+#stage-select { gap: 1.6cqw; }
 .stage-list button { min-height: max(36px, 9cqw); }
 #sky-dash, #sky-dash canvas, #sky-panel { position: absolute; inset: 0; width: 100%; height: 100%; }
 #sky-dash { background: #180e32; }

@@ -291,11 +291,26 @@ const HoneyBeeRenderer = (() => {
       ctx.drawImage(image, Math.round(x - size / 2), Math.round(y - size / 2), size, size);
     }
 
-    function drawQueen(enemy, retreatTime = null) {
+    function queenImage(enemy, retreatTime = null) {
       const frame = retreatTime === null ? Math.floor(enemy.age / QUEEN_HOVER_FRAME_SECONDS) % 6 : retreatTime < QUEEN_RETREAT_START
         ? Math.min(5, Math.floor(retreatTime / QUEEN_TURN_FRAME_SECONDS))
         : 3 + Math.floor((retreatTime - QUEEN_RETREAT_START) / QUEEN_REAR_FLAP_FRAME_SECONDS) % 3;
-      const image = (retreatTime === null ? queenFrames : queenRetreatFrames)[frame];
+      return (retreatTime === null ? queenFrames : queenRetreatFrames)[frame];
+    }
+
+    function aceRetreatImage(stream, time) {
+      const frame = time < .42 ? Math.min(5, Math.floor(time / .07)) : 3 + Math.floor((time - .42) * 18) % 3;
+      return stream.retreatFrames[frame];
+    }
+
+    function enemyImage(enemy, stream) {
+      if (!stream) return enemy.kind === HORNET_QUEEN ? queenImage(enemy) : enemies[enemy.kind];
+      return enemy.kind === HORNET_QUEEN
+        ? stream.aceFrames[Math.floor(enemy.age * 15) % 6]
+        : stream.streamEnemies[enemy.kind];
+    }
+
+    function drawQueen(enemy, retreatTime = null, image = queenImage(enemy, retreatTime)) {
       const x = Math.round(enemy.x - enemy.size / 2);
       const y = Math.round(enemy.y - enemy.size / 2);
       ctx.drawImage(image, x, y);
@@ -418,6 +433,32 @@ const HoneyBeeRenderer = (() => {
       }
     }
 
+    let gemShadowAtlas;
+    function drawGemShadows(gems) {
+      if (!gemAtlas) return;
+      if (!gemShadowAtlas) {
+        const source = gemAtlas.canvas;
+        gemShadowAtlas = rasterize(source, [0, 0, source.width, source.height], source.width, source.height);
+        const paint = gemShadowAtlas.getContext('2d');
+        paint.globalCompositeOperation = 'source-in';
+        paint.fillStyle = '#152921';
+        paint.fillRect(0, 0, source.width, source.height);
+      }
+      if (!gems.length) return;
+      const size = HoneyGemArt.SIZE;
+      const still = reducedMotion.matches;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha = .23;
+      for (const gem of gems) {
+        const phase = (gem.age / HoneyGemArt.PERIOD + gem.rotationPhase) % 1;
+        const frame = still ? 0 : Math.floor(phase * HoneyGemArt.COUNT);
+        ctx.drawImage(gemShadowAtlas, frame * size, 0, size, size,
+          Math.round(gem.x - 5), Math.round(gem.y + 8), 19, 9);
+      }
+      ctx.restore();
+    }
+
     function drawPickups(game, debugRun) {
       if (debugRun) {
         const still = reducedMotion.matches;
@@ -438,13 +479,63 @@ const HoneyBeeRenderer = (() => {
       }
     }
 
+    const enemyShadowMasks = new WeakMap();
+    let gardenShadowsReady = false;
+    let streamShadowsReady = false;
+
+    function prepareEnemyShadows(stream) {
+      if (stream ? streamShadowsReady : gardenShadowsReady) return;
+      const frames = stream
+        ? [...stream.streamEnemies, ...stream.aceFrames, ...stream.retreatFrames]
+        : [...enemies, ...queenFrames, ...queenRetreatFrames];
+      for (const image of frames) {
+        if (enemyShadowMasks.has(image)) continue;
+        const mask = rasterize(image, [0, 0, image.width, image.height], image.width, image.height);
+        const paint = mask.getContext('2d');
+        paint.globalCompositeOperation = 'source-in';
+        paint.fillStyle = stream ? '#102a35' : '#23351d';
+        paint.fillRect(0, 0, mask.width, mask.height);
+        enemyShadowMasks.set(image, mask);
+      }
+      if (stream) streamShadowsReady = true;
+      else gardenShadowsReady = true;
+    }
+
+    function drawEnemyShadow(enemy, image, opacity = 1) {
+      const { x, y, size } = enemy;
+      const width = Math.round(size * .94);
+      const height = Math.round(size * .44);
+      const projectedY = Math.round(y + size * .48);
+      if (projectedY + height / 2 < 0 || projectedY - height / 2 > HEIGHT) return;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha = .27 * opacity;
+      ctx.translate(Math.round(x + size * .2), projectedY);
+      ctx.transform(1, 0, .22, 1, 0, 0);
+      ctx.drawImage(enemyShadowMasks.get(image), -Math.round(width / 2), -Math.round(height / 2), width, height);
+      ctx.restore();
+    }
+
+    function drawEnemyShadows(game, stream) {
+      prepareEnemyShadows(stream);
+      for (const enemy of game.enemies) drawEnemyShadow(enemy, enemyImage(enemy, stream));
+      if (game.defeatedQueen) {
+        const time = game.escapeTime;
+        const opacity = Math.max(0, 1 - Math.max(0, time - QUEEN_RETREAT_START) / .55);
+        drawEnemyShadow(game.defeatedQueen, queenImage(game.defeatedQueen, time), opacity);
+      }
+      if (stream && game.defeatedAce) {
+        const time = game.aceRetreatTime || 0;
+        const opacity = Math.max(0, 1 - Math.max(0, time - .42) / .55);
+        drawEnemyShadow(game.defeatedAce, aceRetreatImage(stream, time), opacity);
+      }
+    }
+
     function drawEnemies(game, stream) {
       for (const enemy of game.enemies) {
-        if (stream) {
-          const image = enemy.kind === HORNET_QUEEN ? stream.aceFrames[Math.floor(enemy.age * 15) % 6] : stream.streamEnemies[enemy.kind];
-          sprite(image, enemy.x, enemy.y, enemy.size);
-        } else if (enemy.kind === HORNET_QUEEN) drawQueen(enemy);
-        else sprite(enemies[enemy.kind], enemy.x, enemy.y, enemy.size);
+        const image = enemyImage(enemy, stream);
+        if (!stream && enemy.kind === HORNET_QUEEN) drawQueen(enemy, null, image);
+        else sprite(image, enemy.x, enemy.y, enemy.size);
         if (enemy.kind === 1) {
           ctx.fillStyle = '#36243f';
           ctx.fillRect(enemy.x - 22, enemy.y + 49, 44, 5);
@@ -454,12 +545,14 @@ const HoneyBeeRenderer = (() => {
       }
     }
 
-    function battle(game, { slow, animationTime, introText, turnFrame, turnRemaining, debugRun = false, renderedPilot = null, playerSample }) {
+    function battle(game, { slow, animationTime, introText, turnFrame, turnRemaining, debugRun = false, gemShadows = true, renderedPilot = null, playerSample }) {
       drawBlink(animationTime, game.characterId);
       ctx.clearRect(0, 0, WIDTH, HEIGHT);
       const stream = game.stage === 2 && stageTwo;
       if (stream) stream.draw(ctx, game.scroll, game.environmentTime);
       else renderBackground(game.scroll);
+      drawEnemyShadows(game, stream);
+      if (gemShadows) drawGemShadows(game.gems);
       const bridge = stream ? stream.bridge : null;
       const bridgePose = bridge?.visibleAt(game.streamDistance, game.bridgePasses) || null;
       const bridgeY = bridgePose?.y;
@@ -473,8 +566,7 @@ const HoneyBeeRenderer = (() => {
       if (game.defeatedQueen) drawQueen(game.defeatedQueen, game.escapeTime);
       if (stream && game.defeatedAce) {
         const time = game.aceRetreatTime || 0;
-        const frame = time < .42 ? Math.min(5, Math.floor(time / .07)) : 3 + Math.floor((time - .42) * 18) % 3;
-        sprite(stream.retreatFrames[frame], game.defeatedAce.x, game.defeatedAce.y, 190);
+        sprite(aceRetreatImage(stream, time), game.defeatedAce.x, game.defeatedAce.y, 190);
       }
       drawShots(ctx, game);
       if (!bridgePose) drawEnemies(game, stream);
