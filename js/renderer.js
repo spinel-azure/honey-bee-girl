@@ -491,7 +491,7 @@ const HoneyBeeRenderer = (() => {
     }
 
     const enemyShadowMasks = new WeakMap();
-    const debugShadowMasks = new WeakMap();
+    const pickupAndPilotShadowMasks = new WeakMap();
 
     function shadowMask(image, cache, color) {
       let mask = cache.get(image);
@@ -506,8 +506,8 @@ const HoneyBeeRenderer = (() => {
       return mask;
     }
 
-    function drawDebugShadow(image, x, y, size, frame = null, lean = 0) {
-      const mask = shadowMask(image, debugShadowMasks, '#152921');
+    function drawProjectedShadow(image, x, y, size, frame = null, lean = 0) {
+      const mask = shadowMask(image, pickupAndPilotShadowMasks, '#152921');
       ctx.save();
       ctx.imageSmoothingEnabled = false;
       ctx.globalAlpha = .24;
@@ -522,13 +522,13 @@ const HoneyBeeRenderer = (() => {
     function drawPickupShadows(game) {
       if (powerHoneyArt) {
         for (const item of game.powerHoneys) {
-          drawDebugShadow(powerHoneyArt.image, item.x, item.y, POWER_HONEY_SIZE, honeyFrame(powerHoneyArt, item.age));
+          drawProjectedShadow(powerHoneyArt.image, item.x, item.y, POWER_HONEY_SIZE, honeyFrame(powerHoneyArt, item.age));
         }
       }
       const item = game.recovery;
       if (!item) return;
-      if (hpHoneyArt) drawDebugShadow(hpHoneyArt.image, item.x, item.y, 54, honeyFrame(hpHoneyArt, item.age));
-      else drawDebugShadow(items[Math.floor(item.age * 8) % 6], item.x, item.y, 54, null, .13 * Math.sin(item.age * 2));
+      if (hpHoneyArt) drawProjectedShadow(hpHoneyArt.image, item.x, item.y, 54, honeyFrame(hpHoneyArt, item.age));
+      else drawProjectedShadow(items[Math.floor(item.age * 8) % 6], item.x, item.y, 54, null, .13 * Math.sin(item.age * 2));
     }
 
     let gardenShadowsReady = false;
@@ -601,10 +601,8 @@ const HoneyBeeRenderer = (() => {
       const flightImage = playerVisible && turnFrame < 0 ? playerImage(game, animationTime, introText ? null : renderedPilot) : null;
       const diveScale = 1 - .26 * game.diveAmount;
       drawEnemyShadows(game, stream);
-      if (debugRun) {
-        drawPickupShadows(game);
-        if (flightImage) drawDebugShadow(flightImage, player.x, player.y, PLAYER_SIZE * diveScale, null, player.lean);
-      }
+      drawPickupShadows(game);
+      if (flightImage) drawProjectedShadow(flightImage, player.x, player.y, PLAYER_SIZE * diveScale, null, player.lean);
       if (gemShadows) drawGemShadows(game.gems);
       const bridge = stream ? stream.bridge : null;
       const bridgePose = bridge?.visibleAt(game.streamDistance, game.bridgePasses) || null;
