@@ -47,7 +47,7 @@ const HoneyBeeGame = (() => {
   const SHOT_DAMAGE = [[1, 1.25, 1, 1], [2, 2.5, 3, 2]];
   const LASER_DAMAGE = [4, 5, 6, 8];
   const LASER_WIDTH = [6, 8, 10, 14];
-  const POWER_HONEY_SIZE = 36;
+  const POWER_HONEY_SIZE = 46;
   // [combat seconds, lane X]. The third delivery is scheduled on midboss defeat.
   const POWER_HONEY_DROPS = [
     [[5, 160], [14, 270]],
@@ -111,9 +111,10 @@ const HoneyBeeGame = (() => {
       this.characterId = characterId;
       this.powerLevel = 1;
       this.powerHoneys = [];
-      this.powerDrops = POWER_HONEY_DROPS[this.stage - 1].slice();
+      this.powerDrops = this.bridgeEnabled ? [] : POWER_HONEY_DROPS[this.stage - 1].slice();
       this.nextPowerHoney = 0;
       this.powerNoticeUntil = 0;
+      this.powerBonus = false;
       this.pilot = PILOTS[characterId];
       this.laserActive = this.laserPulse = false;
       this.laserEnd = 0;
@@ -397,6 +398,15 @@ const HoneyBeeGame = (() => {
         }
       }
       this.diveAmount = clamp(this.diveAmount + (diving ? dt * 4.5 : -dt * 3.2), 0, 1);
+      // Wait for the deck to pass and the pilot to surface before the fly-in.
+      const index = this.powerDrops.length;
+      const pass = this.bridgePasses[index];
+      if (this.powerEnabled && pass?.farStart != null && !this.diveAmount &&
+          pass.origin + this.streamDistance + 100 > this.player.y) {
+        const lane = POWER_HONEY_DROPS[1][index][1];
+        const travel = ((index === 1 ? lane : WIDTH - lane) - DELIVERY_INSET) / DELIVERY_SPEED;
+        this.powerDrops.push([this.elapsed + .35 + DELIVERY_ENTRY + DELIVERY_DESCENT + travel, lane]);
+      }
     }
 
     attackProfile(slow) {
@@ -411,6 +421,7 @@ const HoneyBeeGame = (() => {
       this.powerLevel = clamp(level, 1, 4);
       if (this.powerLevel < previous) this.powerNoticeUntil = 0;
       if (!announce || this.powerLevel <= previous) return;
+      this.powerBonus = false;
       this.powerNoticeUntil = this.elapsed + POWER_NOTICE_SECONDS;
       if (this.powerLevel === 4) this.sounds.delete('power-up');
       this.sounds.add(this.powerLevel === 4 ? 'full-power' : 'power-up');
@@ -458,6 +469,9 @@ const HoneyBeeGame = (() => {
           this.powerHoneys.splice(index, 1);
           if (this.powerLevel < 4) this.setPowerLevel(this.powerLevel + 1, true);
           else {
+            this.score += 10000;
+            this.powerBonus = true;
+            this.powerNoticeUntil = this.elapsed + POWER_NOTICE_SECONDS;
             this.sounds.delete('power-up');
             this.sounds.add('full-power');
           }

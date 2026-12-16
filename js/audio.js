@@ -323,6 +323,14 @@ function createHoneyBeeAudio() {
       return resultWanted && !music.paused && !music.muted && !music.error ? music.currentTime : null;
     },
     get resultEnded() { return resultWanted && music.ended; },
+    clearJingleComplete(timer, dt) {
+      timer.elapsed += dt;
+      const position = this.resultPlayhead;
+      timer.stalled = position === null || position === timer.position ? timer.stalled + dt : 0;
+      timer.position = position;
+      // Use the jingle length only for muted, blocked or stalled playback.
+      return this.resultEnded || (timer.elapsed >= 6.814 && timer.stalled >= 1);
+    },
     stopJingle,
     silenceQueenBattle() {
       dialogueSilent = true;

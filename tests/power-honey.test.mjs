@@ -36,7 +36,7 @@ test('powered attack profiles preserve default volleys and meet the four DPS tar
 
 test('two deliveries before the midboss and one five seconds after defeat, even in a long fight', () => {
   for (const [stage, times, lanes] of [[1, [5, 14], [160, 270, 380]], [2, [6, 17], [380, 160, 270]]]) {
-    const game = new Game({ stage, powerEnabled: true });
+    const game = new Game({ stage, powerEnabled: true, bridgeEnabled: false });
     for (const [index, time] of times.entries()) {
       game.elapsed = time - .1;
       game.advancePowerHoneys(0);
@@ -77,7 +77,7 @@ test('two deliveries before the midboss and one five seconds after defeat, even 
 
 test('Bumble flies through the player harmlessly and lines up with each drop', () => {
   for (const stage of [1, 2]) {
-    const game = new Game({ stage, powerEnabled: true });
+    const game = new Game({ stage, powerEnabled: true, bridgeEnabled: false });
     for (const [i, time] of (stage === 1 ? [5, 14, 65] : [6, 17, 65]).entries()) {
       if (i === 2) {
         game.elapsed = 60;
@@ -163,8 +163,8 @@ test('contact upgrades new shots, queues the pickup SE, and counts each item onc
   assert.equal(game.score, 0);
 });
 
-test('carried full power still plays a pickup SE, and missed items expire', () => {
-  const game = new Game({ stage: 2, powerEnabled: true });
+test('carried full power awards 10000 once and plays a pickup SE, and missed items expire', () => {
+  const game = new Game({ stage: 2, powerEnabled: true, bridgeEnabled: false });
   game.setPowerLevel(4);
   game.elapsed = 6;
   game.advancePowerHoneys(0);
@@ -172,7 +172,9 @@ test('carried full power still plays a pickup SE, and missed items expire', () =
   game.advancePowerHoneys(0);
   assert.equal(game.powerLevel, 4);
   assert.ok(game.sounds.has('full-power'));
-  assert.equal(game.score, 0);
+  game.advancePowerHoneys(0);
+  assert.equal(game.score, 10000);
+  assert.ok(game.powerBonus);
   assert.equal(game.powerHoneys.length, 0);
   game.elapsed = 17;
   game.advancePowerHoneys(0);
@@ -209,4 +211,23 @@ test('fractional damage credits only whole HP crossed and preserves boss protect
   for (let i = 0; i < 4; i++) game.damageByShot(boss, 1.25);
   assert.equal(boss.hp, 0);
   assert.equal(game.hitChain.count, 5);
+});
+
+test('each stream delivery waits for bridge clearance and resurfacing before the midboss', () => {
+  for (const y of [60, 600, 940]) for (const dive of [true, false]) {
+    const game = new Game({stage:2, powerEnabled:true});
+    game.player.y = y;
+    for (let frame=1; frame<=42*60; frame++) {
+      game.elapsed = frame/60;
+      game.streamDistance = game.elapsed*76;
+      game.advanceBridges(1/60);
+      if (dive) game.dive();
+      if (game.powerCourier()) {
+        assert.equal(game.diveAmount, 0);
+        assert.equal(game.bridgePasses[game.powerDrops.length-1].state, 'done');
+      }
+    }
+    assert.equal(game.powerDrops.length, 2);
+    assert.ok(game.powerDrops[1][0] < 42);
+  }
 });

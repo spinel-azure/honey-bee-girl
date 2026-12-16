@@ -346,7 +346,8 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 #result-art img { width: 100%; height: 100%; object-fit: contain; display: block; }
 #result-art span { position: absolute; bottom: 1.5%; right: 2%; background: #211222df; padding: .6cqw 1.6cqw; border-radius: 1cqw; font: 3cqw "DotGothic16", sans-serif; }
 #overlay[data-screen="art"] .panel { display: none; }
-#overlay[data-screen="intermission"] { background: transparent; outline: none; }
+#overlay[data-screen="intermission"],
+#sky-panel:has(#sky-result strong) { background: rgb(26 12 43 / 50%); outline: none; }
 #overlay[data-screen="intermission"] .panel {
   width: 98%; padding: 0; gap: 4.5cqw; background: transparent;
   border: 0; box-shadow: none; color: #fffaf0;
@@ -604,6 +605,13 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 #sky-panel button { display:block; width:100%; margin-top: 2cqw; }
 #sky-result strong, #sky-result b { display: block; margin-top: 4cqw; color: #ffda80; }
 #sky-result strong { border-top: 1px solid #8d6045; padding-top: 3cqw; font: 3.6cqw/1.7 "THS VRAM", monospace; }
-#sky-result:has(strong) { font: 3.6cqw/1.6 "DotGothic16", sans-serif; }
+#sky-panel:has(#sky-result strong) .panel {
+  width: 96%; padding: 3cqw; border: 0; box-shadow: none; background: transparent;
+  color: #fffaf0; font-family: "THS VRAM", monospace;
+  paint-order: stroke fill; -webkit-text-stroke: .85cqw #29132e; text-shadow: 0 .55cqw #29132e;
+}
+#sky-panel:has(#sky-result strong) h2 { font: 6.6cqw/1.2 "THS VRAM", monospace; color: #ffdf68; }
+#sky-result:has(strong) { font: 3.3cqw/1.85 "THS VRAM", monospace; }
+#sky-panel:has(#sky-result strong) button { -webkit-text-stroke: 0; text-shadow: none; }
 #sky-result b { color: #fff; font: 3.2cqw/1.7 "THS VRAM", monospace; }
 #sky-result { white-space: pre-line; font-size: 3.6cqw; }

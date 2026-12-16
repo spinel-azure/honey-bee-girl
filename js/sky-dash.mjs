@@ -122,7 +122,7 @@ function delivery(){
 function projectGems(){
  const list=items.filter(o=>!o.done&&o.at-t<(o.bee?.95:2.55))
  for(const o of list){
-  const p=1/(1+Math.max(0,o.at-t-early)*(o.bee?2.9:1.42))
+  const p=Math.min(1,t/.45)/(1+Math.max(0,o.at-t-early)*(o.bee?2.9:1.42))
   o.a=270+(o.u-270)*p;o.b=horizon()+(o.v-horizon())*p;o.r=p
  }
  return list
@@ -532,7 +532,7 @@ function race(list){
      axisX=dx;axisY=dy;lag+=Math.min(.1,Math.max(0,delta));
      while(lag+1e-9>=1/60&&mode==='play'){clock+=1/60;advance(1/60);lag-=1/60;}
    },
-   draw(){const visible=intro>countdownSeconds?[]:projectGems();garden(visible);race(visible);},
+   draw(){const visible=intro>0?[]:projectGems();garden(visible);race(visible);},
    drag(dx,dy){if(intro||mode!=='play')return;x=clamp(x+dx,53,487);y=clamp(y+dy,194,floorY);trail.push([x,y]);},
    pause(){if(mode==='play'){mode='pause';lag=0;silence();trail=[[x,y]];context?.suspend().catch(()=>{});}},
    resume(){if(mode==='pause'){mode='play';unlock();}},

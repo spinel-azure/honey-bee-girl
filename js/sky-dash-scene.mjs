@@ -1,4 +1,4 @@
-import { courses, createSkyDash } from './sky-dash.mjs?v=20261216-7';
+import { courses, createSkyDash } from './sky-dash.mjs?v=20261216-8';
 
 export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, playerHp, onFinish}) {
   const canvas = root.querySelector('canvas');
@@ -17,6 +17,7 @@ export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, pl
   };
   let session, phase = 'menu', index = 0, finger, padInUse = false;
   let tally;
+  const timer = {elapsed:0, stalled:0, position:null};
   const on = (target,type,fn) => target.addEventListener(type,fn,{signal:abort.signal});
   const show = (heading, text, action) => {
     title.textContent=heading;
@@ -58,7 +59,7 @@ export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, pl
       +'    BOMB 2 → '+Math.min(3,2+result.supplies.BOMB);
     show(result.total>0 && result.gems===result.total ? 'PERFECT!' : 'TIME UP!',
       result.gems+'/'+result.total+' GEMS   +'+pts(result.gemScore)+' PTS\n'+supplies+mock,
-      onFinish ? 'NAME ENTRY' : '');
+      '');
     const label=document.createElement('strong');
     label.textContent='MAX CHAIN BONUS';
     const total=document.createElement('b');
@@ -82,11 +83,7 @@ export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, pl
   }
 
   async function begin() {
-    if (phase==='result' && onFinish) {
-      phase='done';
-      onFinish(tally);
-      return;
-    }
+    if (phase==='result') return;
     if (phase==='pause') {
       phase='play';panel.hidden=true;pause.hidden=false;
       root.focus();session.resume();audio.resumeBonusMusic();
@@ -154,6 +151,14 @@ export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, pl
   return {
     prepare: begin, launch,
     frame(delta,pad,connected) {
+      if (phase==='result' && onFinish) {
+        if (delta>0 && audio.clearJingleComplete(timer, Math.min(delta,.25))) {
+          phase='done';
+          audio.stopJingle();
+          onFinish(tally);
+        }
+        return;
+      }
       if (!connected && padInUse) {padInUse=false;setPaused();}
       if (connected && (pad.dx||pad.dy||pad.pause)) padInUse=true;
       if (phase==='play') {

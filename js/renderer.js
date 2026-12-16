@@ -741,7 +741,7 @@ const HoneyBeeRenderer = (() => {
         const x = Math.max(104, Math.min(WIDTH - 104, player.x));
         const y = Math.max(44, player.y - 50 - (POWER_NOTICE_SECONDS - remaining) * 24);
         ctx.globalAlpha = Math.min(1, remaining / .18);
-        announcement(game.powerLevel === 4 ? 'FULL POWER!' : 'POWER UP!', y, '#fff0ac', 22, x);
+        announcement(game.powerBonus ? '+10,000pts' : game.powerLevel === 4 ? 'FULL POWER!' : 'POWER UP!', y, '#fff0ac', 22, x);
         ctx.globalAlpha = 1;
       }
       const diveWarning = game.bridgePasses.find(pass => pass.state === "warning");
@@ -802,8 +802,8 @@ const HoneyBeeRenderer = (() => {
     function bossPortraitFrame({ blink, hit }, age, hitAge) {
       if (hitAge !== null && hit) {
         if (reducedMotion.matches) return hit[2];
-        // Surprise on impact, then alternate the two strained expressions.
-        return hit[hitAge < .05 ? 0 : hitAge < .11 ? 1 : 2 - Math.floor((hitAge - .11) / .12) % 2];
+        // Play the impact once, then hold the strained face through a volley.
+        return hit[hitAge < .05 ? 0 : hitAge < .11 ? 1 : 2];
       }
       if (blink.length === 3 && !reducedMotion.matches) {
         const cycle = age % 6.1;

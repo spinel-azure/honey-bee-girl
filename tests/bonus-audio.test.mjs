@@ -60,3 +60,23 @@ test('a completed bonus track stays stopped until clear, and leaving cancels a p
   assert.match(music.src, /bonus_stage\.mp3$/);
   assert.equal(music.paused, true);
 });
+
+test('auto advance waits through the bonus outro and active jingle but also works muted', () => {
+  const {audio, music} = fixture();
+  const timer = {elapsed:0, stalled:0, position:null};
+  audio.startBonusMusic();
+  audio.finishBonusMusic();
+  for (let i=0;i<6;i++) assert.equal(audio.clearJingleComplete(timer,.25), false);
+  music.dispatchEvent(new Event('ended'));
+  for (let i=0;i<26;i++) {
+    music.currentTime = i*.25;
+    assert.equal(audio.clearJingleComplete(timer,.25), false);
+  }
+  music.ended = true;
+  assert.equal(audio.clearJingleComplete(timer,.01), true);
+  music.ended = false;
+  music.muted = true;
+  const muted = {elapsed:0, stalled:0, position:null};
+  for (let i=0;i<27;i++) assert.equal(audio.clearJingleComplete(muted,.25),false);
+  assert.equal(audio.clearJingleComplete(muted,.1),true);
+});

@@ -517,12 +517,7 @@ async function mountHoneyBeeGirl() {
   function advanceIntermission(dt) {
     const next = transition;
     if (!next || document.hidden) return;
-    next.elapsed += dt;
-    const position = audio.resultPlayhead;
-    next.stalled = position === null || position === next.position ? next.stalled + dt : 0;
-    next.position = position;
-    // Follow the media element. Only use the track length for silent or stalled playback.
-    if (!audio.resultEnded && (next.elapsed < 6.814 || next.stalled < 1)) return;
+    if (!audio.clearJingleComplete(next, dt)) return;
     if (!next.ready) { nextCue.textContent = 'NOW LOADING'; return; }
     transition = null;
     audio.stopJingle();
@@ -649,7 +644,7 @@ async function mountHoneyBeeGirl() {
   }
 
   async function loadSkyDash() {
-    if (location.protocol !== 'file:') return import('./sky-dash-scene.mjs?v=20261216-7');
+    if (location.protocol !== 'file:') return import('./sky-dash-scene.mjs?v=20261216-8');
     if (!window.HBGSkyFile) {
       await new Promise((resolve, reject) => {
         const script = document.createElement('script');

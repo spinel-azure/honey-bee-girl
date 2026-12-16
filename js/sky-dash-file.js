@@ -192,7 +192,7 @@ function delivery(){
 function projectGems(){
  const list=items.filter(o=>!o.done&&o.at-t<(o.bee?.95:2.55))
  for(const o of list){
-  const p=1/(1+Math.max(0,o.at-t-early)*(o.bee?2.9:1.42))
+  const p=Math.min(1,t/.45)/(1+Math.max(0,o.at-t-early)*(o.bee?2.9:1.42))
   o.a=270+(o.u-270)*p;o.b=horizon()+(o.v-horizon())*p;o.r=p
  }
  return list
@@ -602,7 +602,7 @@ function race(list){
      axisX=dx;axisY=dy;lag+=Math.min(.1,Math.max(0,delta));
      while(lag+1e-9>=1/60&&mode==='play'){clock+=1/60;advance(1/60);lag-=1/60;}
    },
-   draw(){const visible=intro>countdownSeconds?[]:projectGems();garden(visible);race(visible);},
+   draw(){const visible=intro>0?[]:projectGems();garden(visible);race(visible);},
    drag(dx,dy){if(intro||mode!=='play')return;x=clamp(x+dx,53,487);y=clamp(y+dy,194,floorY);trail.push([x,y]);},
    pause(){if(mode==='play'){mode='pause';lag=0;silence();trail=[[x,y]];context?.suspend().catch(()=>{});}},
    resume(){if(mode==='pause'){mode='play';unlock();}},
@@ -628,6 +628,7 @@ function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, playerHp,
   };
   let session, phase = 'menu', index = 0, finger, padInUse = false;
   let tally;
+  const timer = {elapsed:0, stalled:0, position:null};
   const on = (target,type,fn) => target.addEventListener(type,fn,{signal:abort.signal});
   const show = (heading, text, action) => {
     title.textContent=heading;
@@ -669,7 +670,7 @@ function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, playerHp,
       +'    BOMB 2 → '+Math.min(3,2+result.supplies.BOMB);
     show(result.total>0 && result.gems===result.total ? 'PERFECT!' : 'TIME UP!',
       result.gems+'/'+result.total+' GEMS   +'+pts(result.gemScore)+' PTS\n'+supplies+mock,
-      onFinish ? 'NAME ENTRY' : '');
+      '');
     const label=document.createElement('strong');
     label.textContent='MAX CHAIN BONUS';
     const total=document.createElement('b');
@@ -693,11 +694,7 @@ function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, playerHp,
   }
 
   async function begin() {
-    if (phase==='result' && onFinish) {
-      phase='done';
-      onFinish(tally);
-      return;
-    }
+    if (phase==='result') return;
     if (phase==='pause') {
       phase='play';panel.hidden=true;pause.hidden=false;
       root.focus();session.resume();audio.resumeBonusMusic();
@@ -765,6 +762,14 @@ function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, playerHp,
   return {
     prepare: begin, launch,
     frame(delta,pad,connected) {
+      if (phase==='result' && onFinish) {
+        if (delta>0 && audio.clearJingleComplete(timer, Math.min(delta,.25))) {
+          phase='done';
+          audio.stopJingle();
+          onFinish(tally);
+        }
+        return;
+      }
       if (!connected && padInUse) {padInUse=false;setPaused();}
       if (connected && (pad.dx||pad.dy||pad.pause)) padInUse=true;
       if (phase==='play') {
