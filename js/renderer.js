@@ -65,7 +65,7 @@ const HoneyBeeRenderer = (() => {
 
   async function createRenderer({ field, backdrop, titleHoney, bossPortrait, honeyPortrait, onAsset, bridgeEnabled = true, bridgeGuide = false }) {
     const load = name => loadImage(art + name).finally(onAsset);
-    const [pilotSheet, turnSheet, enemySheet, queenSheet, queenRetreatSheet, effectSheet, garden, blinkSheet, titleSheet, faceSheet, itemSheet, gemArt] = await Promise.all([
+    const [pilotSheet, turnSheet, enemySheet, queenSheet, queenRetreatSheet, effectSheet, garden, blinkSheet, titleSheet, faceSheet, itemSheet, gemArt, hpHoneyImage] = await Promise.all([
       load('honey_bee_girl.avif'),
       load('honey_bee_girl_02.avif'),
       load('enemy_prototype.avif'),
@@ -78,11 +78,14 @@ const HoneyBeeRenderer = (() => {
       load('hornet_face_01.avif'),
       load('item_01.avif'),
       load('honey_gem.avif'),
+      loadImage('./assets/bonus/sky-dash/hp_honey_rotation_64.png').catch(() => null),
     ]);
     const [sisterSheet, sisterBlinkSheet] = await Promise.all([
       load('sister_player.avif').catch(() => null),
       load('sister_blink_01.avif').catch(() => null),
     ]);
+    const hpHoneyArt = hpHoneyImage?.naturalWidth === 768 && hpHoneyImage.naturalHeight === 384
+      ? { image: hpHoneyImage, rotating: true } : null;
     const sisterCell = i => [i % 5 * 388, Math.floor(i / 5) * 512, 388, 512];
     const sisterFlight = sisterSheet && Array.from({length:6}, (_,i) =>
       rasterize(sisterSheet, sisterCell(9+i), 100, 100, [13,1,74,98]));
@@ -406,16 +409,29 @@ const HoneyBeeRenderer = (() => {
       backdrop.style.transform = 'translate3d(0,' + ((offset - TILE_HEIGHT) / backdrop.height * 100) + '%,0)';
     }
 
-    function drawPowerHoneys(items) {
-      if (!powerHoneyArt || !items.length) return;
-      const { image, rotating } = powerHoneyArt;
-      const still = !rotating || reducedMotion.matches;
-      for (const item of items) {
-        const frame = still ? 0 : Math.floor(item.age * 30) % 72;
-        ctx.drawImage(image, (frame % 12) * 64, Math.floor(frame / 12) * 64, 64, 64,
-          Math.round(item.x - POWER_HONEY_SIZE / 2), Math.round(item.y - POWER_HONEY_SIZE / 2),
-          POWER_HONEY_SIZE, POWER_HONEY_SIZE);
+    function honeyFrame({ rotating }, age) {
+      return !rotating || reducedMotion.matches ? 0 : Math.floor(age * 30) % 72;
+    }
+
+    function drawHoneyCell(image, frame, x, y, width, height = width) {
+      ctx.drawImage(image, (frame % 12) * 64, Math.floor(frame / 12) * 64, 64, 64, x, y, width, height);
+    }
+
+    function drawHoneyPickup(art, item, size) {
+      drawHoneyCell(art.image, honeyFrame(art, item.age),
+        Math.round(item.x - size / 2), Math.round(item.y - size / 2), size);
+    }
+
+    function drawRecovery(item) {
+      if (hpHoneyArt) {
+        drawHoneyPickup(hpHoneyArt, item, 54);
+        return;
       }
+      ctx.save();
+      ctx.translate(Math.round(item.x), Math.round(item.y));
+      ctx.rotate(.13 * Math.sin(item.age * 2));
+      ctx.drawImage(items[Math.floor(item.age * 8) % 6], -27, -27);
+      ctx.restore();
     }
 
     function drawHoneyGem(target, x, y, size, age, rotationPhase = 0, glintPhase = rotationPhase) {
@@ -468,18 +484,53 @@ const HoneyBeeRenderer = (() => {
           drawHoneyGem(ctx, gem.x, gem.y, GEM_DISPLAY_SIZE, gem.age, gem.rotationPhase, gem.glintPhase);
         }
       }
-      if (debugRun) drawPowerHoneys(game.powerHoneys);
-      if (game.recovery) {
-        const { age, x, y } = game.recovery;
-        ctx.save();
-        ctx.translate(Math.round(x), Math.round(y));
-        ctx.rotate(.13 * Math.sin(age * 2));
-        ctx.drawImage(items[Math.floor(age * 8) % 6], -27, -27);
-        ctx.restore();
+      if (debugRun && powerHoneyArt) {
+        for (const item of game.powerHoneys) drawHoneyPickup(powerHoneyArt, item, POWER_HONEY_SIZE);
       }
+      if (game.recovery) drawRecovery(game.recovery);
     }
 
     const enemyShadowMasks = new WeakMap();
+    const debugShadowMasks = new WeakMap();
+
+    function shadowMask(image, cache, color) {
+      let mask = cache.get(image);
+      if (!mask) {
+        mask = rasterize(image, [0, 0, image.width, image.height], image.width, image.height);
+        const paint = mask.getContext('2d');
+        paint.globalCompositeOperation = 'source-in';
+        paint.fillStyle = color;
+        paint.fillRect(0, 0, mask.width, mask.height);
+        cache.set(image, mask);
+      }
+      return mask;
+    }
+
+    function drawDebugShadow(image, x, y, size, frame = null, lean = 0) {
+      const mask = shadowMask(image, debugShadowMasks, '#152921');
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha = .24;
+      ctx.translate(Math.round(x + size * .2), Math.round(y + size * .44));
+      ctx.transform(1, 0, .22, .44, 0, 0);
+      if (lean) ctx.rotate(lean);
+      if (frame === null) ctx.drawImage(mask, -size / 2, -size / 2, size, size);
+      else drawHoneyCell(mask, frame, -size / 2, -size / 2, size);
+      ctx.restore();
+    }
+
+    function drawPickupShadows(game) {
+      if (powerHoneyArt) {
+        for (const item of game.powerHoneys) {
+          drawDebugShadow(powerHoneyArt.image, item.x, item.y, POWER_HONEY_SIZE, honeyFrame(powerHoneyArt, item.age));
+        }
+      }
+      const item = game.recovery;
+      if (!item) return;
+      if (hpHoneyArt) drawDebugShadow(hpHoneyArt.image, item.x, item.y, 54, honeyFrame(hpHoneyArt, item.age));
+      else drawDebugShadow(items[Math.floor(item.age * 8) % 6], item.x, item.y, 54, null, .13 * Math.sin(item.age * 2));
+    }
+
     let gardenShadowsReady = false;
     let streamShadowsReady = false;
 
@@ -489,13 +540,7 @@ const HoneyBeeRenderer = (() => {
         ? [...stream.streamEnemies, ...stream.aceFrames, ...stream.retreatFrames]
         : [...enemies, ...queenFrames, ...queenRetreatFrames];
       for (const image of frames) {
-        if (enemyShadowMasks.has(image)) continue;
-        const mask = rasterize(image, [0, 0, image.width, image.height], image.width, image.height);
-        const paint = mask.getContext('2d');
-        paint.globalCompositeOperation = 'source-in';
-        paint.fillStyle = stream ? '#102a35' : '#23351d';
-        paint.fillRect(0, 0, mask.width, mask.height);
-        enemyShadowMasks.set(image, mask);
+        shadowMask(image, enemyShadowMasks, stream ? '#102a35' : '#23351d');
       }
       if (stream) streamShadowsReady = true;
       else gardenShadowsReady = true;
@@ -551,7 +596,15 @@ const HoneyBeeRenderer = (() => {
       const stream = game.stage === 2 && stageTwo;
       if (stream) stream.draw(ctx, game.scroll, game.environmentTime);
       else renderBackground(game.scroll);
+      const { player } = game;
+      const playerVisible = Math.floor(player.invincible * 14) % 2 === 0;
+      const flightImage = playerVisible && turnFrame < 0 ? playerImage(game, animationTime, introText ? null : renderedPilot) : null;
+      const diveScale = 1 - .26 * game.diveAmount;
       drawEnemyShadows(game, stream);
+      if (debugRun) {
+        drawPickupShadows(game);
+        if (flightImage) drawDebugShadow(flightImage, player.x, player.y, PLAYER_SIZE * diveScale, null, player.lean);
+      }
       if (gemShadows) drawGemShadows(game.gems);
       const bridge = stream ? stream.bridge : null;
       const bridgePose = bridge?.visibleAt(game.streamDistance, game.bridgePasses) || null;
@@ -570,9 +623,8 @@ const HoneyBeeRenderer = (() => {
       }
       drawShots(ctx, game);
       if (!bridgePose) drawEnemies(game, stream);
-      const { player } = game;
       if (playerSample) playerSample.drawMs = null;
-      if (Math.floor(player.invincible * 14) % 2 === 0) {
+      if (playerVisible) {
         if (turnFrame >= 0) {
           const ease = turnRemaining * turnRemaining * (3 - 2 * turnRemaining);
           // Draw from the full sheet so the large greeting keeps its facial detail.
@@ -591,7 +643,7 @@ const HoneyBeeRenderer = (() => {
         } else {
           const before = playerSample ? performance.now() : 0;
           // The stage introduction and character-select previews retain their original art.
-          drawPlayer(ctx, playerImage(game, animationTime, introText ? null : renderedPilot), player, player.lean, 1 - .26 * game.diveAmount);
+          drawPlayer(ctx, flightImage, player, player.lean, diveScale);
           if (playerSample) playerSample.drawMs = performance.now() - before;
         }
       }

@@ -71,7 +71,7 @@ function dropIcon(o){
  const atlas = supplyArt[o.item];
  if (atlas) {
   const frame = reducedMotion.matches ? 0 : Math.floor((t % 2.4) * 30);
-  const size = 36 * o.r;
+  const size = 80 * o.r;
   g.save();
   g.imageSmoothingEnabled = false;
   g.drawImage(atlas, frame % 12 * 64, Math.floor(frame / 12) * 64, 64, 64,
