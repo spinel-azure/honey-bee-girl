@@ -43,6 +43,11 @@ export function createVespaMotion(brush, defeated) {
 
   const zone = (cx, cy, rx, ry) => (x, y) =>
     smooth((1 - ((x - cx) / rx) ** 2 - ((y - cy) / ry) ** 2) * 1.5);
+  // Flex only the free ends above the curls. The roots stay fixed at the crown.
+  const tip = (x, y) => smooth((defeated ? 221-x : 209-x)/150) *
+    smooth(((defeated ? 143 : 138) - .49 * (x - 45) - y) / 22);
+  const leftAntenna = patch(25, 0, 201, 145, tip);
+  const rightAntenna = patch(314, 0, 201, 145, (x,y) => tip(540-x, y));
   const breathe = defeated
     ? patch(229, 422, 168, 222, zone(313,533,84,110))
     : patch(244, 386, 263, 225, zone(375,498,131,112));
@@ -89,6 +94,9 @@ export function createVespaMotion(brush, defeated) {
     if (frame === previous) return;
     previous = frame;
     const t = frame / 30, phase = Math.PI * 2 * t;
+    const sway = phase / (defeated ? 1.48 : 2.45);
+    leftAntenna(2.8 * Math.sin(sway), 6 * Math.sin(sway + .4));
+    rightAntenna(3.1 * Math.sin(sway * .91 + 1.2), 6 * Math.sin(sway * .91 + 2.35));
     breathe(0, 3.5 * Math.sin(phase / 2.2) + .7 * Math.sin(phase / 1.1) - 3 * laugh);
     if (defeated) {
       const tension = 1.6 + .65 * Math.sin(phase * 1.3);

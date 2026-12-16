@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import codec from '../js/score-code.js';
 
 const vectors = [
@@ -45,8 +46,34 @@ test('JST rollover, leap day, and out-of-range inputs', () => {
   assert.throws(() => encode({ characterId: 2 }));
   for (const code of ['_____________', 'AAAAAAAAAAAA', 'AAAAAAAAAAAA=', 'AAAAAAAAAAAAAA']) assert.throws(() => codec.decode(code));
 });
-test('every one-character substitution fails for each reference vector', () => {
-  for (const [code] of vectors) {
+const sample = {name:'ABC', characterId:1, score:1438505, timestamp:Date.parse('2026-12-16T11:24:37Z')};
+test('stage-aware 13-character codes preserve all score digits and both pilots', () => {
+  for (const stage of [1,2,3]) for (const characterId of [0,1]) {
+    for (const score of [0,5,1438505,19999995,19999999,20000000,99999999]) {
+      for (const timestamp of [Date.parse('2025-12-31T15:00:00Z'),sample.timestamp,Date.parse('2037-03-19T14:59:59Z')]) {
+        const record = {...sample, stage, characterId, score, timestamp, name: characterId ? '@@@' : 'A'};
+        const code = codec.encode(record);
+        assert.match(code,/^[A-Za-z0-9_-]{13}$/);
+        const decoded = codec.decode(code);
+        const tick = score < 20000000 && score % 5 === 0 ? 1000 : 60000;
+        assert.deepEqual(decoded,{...record, timestamp:Math.floor(timestamp/tick)*tick, code, jst:decoded.jst});
+        assert.equal(codec.encode(decoded), code);
+      }
+    }
+  }
+  for (const stage of [null,0,4,-1,1.5,'2']) assert.throws(()=>codec.encode({...sample,stage}));
+});
+test('old and new records coexist without guessing a stage for old scores', () => {
+  const ranking=JSON.parse(readFileSync(new URL('../ranking.json',import.meta.url),'utf8'));
+  const added=[1,2,3].map(stage=>codec.encode({...sample,stage}));
+  const mixed=[...ranking.codes,...added].map(codec.decode);
+  assert.equal(new Set(added).size,3);
+  for (const row of mixed) assert.equal(codec.encode(row),row.code);
+  assert.equal(codec.stageLabel(codec.decode(vectors[0][0]).stage),'---');
+  assert.deepEqual(mixed.slice(-3).map(r=>codec.stageLabel(r.stage)),['STAGE 1','STAGE 2','BONUS CLEAR']);
+});
+test('every one-character substitution fails for both code generations', () => {
+  for (const code of [...vectors.map(v=>v[0]), ...[1,2,3].map(stage=>codec.encode({...sample,stage}))]) {
     for (let i = 0; i < 13; i++) {
       for (const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_') {
         if (c !== code[i]) assert.throws(() => codec.decode(code.slice(0, i) + c + code.slice(i + 1)));

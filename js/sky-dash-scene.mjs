@@ -1,4 +1,4 @@
-import { courses, createSkyDash } from './sky-dash.mjs?v=20261216';
+import { courses, createSkyDash } from './sky-dash.mjs?v=20261216-5';
 
 export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, playerHp, onFinish}) {
   const canvas = root.querySelector('canvas');
@@ -41,12 +41,14 @@ export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, pl
     if (phase!=='play') return;
     clearInput();
     phase='pause';
+    audio.pauseMusic();
     session.pause();
     show('PAUSE','','RESUME');
   }
 
   function complete(result) {
     phase='result';
+    audio.finishBonusMusic();
     clearInput();
     tally={...result,timestamp:Date.now()};
     const pts=n=>n.toLocaleString('en-US');
@@ -64,6 +66,21 @@ export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, pl
     details.append(label,result.maxChain+' × 5,000 = '+pts(result.chainBonus)+' PTS',total);
   }
 
+  function launch() {
+    if (phase==='menu') {
+      show('HONEY SKY DASH!',characterId===1?'SISTER STING':'HONEY','START');
+      return;
+    }
+    if (phase!=='ready') return;
+    audio.resetGemPitch();
+    phase='play';
+    panel.hidden=true;pause.hidden=false;
+    root.focus();
+    session.draw();
+    audio.startBonusMusic();
+    session.unlock();
+  }
+
   async function begin() {
     if (phase==='result' && onFinish) {
       phase='done';
@@ -72,26 +89,26 @@ export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, pl
     }
     if (phase==='pause') {
       phase='play';panel.hidden=true;pause.hidden=false;
-      root.focus();session.resume();
+      root.focus();session.resume();audio.resumeBonusMusic();
       return;
     }
     if (phase!=='menu') return;
     phase='loading';
-    show('NOW LOADING','','');
+    if (!onFinish) show('NOW LOADING','','');
     try {
       const course=await courses[index].load();
       if (abort.signal.aborted) return;
       const prepared=await createSkyDash({canvas,course,characterId,audio,drawHoneyGem,onComplete:complete});
       if (abort.signal.aborted) {prepared.dispose();return;}
       session=prepared;
-      audio.resetGemPitch();
-      phase='play';
-      panel.hidden=true;pause.hidden=false;
-      root.focus();session.unlock();
+      phase='ready';
+      if (!onFinish) launch();
+      return true;
     } catch (error) {
       if (abort.signal.aborted) return;
       phase='menu';
-      show('LOAD ERROR',error.message,'START');
+      if (!onFinish) show('LOAD ERROR',error.message,'START');
+      return false;
     }
   }
 
@@ -133,9 +150,9 @@ export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, pl
   }
 
   courseButton.textContent=courses[index].title;
-  show('HONEY SKY DASH!',(onFinish ? 'FLOWER EXPRESS\n' : '')+(characterId===1?'SISTER STING':'HONEY'),'START');
 
   return {
+    prepare: begin, launch,
     frame(delta,pad,connected) {
       if (!connected && padInUse) {padInUse=false;setPaused();}
       if (connected && (pad.dx||pad.dy||pad.pause)) padInUse=true;
@@ -154,6 +171,10 @@ export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, pl
         buttons[Math.max(0,Math.min(buttons.length-1,selected+pad.menuStep))]?.focus();
       }
     },
-    dispose(){abort.abort();clearInput();session?.dispose();},
+    dispose(){
+      if (phase==='play' || phase==='pause') audio.pauseMusic();
+      if (phase==='result' && !onFinish) audio.stopJingle();
+      abort.abort();clearInput();session?.dispose();
+    },
   };
 }

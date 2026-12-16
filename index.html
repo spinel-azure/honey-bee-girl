@@ -10,28 +10,28 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <title>HONEY★BEE★GIRL</title>
   <link rel="preload" as="image" href="./assets/splash/spinel_logo.avif">
-  <link rel="stylesheet" href="./css/style.css?v=20261216">
-  <script defer src="./js/game.js?v=20261216"></script>
+  <link rel="stylesheet" href="./css/style.css?v=20261216-6">
+  <script defer src="./js/game.js?v=20261216-4"></script>
   <script defer src="./js/input.js?v=20261216"></script>
   <script defer src="./js/gamepad.js?v=20261216"></script>
-  <script defer src="./js/audio.js"></script>
+  <script defer src="./js/audio.js?v=20261216-5"></script>
   <script defer src="./js/honey-gem.js"></script>
   <script defer src="./js/stage-two-landscape.js"></script>
   <script defer src="./js/stage-terrain.js"></script>
-  <script defer src="./js/renderer.js?v=20261216"></script>
-  <script defer src="./js/score-code.js"></script>
+  <script defer src="./js/renderer.js?v=20261216-6"></script>
+  <script defer src="./js/score-code.js?v=20261216-2"></script>
   <script defer src="./js/name-entry.js"></script>
-  <script defer src="./js/attract.js"></script>
+  <script defer src="./js/attract.js?v=20261216-2"></script>
   <script defer src="./js/game-over.js"></script>
   <script defer src="./js/character-select.js"></script>
   <script defer src="./js/event-scenes.js"></script>
-  <script defer src="./js/queen-event.js?v=20261216"></script>
+  <script defer src="./js/queen-event.js?v=20261216-3"></script>
   <script defer src="./js/boss-viewer.js"></script>
   <script defer src="./js/studio-splash.js"></script>
   <script defer src="./js/bumble.js"></script>
   <script defer src="./js/hive-access.js"></script>
   <script defer src="./js/honeycomb-indicator.js"></script>
-  <script defer src="./js/main.js?v=20261216"></script>
+  <script defer src="./js/main.js?v=20261216-6"></script>
 </head>
 <body>
   <div id="studio-splash"><canvas width="540" height="960" role="img" aria-label="Spinel Game Studio"></canvas></div>
@@ -63,9 +63,9 @@
 
     <div id="controls" hidden>
       <button id="pause" class="pause" type="button" aria-label="ポーズ">Ⅱ</button>
-      <div class="touch-controls">
         <button id="action" type="button" hidden>
-          <span class="action-face">ACTION</span>
+          <span class="action-face">ACTION!</span>
+          <span id="action-key" aria-hidden="true"></span>
           <svg class="tap-hand" viewBox="0 0 48 56" aria-hidden="true" focusable="false">
             <g stroke="#411b36" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
               <path fill="#fff9e3" d="M14 44 5 31Q2 27 5 24T12 24L16 28V8a4.5 4.5 0 0 1 9 0v11q4-5 8 0 5-3 8 3 6 0 5 9l-3 13Z"/>
@@ -75,6 +75,7 @@
             <path stroke="#fff4a6" stroke-width="3" d="M16 46h24"/>
           </svg>
         </button>
+      <div class="touch-controls">
         <button id="bomb" class="touch bomb" type="button">BOMB</button>
         <button id="slow" class="touch slow" type="button" aria-pressed="false">SLOW</button>
       </div>
@@ -181,6 +182,7 @@
         <h2 id="overlay-heading"></h2>
         <span id="defeat-pilot"></span>
         <p id="overlay-text"></p>
+        <div id="next-cue" hidden></div>
         <div id="game-options" hidden>
           <div class="option-row" data-channel="bgm"><button class="toggle">BGM ON</button><button data-delta="-1" aria-label="BGM音量を下げる">−</button><output></output><button data-delta="1" aria-label="BGM音量を上げる">＋</button></div>
           <div class="option-row" data-channel="se"><button class="toggle">SE ON</button><button data-delta="-1" aria-label="SE音量を下げる">−</button><output></output><button data-delta="1" aria-label="SE音量を上げる">＋</button></div>
@@ -189,6 +191,7 @@
         </div>
         <span id="share-record"></span>
         <button id="primary-action" class="primary" type="button"></button>
+        <button id="share-run" type="button" hidden>SHARE CODE</button>
         <button id="next-stage" type="button" hidden>STAGE 2</button>
         <button id="back-title" type="button">TITLE</button>
         <div id="share-form" hidden>

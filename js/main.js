@@ -61,9 +61,14 @@ async function mountHoneyBeeGirl() {
   const shareForm = byId('share-form');
   const shareCode = byId('share-code');
   const shareStatus = byId('share-status');
-  let clearRecord;
+  let runRecord;
+  const shareRun = byId('share-run');
   let stageOneScore = 0, bonusTally = null;
   let resultInputsAfter = 0;
+  let transition = null;
+  const nextCue = byId('next-cue');
+  const actionKey = byId('action-key');
+  const actionButton = byId('action');
   let previousName = '';
   try {
     const saved = localStorage.getItem('hbg-player-name') || '';
@@ -77,10 +82,10 @@ async function mountHoneyBeeGirl() {
     shareStatus.textContent = '';
   }
   const entry = createNameEntry(byId('name-entry'), audio, name => {
-    if (screen !== 'entry' || !clearRecord) return;
+    if (screen !== 'entry' || !runRecord || debugRun) return;
     previousName = name;
     try { localStorage.setItem('hbg-player-name', name); } catch { /* Session only. */ }
-    const record = { ...clearRecord, name };
+    const record = { ...runRecord, name };
     try {
       shareCode.value = HbgScoreCode.encode(record);
       byId('share-output').hidden = false;
@@ -91,7 +96,7 @@ async function mountHoneyBeeGirl() {
       byId('share-record').textContent = name;
       shareStatus.textContent = error.message;
     }
-    if (!HbgRanking.save({ ...record, code: shareCode.value })) shareStatus.textContent += ' 自己記録を保存できませんでした。';
+    if (!HbgRanking.save({ ...record, code: shareCode.value }, !bonusTally)) shareStatus.textContent += ' 自己記録を保存できませんでした。';
     resultInputsAfter = performance.now() + 300;
     showResult();
   });
@@ -234,7 +239,8 @@ async function mountHoneyBeeGirl() {
     showCombo(hitCombo, game.hitChain, 'HIT');
     setText(bombCount, game.bombs);
     byId('bomb').disabled = game.bossProtection > 0;
-    byId('action').hidden = !game.bridgePasses.some(pass => pass.state === 'warning');
+    actionButton.hidden = !game.bridgePasses.some(pass => pass.state === 'warning');
+    if (!actionButton.hidden) setText(actionKey, gamepad.connected ? 'X / □' : 'C KEY');
     setText(speedValue, slow ? 'MOVE:SLOW' : 'MOVE:FAST');
     setText(lifeCount, 'HP ' + game.hp + ' / ' + game.pilot.maxHp);
     setHealth(life, game.hp / game.pilot.maxHp);
@@ -278,9 +284,12 @@ async function mountHoneyBeeGirl() {
   }
 
   function showPanel(kind, heading, message, action) {
+    nextCue.hidden = kind !== 'intermission';
+    primary.hidden = !action;
     powerStats.hidden = true;
     overlay.dataset.screen = kind;
-    shareForm.hidden = debugRun || kind !== 'clear' || !clearRecord;
+    shareRun.hidden = true;
+    shareForm.hidden = debugRun || !runRecord || !['clear', 'over'].includes(kind);
     hiveTrigger.hidden = kind !== 'options';
     nextStage.hidden = !(kind === 'clear' && debugRun && game.stage === 1);
     resultArt.hidden = true;
@@ -291,13 +300,16 @@ async function mountHoneyBeeGirl() {
     byId('overlay-heading').textContent = heading;
     byId('overlay-text').textContent = message;
     primary.textContent = action;
-    backTitle.hidden = kind === 'help' || kind === 'options';
+    backTitle.hidden = !action || kind === 'help' || kind === 'options';
     byId('game-options').hidden = kind !== 'options';
     byId('overlay-text').hidden = kind === 'options';
-    primary.focus();
+    (action ? primary : overlay).focus({preventScroll:true});
   }
 
   function showTitle(focus = start) {
+    transition = null;
+    primary.hidden = false;
+    nextCue.hidden = true;
     audio.play(['menu-cancel']);
     audio.stopJingle();
     if (queenEventTime !== null) {
@@ -310,7 +322,8 @@ async function mountHoneyBeeGirl() {
     stageSelect.hidden = true;
     stageRequest = null;
     game = new Game();
-    clearRecord = bonusTally = null;
+    runRecord = bonusTally = null;
+    shareRun.hidden = true;
     stageOneScore = 0;
     debugRun = false;
     canvas.parentElement.classList.remove('is-debug-run');
@@ -327,9 +340,14 @@ async function mountHoneyBeeGirl() {
 
   function play(retry, characterId = game.characterId, carryPower = 1, previous = null) {
     if (!render) return;
-    audio.play(['menu-confirm']);
+    if (!previous) audio.play(['menu-confirm']);
     input.reset();
     if (retry) {
+      primary.hidden = false;
+      nextCue.hidden = true;
+      runRecord = null;
+      shareRun.hidden = true;
+      shareForm.hidden = true;
       if (queenEventTime !== null) queenEvent.close();
       queenEventTime = null;
       if (!debugRun && !previous && game.stage !== 1) game = new Game();
@@ -410,9 +428,8 @@ async function mountHoneyBeeGirl() {
   }
 
   function recordRun(cleared, timestamp = Date.now()) {
-    const record = { score: game.score, characterId: game.characterId, timestamp };
-    if (cleared) clearRecord = record;
-    else HbgRanking.save({ ...record, name: previousName || '---', code: '' });
+    runRecord = { score: game.score, characterId: game.characterId, timestamp, stage: cleared ? 3 : game.stage };
+    if (!cleared) HbgRanking.save({ ...runRecord, name: previousName || '---', code: '' });
     best = Math.max(best, game.score);
     try { localStorage.setItem(BEST_KEY, String(best)); }
     catch { /* Keep the record for this page. */ }
@@ -420,7 +437,7 @@ async function mountHoneyBeeGirl() {
 
   function finish() {
     powerStats.hidden = true;
-    clearRecord = null;
+    runRecord = null;
     resetCode();
     if (game.outcome === 'clear') audio.pauseMusic();
     input.reset();
@@ -436,7 +453,9 @@ async function mountHoneyBeeGirl() {
       defeatScene.reset();
       defeatScene.draw(0);
       byId('overlay-heading').textContent = 'GAME OVER';
-      byId('defeat-pilot').textContent = game.pilot.name;
+      byId('defeat-pilot').textContent = game.pilot.name + ' / ' + HbgScoreCode.stageLabel(game.stage)
+        + '\nSCORE ' + padded(game.score);
+      shareRun.hidden = debugRun;
       resultArt.hidden = controls.hidden = true;
       overlay.hidden = false;
       overlay.focus({preventScroll:true});
@@ -448,6 +467,7 @@ async function mountHoneyBeeGirl() {
 
   function showEnding() {
     screen = overlay.dataset.screen = 'art';
+    audio.playResult(true);
     controls.hidden = true;
     overlay.hidden = resultArt.hidden = false;
     byId('overlay-heading').textContent = 'THANK YOU FOR PLAYING';
@@ -463,9 +483,14 @@ async function mountHoneyBeeGirl() {
   });
 
   function showResult() {
+    if (!debugRun && runRecord && !bonusTally) {
+      showPanel('over', 'GAME OVER', HbgScoreCode.stageLabel(runRecord.stage) + ' / ' + game.pilot.name
+        + '\n\nSCORE  ' + padded(runRecord.score) + '\nBEST   ' + padded(best), 'RETRY');
+      return;
+    }
     if (!debugRun && bonusTally) {
       const stageTwoScore = game.score - stageOneScore - bonusTally.score;
-      showPanel('clear', 'TOTAL SCORE', 'STAGE 1   ' + padded(stageOneScore)
+      showPanel('clear', 'TOTAL SCORE', 'BONUS CLEAR\n\nSTAGE 1   ' + padded(stageOneScore)
         + '\nSTAGE 2   ' + padded(stageTwoScore) + '\nBONUS     ' + padded(bonusTally.score)
         + '\n\nTOTAL     ' + padded(game.score) + '\nBEST      ' + padded(best), 'NEXT');
       backTitle.hidden = true;
@@ -474,15 +499,41 @@ async function mountHoneyBeeGirl() {
     const clear = game.outcome === 'clear';
     const bonus = clear ? 'HP × ' + game.hp + '   +' + game.clearBonus.life.toLocaleString('en-US')
       + '\nBOMB × ' + game.bombs + '   +' + game.clearBonus.bomb.toLocaleString('en-US') + '\n\n' : '';
-    const chance = clear && game.stage === 1 ? 'QUEEN CHANCE! +' + game.queenBonus.toLocaleString('en-US') + '（参考点）\n' : '';
+    const chance = clear && game.stage === 1 ? 'QUEEN CHANCE! +' + game.queenBonus.toLocaleString('en-US')
+      + (debugRun ? '（参考点）\n' : ' (REF)\n') : '';
     let message = (game.stage === 2 ? 'STAGE02 / FOREST STREAM\n' : '') + game.pilot.name + '\n' + chance + bonus + 'SCORE  ' + padded(game.score);
     if (!debugRun) {
-      resultInputsAfter = performance.now() + 300;
-      showPanel('stage-clear', 'STAGE CLEAR!', message, game.stage === 1 ? 'STAGE 2' : 'BONUS STAGE');
+      showPanel('intermission', 'STAGE CLEAR!', message, '');
+      nextCue.textContent = game.stage === 1 ? 'NEXT  /  STAGE 2' : 'NEXT  /  BONUS STAGE';
+      const next = transition = { elapsed: 0, stalled: 0, position: null, ready: false };
+      const assets = game.stage === 1 ? render.loadStageTwo() : prepareBonus(game.characterId);
+      assets.then(ok => { next.ready = true; next.loaded = ok; }, () => { next.ready = true; });
       return;
     }
     else if (clear) message += '\n\n' + flightMeter.finish(game, pilotArt(), render.flightCacheBytes(game, skyPilot), gemTestMode);
     showPanel(game.outcome, clear ? 'STAGE CLEAR!' : 'GAME OVER', message, 'RETRY');
+  }
+
+  function advanceIntermission(dt) {
+    const next = transition;
+    if (!next || document.hidden) return;
+    next.elapsed += dt;
+    const position = audio.resultPlayhead;
+    next.stalled = position === null || position === next.position ? next.stalled + dt : 0;
+    next.position = position;
+    // Follow the media element. Only use the track length for silent or stalled playback.
+    if (!audio.resultEnded && (next.elapsed < 6.814 || next.stalled < 1)) return;
+    if (!next.ready) { nextCue.textContent = 'NOW LOADING'; return; }
+    transition = null;
+    audio.stopJingle();
+    if (!next.loaded) {
+      closeSkyDash();
+      showPanel('stage-clear', 'LOAD ERROR', '次のステージを読み込めませんでした。', 'RETRY');
+    } else if (game.stage === 1) {
+      startStageTwo();
+    } else {
+      revealBonus();
+    }
   }
 
   function advanceDefeat(t) {
@@ -514,7 +565,7 @@ async function mountHoneyBeeGirl() {
     if (screen === 'defeat' && event.key === 'Enter') {
       event.preventDefault();
       if (!event.repeat) advanceDefeat(DEFEAT_TIMING.ready);
-    } else if (screen === 'defeat-ready') {
+    } else if (screen === 'defeat-ready' || screen === 'over') {
       if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
         event.preventDefault();
         selectMenuButton(event.key === 'ArrowUp' ? -1 : 1);
@@ -534,7 +585,7 @@ async function mountHoneyBeeGirl() {
     field: byId('game'),
     slowButton: byId('slow'),
     bombButton: byId('bomb'),
-    actionButton: byId('action'),
+    actionButton,
     pauseButton: byId('pause'),
     canPlay: () => screen === 'play',
     getPilot: () => game.pilot,
@@ -570,14 +621,23 @@ async function mountHoneyBeeGirl() {
     skyRoot.hidden = true;
     gamepad.suspend();
   }
+  function openScoreEntry() {
+    if (debugRun || !runRecord) return;
+    screen = 'entry';
+    overlay.hidden = true;
+    gamepad.suspend();
+    entry.open(previousName);
+  }
+  shareRun.addEventListener('click', () => {
+    if (screen === 'defeat-ready' && performance.now() >= resultInputsAfter) openScoreEntry();
+  });
   function finishSkyDash(result) {
     if (screen !== 'bonus' || debugRun || bonusTally) return;
     closeSkyDash();
     bonusTally = result;
     game.score += result.score;
     recordRun(true, result.timestamp);
-    screen = 'entry';
-    entry.open(previousName);
+    openScoreEntry();
   }
   function leaveSkyDash() {
     closeSkyDash();
@@ -588,19 +648,35 @@ async function mountHoneyBeeGirl() {
     stageButtons.find(button => button.dataset.stage === 'bonus').focus();
   }
 
-  async function openSkyDash(characterId) {
+  async function prepareBonus(characterId) {
+    const { mountSkyDash } = await import('./sky-dash-scene.mjs?v=20261216-5');
+    skyScreen = mountSkyDash(skyRoot, { characterId, audio, drawHoneyGem: render.drawHoneyGem, onExit: leaveSkyDash,
+      onFinish: debugRun ? null : finishSkyDash,
+      playerHp: HoneyBeeGame.PILOTS[characterId].maxHp });
+    return debugRun || skyScreen.prepare();
+  }
+
+  function revealBonus() {
     audio.stopJingle();
     overlay.hidden = hud.hidden = canvas.hidden = backdrop.hidden = controls.hidden = true;
     screen = 'bonus';
     skyRoot.hidden = false;
-    skyRoot.focus();
+    nextCue.hidden = true;
+    primary.hidden = false;
+    skyScreen.launch();
+    gamepad.suspend();
+  }
+
+  async function openSkyDash(characterId) {
+    if (primary.disabled) return;
+    const owner = game;
+    primary.disabled = true;
     try {
-      const { mountSkyDash } = await import('./sky-dash-scene.mjs?v=20261216');
-      if (screen !== 'bonus') return;
-      skyScreen = mountSkyDash(skyRoot, { characterId, audio, drawHoneyGem: render.drawHoneyGem, onExit: leaveSkyDash,
-        onFinish: debugRun ? null : finishSkyDash,
-        playerHp: HoneyBeeGame.PILOTS[characterId].maxHp });
+      if (!await prepareBonus(characterId)) throw Error('Bonus unavailable');
+      if (owner !== game) return closeSkyDash();
+      revealBonus();
     } catch {
+      if (owner !== game) return closeSkyDash();
       if (!debugRun) {
         closeSkyDash();
         showPanel('stage-clear', 'LOAD ERROR', 'ボーナスステージの読み込みに失敗しました。\nHTTPで開いて再試行してください。', 'RETRY');
@@ -608,6 +684,8 @@ async function mountHoneyBeeGirl() {
       }
       leaveSkyDash();
       stageStatus.textContent = 'BONUS STAGE LOAD ERROR';
+    } finally {
+      primary.disabled = false;
     }
   }
 
@@ -778,7 +856,11 @@ async function mountHoneyBeeGirl() {
       button.focus();
       return;
     }
-    const { characterId, powerLevel } = game;
+    startStageTwo();
+  }
+  function startStageTwo() {
+    const source = game;
+    const { characterId, powerLevel } = source;
     aceEntrance.load(); aceDefeat.load();
     game = new Game({ stage: 2, measureQueenDrop: benchmarkGems || gemTestMode !== 0, bridgeEnabled: render.hasStreamBridge() });
     play(true, characterId, powerLevel, debugRun ? null : source);
@@ -963,6 +1045,11 @@ async function mountHoneyBeeGirl() {
     const wasPlaying = screen === 'play';
     const pad = gamepad.poll(document.hasFocus());
     if (gamepadStatus.hidden === gamepad.connected) gamepadStatus.hidden = !gamepad.connected;
+    if (screen === 'intermission') {
+      advanceIntermission(Math.min(delta, .25));
+      requestAnimationFrame(frame);
+      return;
+    }
     if (screen === 'bonus') {
       skyScreen?.frame(document.hidden ? 0 : delta, pad, gamepad.connected);
       requestAnimationFrame(frame);

@@ -542,6 +542,29 @@ const HoneyBeeRenderer = (() => {
       ctx.restore();
     }
 
+    // Reuse a small silhouette surface for the moving wings and antennae.
+    const courierMask = document.createElement('canvas');
+    courierMask.width = courierMask.height = 112;
+    const courierInk = courierMask.getContext('2d');
+    function drawCourier(bumble, pose) {
+      const high = Math.max(0, pose.altitude);
+      const size = (68 - 19 * high) * courierMask.width / 84;
+      courierInk.clearRect(0, 0, 112, 112);
+      courierInk.save();
+      bumble.draw(courierInk, { ...pose, x: 56, y: 56, size: 84 });
+      courierInk.globalCompositeOperation = 'source-in';
+      courierInk.fillStyle = '#152921';
+      courierInk.fillRect(0, 0, 112, 112);
+      courierInk.restore();
+      ctx.save();
+      ctx.globalAlpha = .29 - .19 * high;
+      ctx.translate(pose.x + 14 + 26 * high, pose.y + 32 + 166 * high);
+      ctx.transform(1, 0, .22, .44, 0, 0);
+      ctx.drawImage(courierMask, -size/2, -size/2, size, size);
+      ctx.restore();
+      bumble.draw(ctx, pose);
+    }
+
     function drawPickupShadows(game) {
       if (powerHoneyArt) {
         for (const item of game.powerHoneys) {
@@ -620,7 +643,6 @@ const HoneyBeeRenderer = (() => {
       if (stream) stream.draw(ctx, game.scroll, game.environmentTime);
       else renderBackground(game.scroll);
       const courier = game.powerCourier();
-      if (courier) bumble?.draw(ctx, courier);
       const { player } = game;
       const playerVisible = Math.floor(player.invincible * 14) % 2 === 0;
       const flightImage = playerVisible && turnFrame < 0 ? playerImage(game, animationTime, skyPilot) : null;
@@ -633,6 +655,8 @@ const HoneyBeeRenderer = (() => {
       const bridgePose = bridge?.visibleAt(game.streamDistance, game.bridgePasses) || null;
       const bridgeY = bridgePose?.y;
       let bridgeDrawMs = 0;
+      // Keep shots and enemies visible in front, even on the large entry pose.
+      if (!bridgePose && courier && bumble) drawCourier(bumble, courier);
       if (playerSample) playerSample.bridge = null;
       if (bridgePose) {
         const before = playerSample ? performance.now() : 0;
@@ -675,6 +699,7 @@ const HoneyBeeRenderer = (() => {
         if (playerSample) playerSample.bridge = { y: bridgeY, scale: bridge.scale,
           ms: bridgeDrawMs + performance.now() - before };
         // Keep pickups and collision hazards legible against the bridge.
+        if (courier && bumble) drawCourier(bumble, courier);
         drawPickups(game, debugRun);
         drawEnemies(game, stream);
         if (debugRun && bridgeGuide) bridge.guide(ctx, bridgeY);
@@ -738,7 +763,7 @@ const HoneyBeeRenderer = (() => {
       if (game.warning > 0 && game.boss?.kind === HORNET_QUEEN) {
         announcement(stream ? 'ボクと競争だ！' : 'QUEEN CHANCE!', 356, '#ffdf8b', 25);
       }
-      if (game.victory && game.stage === 1) announcement('QUEEN CHANCE! +' + game.queenBonus.toLocaleString('en-US'), 390, '#ffdf8b', 22);
+      if (game.victory && !game.outcome && game.stage === 1) announcement('QUEEN CHANCE! +' + game.queenBonus.toLocaleString('en-US'), 390, '#ffdf8b', 22);
       if (game.burst > 0) announcement('HONEY BURST!', game.warning > 0 ? 459 : 410, '#fff0a5');
       if (game.specialBonusTimer > 0) {
         announcement('SPECIAL BONUS', HEIGHT / 2 + 30, '#ffdf8b', 28);

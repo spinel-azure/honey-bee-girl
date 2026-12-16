@@ -3,7 +3,18 @@ const HbgScoreCode = (() => {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
   const offsets = [0, 38, 1482];
   const epoch = Date.UTC(2026, 0, 1) - 9 * 3600000;
-  const limit = 100000000n * 56354n * 2n * 4096n * 86400n;
+  // Keep the entire 1.1 range intact. Allocate only unused 72-bit payloads.
+  const seconds = 4096n * 86400n;
+  const minutes = seconds / 60n;
+  const players = 56354n * 2n;
+  const legacyLimit = 100000000n * players * seconds;
+  const preciseSpan = 4000000n * players * seconds;
+  const stageSpan = preciseSpan + 100000000n * players * minutes;
+  const stages = ['STAGE 1', 'STAGE 2', 'BONUS CLEAR'];
+  const limit = legacyLimit + BigInt(stages.length) * stageSpan;
+  if (limit > 1n << 72n) throw Error('Score code capacity exceeded');
+  const precise = score => score < 20000000 && score % 5 === 0;
+  const stageLabel = stage => stages[stage - 1] ?? '---';
 
   function nameId(name) {
     if (typeof name !== 'string' || !name.length || name.length > 3 || /[^A-Za-z0-9.@]/.test(name)) {
@@ -34,14 +45,23 @@ const HbgScoreCode = (() => {
     return crc;
   }
 
-  function encode({ score, name, characterId, timestamp }) {
+  function encode({ score, name, characterId, timestamp, stage }) {
     if (!Number.isInteger(score) || score < 0 || score >= 100000000) throw Error('スコアが対応範囲外です。');
     if (characterId !== 0 && characterId !== 1) throw Error('キャラクターが無効です。');
     const elapsed = Math.floor((timestamp - epoch) / 1000);
     if (!Number.isSafeInteger(timestamp) || elapsed < 0 || elapsed >= 4096 * 86400) throw Error('記録日時が対応範囲外です。');
-    let p = BigInt(score) * 56354n + BigInt(nameId(name));
-    p = (p * 2n + BigInt(characterId)) * 4096n + BigInt(Math.floor(elapsed / 86400));
-    p = p * 86400n + BigInt(elapsed % 86400);
+    const player = BigInt(nameId(name) * 2 + characterId);
+    let p;
+    if (stage === undefined) {
+      p = (BigInt(score) * players + player) * seconds + BigInt(elapsed);
+    } else {
+      if (!Number.isInteger(stage) || stage < 1 || stage > stages.length) throw Error('到達ステージが無効です。');
+      const base = legacyLimit + BigInt(stage - 1) * stageSpan;
+      // Current awards are multiples of five. Keep other eight-digit scores exact too.
+      p = precise(score)
+        ? base + (BigInt(score / 5) * players + player) * seconds + BigInt(elapsed)
+        : base + preciseSpan + (BigInt(score) * players + player) * minutes + BigInt(Math.floor(elapsed / 60));
+    }
     let v = p * 64n + BigInt(crc6(p));
     let code = '';
     for (let i = 0; i < 13; i++, v >>= 6n) code = alphabet[Number(v & 63n)] + code;
@@ -54,17 +74,26 @@ const HbgScoreCode = (() => {
     for (const c of code) v = v * 64n + BigInt(alphabet.indexOf(c));
     let p = v >> 6n;
     if (p >= limit || crc6(p) !== Number(v & 63n)) throw Error('無効なコードです。文字と大文字・小文字を確認してください。');
-    const seconds = Number(p % 86400n);
-    p /= 86400n;
-    const day = Number(p % 4096n);
-    p /= 4096n;
+    let stage;
+    if (p >= legacyLimit) {
+      p -= legacyLimit;
+      stage = Number(p / stageSpan) + 1;
+      p %= stageSpan;
+    }
+    const coarse = stage !== undefined && p >= preciseSpan;
+    if (coarse) p -= preciseSpan;
+    const ticks = coarse ? minutes : seconds;
+    const timestamp = epoch + Number(p % ticks) * (coarse ? 60000 : 1000);
+    p /= ticks;
     const characterId = Number(p % 2n);
-    p /= 2n;
-    const name = nameFromId(Number(p % 56354n));
-    const timestamp = epoch + (day * 86400 + seconds) * 1000;
-    const jst = new Date(timestamp + 9 * 3600000).toISOString().slice(0, 19).replace('T', ' ');
-    return { code, score: Number(p / 56354n), name, characterId, timestamp, jst };
+    const name = nameFromId(Number((p % players) / 2n));
+    const score = Number(p / players) * (stage && !coarse ? 5 : 1);
+    if (coarse && precise(score)) throw Error('無効なコードです。');
+    const jst = new Date(timestamp + 9 * 3600000).toISOString().slice(0, coarse ? 16 : 19).replace('T', ' ');
+    const record = { code, score, name, characterId, timestamp, jst };
+    if (stage !== undefined) record.stage = stage;
+    return record;
   }
-  return { encode, decode, nameId, nameFromId };
+  return { encode, decode, nameId, nameFromId, stageLabel };
 })();
 if (typeof module !== 'undefined') module.exports = HbgScoreCode;

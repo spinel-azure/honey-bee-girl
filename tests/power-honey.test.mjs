@@ -34,8 +34,8 @@ test('powered attack profiles preserve default volleys and meet the four DPS tar
   }
 });
 
-test('each stage spawns exactly three scheduled items and retry restarts the schedule', () => {
-  for (const [stage, times, lanes] of [[1, [5, 14, 23], [160, 270, 380]], [2, [6, 17, 28], [380, 160, 270]]]) {
+test('two deliveries before the midboss and one five seconds after defeat, even in a long fight', () => {
+  for (const [stage, times, lanes] of [[1, [5, 14], [160, 270, 380]], [2, [6, 17], [380, 160, 270]]]) {
     const game = new Game({ stage, powerEnabled: true });
     for (const [index, time] of times.entries()) {
       game.elapsed = time - .1;
@@ -47,7 +47,19 @@ test('each stage spawns exactly three scheduled items and retry restarts the sch
       assert.equal(game.powerHoneys[index].x, lanes[index]);
       assert.equal(game.powerLevel, 1);
     }
-    game.elapsed = 60;
+    game.elapsed = 90;
+    game.advancePowerHoneys(0);
+    assert.equal(game.powerHoneys.length, 2);
+    assert.equal(game.powerCourier(), null);
+    game.defeatBoss({kind:FLOWER_GUARD,x:270,y:180});
+    game.elapsed = 94.9;
+    game.advancePowerHoneys(0);
+    assert.equal(game.powerHoneys.length, 2);
+    assert.equal(game.powerCourier().flipX, false);
+    game.elapsed = 95;
+    game.advancePowerHoneys(0);
+    assert.equal(game.powerHoneys.at(-1).x, lanes[2]);
+    game.elapsed = 115;
     game.advancePowerHoneys(0);
     assert.equal(game.powerHoneys.length, 3);
     game.reset();
@@ -57,25 +69,45 @@ test('each stage spawns exactly three scheduled items and retry restarts the sch
     game.advancePowerHoneys(0);
     assert.equal(game.powerHoneys.length, 1);
     assert.equal(game.powerLevel, 1);
+    game.elapsed = 96;
+    game.advancePowerHoneys(0);
+    assert.equal(game.powerHoneys.length, 2);
   }
 });
 
 test('Bumble flies through the player harmlessly and lines up with each drop', () => {
   for (const stage of [1, 2]) {
     const game = new Game({ stage, powerEnabled: true });
-    for (const time of stage === 1 ? [5, 14, 23] : [6, 17, 28]) {
-      game.elapsed = time - 1.4;
+    for (const [i, time] of (stage === 1 ? [5, 14, 65] : [6, 17, 65]).entries()) {
+      if (i === 2) {
+        game.elapsed = 60;
+        game.defeatBoss({kind:FLOWER_GUARD,x:270,y:180});
+      }
+      const lane = (stage === 1 ? [160, 270, 380] : [380, 160, 270])[i];
+      const crossing = time - (i === 1 ? lane - 92 : 448 - lane) / 200;
+      game.elapsed = crossing - 1.29;
       const start = game.powerCourier();
-      assert.ok(start.x < 0 || start.x > 540);
+      assert.ok(i === 1 ? start.x < 0 : start.x > 540);
+      assert.equal(start.size, 188);
+      game.elapsed = crossing - .4;
+      const descending = game.powerCourier();
+      assert.ok(descending.size < start.size && descending.size > 68);
+      assert.ok(descending.y > start.y && descending.y < 412);
       game.elapsed = time;
       const courier = game.powerCourier();
+      assert.equal(courier.size, 68);
+      assert.equal(courier.flipX, i === 1);
       Object.assign(game.player, { x: courier.x, y: courier.y });
       game.advanceHazards(0);
       assert.equal(game.hp, game.pilot.maxHp);
       game.advancePowerHoneys(0);
       assert.equal(game.powerHoneys.at(-1).x, courier.x);
       assert.ok(game.powerHoneys.at(-1).y > courier.y);
-      game.elapsed += 1.2;
+      game.elapsed += .12;
+      const bounce = game.powerCourier();
+      assert.ok(bounce.y < courier.y - 20);
+      assert.ok(i === 1 ? bounce.x > courier.x : bounce.x < courier.x);
+      game.elapsed = crossing + 2.51;
       assert.equal(game.powerCourier(), null);
     }
   }
@@ -106,7 +138,9 @@ test('contact upgrades new shots, queues the pickup SE, and counts each item onc
   const game = new Game({ powerEnabled: true });
   game.shootPlayer(false);
   const oldShot = game.shots[0];
-  game.elapsed = 23;
+  game.elapsed = 45;
+  game.defeatBoss({kind:FLOWER_GUARD,x:270,y:180});
+  game.elapsed = 50;
   game.advancePowerHoneys(.25);
   assert.equal(game.powerHoneys[0].y, 460);
   for (let level = 2; level <= 4; level++) {

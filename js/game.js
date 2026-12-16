@@ -48,11 +48,14 @@ const HoneyBeeGame = (() => {
   const LASER_DAMAGE = [4, 5, 6, 8];
   const LASER_WIDTH = [6, 8, 10, 14];
   const POWER_HONEY_SIZE = 36;
-  // [combat seconds, lane X] for the approach to each stage's midboss.
+  // [combat seconds, lane X]. The third delivery is scheduled on midboss defeat.
   const POWER_HONEY_DROPS = [
-    [[5, 160], [14, 270], [23, 380]],
-    [[6, 380], [17, 160], [28, 270]],
+    [[5, 160], [14, 270]],
+    [[6, 380], [17, 160]],
   ];
+  const DELIVERY_ENTRY = .5, DELIVERY_DESCENT = .8, DELIVERY_CROSSING = 2.5;
+  const DELIVERY_INSET = 92, DELIVERY_EXIT = 52;
+  const DELIVERY_SPEED = (WIDTH - DELIVERY_INSET + DELIVERY_EXIT) / DELIVERY_CROSSING;
   const POWER_NOTICE_SECONDS = .8;
   const ATTACK_PROFILES = PILOTS.map((pilot, id) => ({
     fast: SHOT_PATTERNS[id].fast.map((pattern, i) => profile(pattern, SHOT_DAMAGE[id][i], pilot.interval)),
@@ -108,6 +111,7 @@ const HoneyBeeGame = (() => {
       this.characterId = characterId;
       this.powerLevel = 1;
       this.powerHoneys = [];
+      this.powerDrops = POWER_HONEY_DROPS[this.stage - 1].slice();
       this.nextPowerHoney = 0;
       this.powerNoticeUntil = 0;
       this.pilot = PILOTS[characterId];
@@ -412,20 +416,28 @@ const HoneyBeeGame = (() => {
       this.sounds.add(this.powerLevel === 4 ? 'full-power' : 'power-up');
     }
 
-    // A visual courier only. Derive the flight from the same clock and lanes as the drops.
+    // Visual only. The horizontal pass goes through the drop lane at t = 0.
     powerCourier() {
       if (!this.powerEnabled) return null;
-      for (const [at, lane] of POWER_HONEY_DROPS[this.stage - 1]) {
+      for (const [index, [at, lane]] of this.powerDrops.entries()) {
+        const fromLeft = index === 1;
+        const distance = (fromLeft ? lane : WIDTH - lane) - DELIVERY_INSET;
         const t = this.elapsed - at;
-        if (t < -1.45 || t > 1.15) continue;
-        const entering = t < 0;
-        const u = entering ? -t / 1.45 : t / 1.15;
-        const fromLeft = lane <= WIDTH / 2;
-        const edge = fromLeft === entering ? -55 : WIDTH + 55;
+        const cross = t + distance / DELIVERY_SPEED;
+        if (cross < -DELIVERY_ENTRY - DELIVERY_DESCENT || cross > DELIVERY_CROSSING) continue;
+        const u = clamp(1 + cross / DELIVERY_DESCENT, 0, 1);
+        const descent = u * u * (3 - 2 * u);
+        const entry = clamp(1 + (cross + DELIVERY_DESCENT) / DELIVERY_ENTRY, 0, 1);
+        // Ease into the turn, then accelerate sideways as the descent levels out.
+        const inward = cross < -DELIVERY_DESCENT ? 100 - 220 * (1 - entry) ** 2
+          : cross < 0 ? 100 + (DELIVERY_INSET - 100) * descent - DELIVERY_SPEED * DELIVERY_DESCENT * u * u * (1-u)
+          : DELIVERY_INSET + cross * DELIVERY_SPEED;
+        const bounce = t > 0 && t < .56 ? 56 * Math.sin(t * Math.PI / .28) * (1 - t / .56) ** 2 : 0;
         return {
-          x: lane + (edge - lane) * u * u,
-          y: 412 - (entering ? 120 : 230) * u + 8 * Math.sin(t * 13),
-          size: 68, time: this.elapsed, flipX: fromLeft, hover: false,
+          x: fromLeft ? inward : WIDTH - inward,
+          y: 412 - 197 * (1 - descent) + 9 * Math.sin(t * 7) - bounce,
+          size: 188 - 120 * descent, time: this.elapsed, flipX: fromLeft, hover: false,
+          altitude: 1 - descent + bounce / 200,
         };
       }
       return null;
@@ -433,7 +445,7 @@ const HoneyBeeGame = (() => {
 
     advancePowerHoneys(dt) {
       if (!this.powerEnabled) return;
-      const drops = POWER_HONEY_DROPS[this.stage - 1];
+      const drops = this.powerDrops;
       while (this.nextPowerHoney < drops.length && this.elapsed >= drops[this.nextPowerHoney][0]) {
         const [, x] = drops[this.nextPowerHoney++];
         this.powerHoneys.push({ x, y: 450, age: 0 });
@@ -675,6 +687,7 @@ const HoneyBeeGame = (() => {
         this.explosion(x, y, 36);
         this.boss = null;
         this.bossDelay = 16;
+        if (this.powerDrops.length === 2) this.powerDrops.push([this.elapsed + 5, this.stage === 1 ? 380 : 270]);
         this.waveTimer = 1;
         this.recovery = { x, y: Math.max(25, y), origin: clamp(x, 42, WIDTH - 42), age: 0 };
       } else if (this.stage === 2) {

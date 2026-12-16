@@ -47,11 +47,18 @@ canvas, img, .meter, .honey-portrait { image-rendering: pixelated; }
 #controls button { pointer-events: auto; }
 #action {
   position: absolute; left: 50%; bottom: 23%; transform: translateX(-50%);
-  width: 29cqw; height: max(44px, 12cqw); padding: 0;
+  width: 34cqw; height: max(44px, 12cqw); padding: 0;
   border: 0; background: none; overflow: visible;
   --tap-period: .78s;
 }
 #action > * { pointer-events: none; }
+#action-key {
+  position: absolute; bottom: calc(100% + 1cqw); left: 50%; transform: translateX(-50%);
+  padding: 1.2cqw 2cqw; white-space: nowrap; border-radius: 1cqw;
+  color: #fff3af; background: #2c112ce8; font: bold 3.5cqw/1 monospace;
+}
+#action-key:empty, #game[data-touch] #action-key { display: none; }
+@media (pointer: coarse) { #action-key { display: none; } }
 .action-face {
   position: absolute; inset: 0; display: grid; place-items: center;
   border: .6cqw solid #fff4ad; border-radius: 10cqw;
@@ -339,6 +346,25 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 #result-art img { width: 100%; height: 100%; object-fit: contain; display: block; }
 #result-art span { position: absolute; bottom: 1.5%; right: 2%; background: #211222df; padding: .6cqw 1.6cqw; border-radius: 1cqw; font: 3cqw "DotGothic16", sans-serif; }
 #overlay[data-screen="art"] .panel { display: none; }
+#overlay[data-screen="intermission"] { background: transparent; outline: none; }
+#overlay[data-screen="intermission"] .panel {
+  width: 98%; padding: 0; gap: 4.5cqw; background: transparent;
+  border: 0; box-shadow: none; color: #fffaf0;
+  font-family: "THS VRAM", monospace;
+  paint-order: stroke fill;
+  -webkit-text-stroke: .85cqw #29132e;
+  text-shadow: 0 .55cqw #29132e;
+}
+#overlay[data-screen="intermission"] h2 {
+  font: 6.6cqw/1.2 "THS VRAM", monospace; white-space: nowrap;
+  color: #ffdf68; -webkit-text-stroke-width: 1.3cqw; text-shadow: 0 .9cqw #36152d;
+}
+#overlay[data-screen="intermission"] p { font: 3.3cqw/1.85 "THS VRAM", monospace; margin: 0; }
+#next-cue { color: #ffdc71; font: 3.4cqw/1.5 "THS VRAM", monospace; }
+@media (prefers-reduced-motion: no-preference) {
+  #overlay[data-screen="intermission"] .panel { animation: tally-in .35s ease-out; }
+  @keyframes tally-in { from { opacity: 0; transform: translateY(3cqw); } }
+}
 .panel {
   width: 82%;
   display: grid;
@@ -355,7 +381,9 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 #game.is-debug-run #overlay[data-screen="clear"] { background: #120b1738; }
 #game.is-debug-run #overlay[data-screen="clear"] .panel { background: #261a2c99; }
 #game.is-debug-run #overlay[data-screen="clear"] #overlay-text { text-shadow: 1px 2px #140b12; }
-#overlay:not([data-screen="clear"]) #share-record { display: none; }
+#overlay:not([data-screen="clear"],[data-screen="over"]) #share-record { display: none; }
+#overlay[data-screen="over"] .panel { padding: 4cqw; gap: 2cqw; }
+#overlay[data-screen="over"] #share-form { grid-row: 4; }
 #share-record, #share-code { font: 2.6cqw/1.4 "THS VRAM", "DotGothic16", sans-serif; }
 #share-form { color: #bcaebb; text-align: center; font: max(11px, 2.2cqw)/1.4 "DotGothic16", sans-serif; }
 #share-output { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 1.2cqw; }
@@ -391,15 +419,16 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 #overlay[data-screen^="defeat"] #defeat-scene { display: block; }
 #overlay[data-screen="defeat"] .panel { display: none; }
 #overlay:is([data-screen="defeat-menu"],[data-screen="defeat-ready"]) .panel {
-  position: absolute; top: 64%; width: 65%; padding: 0; gap: 1cqw;
+  position: absolute; top: 63%; width: 82%; padding: 0; gap: .6cqw;
   border: 0; box-shadow: none; background: transparent; opacity: var(--menu-opacity, 1);
 }
 #defeat-pilot { display: none; }
 #overlay:is([data-screen="defeat-menu"],[data-screen="defeat-ready"]) #defeat-pilot { display: block; color: #ffd86c; font-size: 3cqw; }
-#overlay[data-screen^="defeat"] .panel > :not(#primary-action):not(#back-title):not(#defeat-pilot) { display: none; }
+#defeat-pilot { white-space: pre-line; line-height: 1.6; text-shadow: 1px 2px #190f20; }
+#overlay[data-screen^="defeat"] .panel > :not(#primary-action):not(#back-title):not(#defeat-pilot):not(#share-run) { display: none; }
 #overlay[data-screen="defeat-menu"] .panel { visibility: visible; pointer-events: none; }
 #overlay[data-screen^="defeat"] .panel button {
-  justify-self: center; position: relative; width: 72%; padding: 2cqw; outline: none;
+  justify-self: center; position: relative; width: 88%; padding: 2cqw; outline: none;
   font: 4.6cqw "THS VRAM", monospace; color: white; background: transparent; border: 0;
 }
 #overlay[data-screen="defeat-menu"] #primary-action,

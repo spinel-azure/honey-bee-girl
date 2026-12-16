@@ -1,6 +1,7 @@
 function createHoneyBeeAudio() {
   const stageTrack = './assets/bgm/garden_dash.mp3';
   const streamTrack = './assets/bgm/forest_stream_adventure.mp3';
+  const bonusTrack = './assets/bgm/bonus_stage.mp3';
   const bossTrack = './assets/bgm/hornet_queen.mp3';
   const music = new Audio(stageTrack);
   music.loop = true;
@@ -8,7 +9,17 @@ function createHoneyBeeAudio() {
   const overTrack = './assets/bgm/game_over.mp3';
   let resultWanted = false;
   let rankingWanted = false;
+  let bonusOutro = null;
+  function cancelBonusOutro() {
+    if (!bonusOutro) return;
+    music.removeEventListener('ended', bonusOutro);
+    music.removeEventListener('error', bonusOutro);
+    bonusOutro = null;
+    musicWanted = false;
+    music.pause();
+  }
   function stopJingle() {
+    cancelBonusOutro();
     if (!resultWanted) return;
     resultWanted = false;
     music.pause();
@@ -66,6 +77,7 @@ function createHoneyBeeAudio() {
     if (context.state !== 'running') context.resume().catch(() => {});
   }
   function resumeMusic() {
+    if (music.ended && music.getAttribute('src') === bonusTrack) return;
     if (!dialogueSilent && (musicWanted || (resultWanted && !music.ended)) && settings.bgm.enabled && music.paused) music.play().catch(() => {});
   }
   function activateAudio() {
@@ -265,7 +277,35 @@ function createHoneyBeeAudio() {
       defeatFade = level;
       setMusicLevel();
     },
+    startBonusMusic() {
+      stopJingle();
+      prepareSounds();
+      dialogueSilent = false;
+      music.loop = false;
+      music.src = bonusTrack;
+      musicWanted = true;
+      defeatFade = 1;
+      setMusicLevel();
+      resumeMusic();
+    },
+    resumeBonusMusic() {
+      if (music.ended || music.getAttribute('src') !== bonusTrack) return;
+      musicWanted = true;
+      resumeMusic();
+    },
+    finishBonusMusic() {
+      // The final notes continue over the tally. Never restart a finished track.
+      if (bonusOutro) return;
+      if (music.getAttribute('src') === bonusTrack && !music.ended && !music.paused && !music.error && !music.muted) {
+        bonusOutro = () => this.playResult(true);
+        music.addEventListener('ended', bonusOutro);
+        music.addEventListener('error', bonusOutro);
+      } else {
+        this.playResult(true);
+      }
+    },
     playResult(clear) {
+      cancelBonusOutro();
       defeatFade = 1;
       if (queenIntro) pauseIntroAlarm();
       dialogueSilent = false;
@@ -282,6 +322,7 @@ function createHoneyBeeAudio() {
     get resultPlayhead() {
       return resultWanted && !music.paused && !music.muted && !music.error ? music.currentTime : null;
     },
+    get resultEnded() { return resultWanted && music.ended; },
     stopJingle,
     silenceQueenBattle() {
       dialogueSilent = true;

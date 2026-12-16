@@ -15,10 +15,13 @@ const HbgRanking = (() => {
       return list.filter(r => Number.isSafeInteger(r.score) && Number.isSafeInteger(r.timestamp) && [0,1].includes(r.characterId));
     } catch { return []; }
   }
-  function save(record) {
+  function save(record, replaceGameOver = false) {
     try {
       const list = personal();
-      list.push(record);
+      const index = replaceGameOver ? list.findLastIndex(r => !r.code && r.timestamp === record.timestamp
+        && r.stage === record.stage && r.score === record.score && r.characterId === record.characterId) : -1;
+      if (index < 0) list.push(record);
+      else list[index] = record;
       localStorage.setItem(personalKey, JSON.stringify(list));
       return true;
     } catch { return false; }
@@ -87,8 +90,8 @@ const HbgRanking = (() => {
       text('HONEY ★ BEE ★ GIRL',270,62,17,'#ffd773','center');
       text(titles[board]+' RANKING',270,112,30,'#fff3c7','center',490);
       text('H = HONEY    S = SISTER',270,143,12,'#d5bfd1','center');
-      text('RK',24,176,14,'#c8b7c3');text('NAME',80,176,14,'#c8b7c3');text('TYPE',182,176,14,'#c8b7c3');
-      text('DATE',295,176,14,'#c8b7c3','center');text('SCORE',514,176,14,'#c8b7c3','right');
+      text('RK',24,176,14,'#c8b7c3');text('NAME',80,176,14,'#c8b7c3');text('TYPE',199,176,13,'#c8b7c3','center',49);
+      text('DATE / STAGE',298,176,12,'#c8b7c3','center',118);text('SCORE',514,176,14,'#c8b7c3','right');
       let label = 'COUNTING DOWN...';
       for (let i=9;i>=0;i--) {
         const y=201+i*61, color=metals[i]||'#fff0db', r=rows[i], age=time-starts[i], duration=durations[i];
@@ -128,9 +131,10 @@ const HbgRanking = (() => {
           if(i===0)sparks(442,y+26,age-duration,color,true);
         }
         if(r && (i>=3 || p===1)){
-          text(r.characterId?'S':'H',205,y+34,18,color,'center');
+          text(r.characterId?'S':'H',199,y+34,18,color,'center');
           const date=new Date(r.timestamp+9*3600000).toISOString().slice(0,10);
-          text(date,298,y+33,14,color,'center',116);
+          text(date,298,y+22,13,color,'center',116);
+          text(HbgScoreCode.stageLabel(r.stage),298,y+43,12,r.stage===3?'#ffdc63':'#d5bfd1','center',119);
           text(String(r.score).padStart(8,'0'),513,y+34,19,color,'right',151);
         }
         if(i<3 && p<1)label=['1ST PLACE!','2ND PLACE!','3RD PLACE!'][i];
