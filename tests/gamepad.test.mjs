@@ -44,6 +44,21 @@ test('standard pad applies a stick dead zone, preserves analog speed and priorit
   assert.equal(controller.poll().dy, 0);
 });
 
+test('ACTION uses the west face button once per press and ignores held input on resume', () => {
+  const { pad, controller } = fixture();
+  pad.buttons[2].pressed = true;
+  const first = controller.poll();
+  assert.equal(first.action, true);
+  assert.equal(first.secondary, false);
+  assert.equal(controller.poll().action, false);
+  controller.suspend();
+  assert.equal(controller.poll().action, false);
+  pad.buttons[2].pressed = false;
+  controller.poll();
+  pad.buttons[2].pressed = true;
+  assert.equal(controller.poll().action, true);
+});
+
 test('only fires single-press actions on button edges and waits for neutral controls after losing focus', () => {
   const { pad, controller } = fixture();
   pad.buttons[1].pressed = true;

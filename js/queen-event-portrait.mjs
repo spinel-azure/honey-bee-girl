@@ -1,20 +1,5 @@
-// Before the Queen encounter: await createQueenEventPortrait() once.
-// In the scene's existing render loop: portrait.draw(ctx, elapsedSeconds, x, y, height).
-// The caller owns the backdrop, fade, timer, and transition to combat.
-export async function createQueenEventPortrait(defeated = false) {
-  const sheet = new Image();
-  sheet.src = new URL(defeated ? '../assets/images/avif/queen_portrait_02.avif' : '../assets/images/avif/queen_portrait_01.avif', import.meta.url).href;
-  await sheet.decode();
-  const width = 543, height = 965;
-  if (sheet.naturalWidth !== 3 * width || sheet.naturalHeight !== height) {
-    throw new Error('Expected three 543 × 965 Queen portrait frames');
-  }
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const brush = canvas.getContext('2d');
-  brush.drawImage(sheet, 0, 0, width, height, 0, 0, width, height);
-
+// The sheets use different pixel sizes. Work in the game's 540 × 960 coordinates.
+export function createVespaMotion(brush, defeated) {
   function smooth(v) {
     v = Math.min(1, Math.max(0, v));
     return v * v * (3 - 2 * v);
@@ -56,52 +41,59 @@ export async function createQueenEventPortrait(defeated = false) {
     };
   }
 
-  const tipWeight = (x, y) => smooth((178-y)/32) * smooth(y/16) *
-    smooth((x-50)/20) * smooth((510-x)/20);
-  const left = patch(50, 0, 192, 178, (x,y) => tipWeight(x,y)*smooth((240-x)/154));
-  const right = patch(326, 0, 185, 178, (x,y) => tipWeight(x,y)*smooth((x-327)/148));
-  const breathe = patch(186, 366, 301, 195, (x,y) =>
-    Math.max(0, 1-((x-336)/150)**2-((y-462)/96)**2)**2);
-  const blinks = [.9, 2.68, 2.99, 4.94];
-  let previousFrame = -1;
-  return {
-    width, height,
-    draw(ctx, elapsedSeconds, x = 0, y = 0, displayHeight = height) {
-      const frame = Math.floor(Math.max(0, elapsedSeconds) * 30);
-      if (frame !== previousFrame) {
-        previousFrame = frame;
-        const t = (defeated ? frame % 549 : frame) / 30, tau = 2 * Math.PI;
-        const a = tau*t/(defeated ? 18.3/7 : 2.78)+.34, b = tau*t/(defeated ? 18.3/5 : 3.43)+1.9, phase = tau*t/(defeated ? 18.3/8 : 2.4);
-        left(3*Math.sin(a), 7*Math.sin(a+.36));
-        right(3.6*Math.sin(b), 6.3*Math.sin(b-.31));
-        breathe(0, 3.9*Math.sin(phase-.45)+.8*Math.sin(2*phase-.95));
-        let eye = 0;
-        for (const start of blinks) {
-          const dt = t % 6.1 - start;
-          if (dt >= -1e-8 && dt < .18) eye = dt < .04 || dt >= .12 ? 1 : 2;
-        }
-        if (defeated) {
-          brush.clearRect(210,140,180,136);
-          brush.drawImage(sheet,210,140,180,136,210,140,180,136);
-          brush.save();
-          brush.beginPath();
-          brush.moveTo(219,149); brush.lineTo(377,177); brush.lineTo(376,228); brush.lineTo(218,196);
-          brush.closePath(); brush.clip();
-          brush.drawImage(sheet,eye*width+214,145,168,89,214,145,168,89);
-          brush.restore();
-          const rhythm = tau*t*27/18.3 + .29*Math.sin(tau*t*5/18.3);
-          const tension = (1-Math.cos(rhythm))*.5;
-          const mouth = tension > .81 ? 2 : tension > .32 ? 1 : 0;
-          brush.save();
-          brush.beginPath(); brush.ellipse(300,230,33,23,.20,0,tau); brush.clip();
-          brush.drawImage(sheet,mouth*width+260,198,84,69,260-[0,.20,1.54][mouth],198+.85*Math.cos(rhythm),84,69);
-          brush.restore();
-        } else {
-          brush.clearRect(227,155,148,72);
-          brush.drawImage(sheet, eye*width+227,155,148,72,227,155,148,72);
-        }
-      }
-      ctx.drawImage(canvas, x, y, displayHeight * width / height, displayHeight);
+  const zone = (cx, cy, rx, ry) => (x, y) =>
+    smooth((1 - ((x - cx) / rx) ** 2 - ((y - cy) / ry) ** 2) * 1.5);
+  const breathe = defeated
+    ? patch(229, 422, 168, 222, zone(313,533,84,110))
+    : patch(244, 386, 263, 225, zone(375,498,131,112));
+  // Follow the ink contours, fading the displacement over seven pixels outside
+  // each glove. Build the masks once, keeping curls and torso out of the tremor.
+  function glove(x, y, w, h, outline, weight) {
+    const mask = document.createElement('canvas');
+    mask.width = w;
+    mask.height = h;
+    const pen = mask.getContext('2d');
+    pen.translate(-x, -y);
+    pen.lineJoin = 'round';
+    const path = new Path2D(outline);
+    for (let r = 7; r >= 1; r--) {
+      pen.lineWidth = r * 2;
+      const shade = Math.round(255 * smooth((8 - r) / 7));
+      pen.strokeStyle = 'rgb(' + shade + ',' + shade + ',' + shade + ')';
+      pen.stroke(path);
+    }
+    pen.fillStyle = '#fff';
+    pen.fill(path);
+    const pixels = pen.getImageData(0, 0, w, h).data;
+    return patch(x, y, w, h, (px, py) =>
+      weight(px, py) * pixels[4 * ((py - y) * w + px - x)] / 255);
+  }
+
+  const palm = zone(148,423,80,101);
+  const finger = defeated && glove(47, 280, 182, 244,
+    'M76 318 Q82 295 103 308 L151 347 L179 360 L210 396 Q232 430 205 466 ' +
+    'Q188 498 149 497 Q116 497 96 464 Q90 450 101 427 L110 406 Q110 388 128 379 ' +
+    'L95 358 Q73 343 76 318 Z', (x,y) => {
+    // Distance to the diagonal from fingertip to first knuckle.
+    const u = Math.max(0, Math.min(1, ((x-95)*67 + (y-323)*62) / (67**2 + 62**2)));
+    const distance = Math.hypot(x-95-u*67, y-323-u*62);
+    return Math.max(palm(x,y), smooth((42-distance)/20) * (1.4-.4*u));
+  });
+  const fist = defeated && glove(397, 374, 122, 169,
+    'M407 443 L411 419 Q413 408 426 410 Q430 393 442 398 L476 411 ' +
+    'Q489 416 489 451 L492 504 Q482 518 456 516 L434 487 L422 453 Z',
+    zone(458,458,61,84));
+  let previous = -1;
+  return (time, laugh) => {
+    const frame = Math.floor(time * 30);
+    if (frame === previous) return;
+    previous = frame;
+    const t = frame / 30, phase = Math.PI * 2 * t;
+    breathe(0, 3.5 * Math.sin(phase / 2.2) + .7 * Math.sin(phase / 1.1) - 3 * laugh);
+    if (defeated) {
+      const tension = 1.6 + .65 * Math.sin(phase * 1.3);
+      finger(tension * Math.sin(phase * 7.2), 1.35 * tension * Math.sin(phase * 6.8 + .4));
+      fist(-tension * Math.sin(phase * 6.9), tension * Math.cos(phase * 7.6));
     }
   };
 }

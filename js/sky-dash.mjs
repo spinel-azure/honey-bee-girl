@@ -4,6 +4,26 @@ export const courses=[
  {title:'FLOWER EXPRESS',async load(){const res=await fetch(asset('flower-express.json'));if(!res.ok)throw Error('Course unavailable');return compileCourse(await res.json());}},
  {title:'PROTOTYPE 026',async load(){return legacyCourse();}},
 ];
+export function skyDashScore(gems, maxChain) {
+ const gemScore = gems * 500, chainBonus = maxChain * 5000;
+ return {gems, maxChain, gemScore, chainBonus, score: gemScore + chainBonus};
+}
+// Pickup windows can overlap. Resolve the chain in course order so a late
+// miss cannot retroactively extend the preceding run by an early pickup.
+export function createChainCounter(items) {
+ const gems = items.filter(item => !item.bee);
+ let next = 0, current = 0, longest = 0;
+ return {
+  get current() { return current; },
+  get longest() { return longest; },
+  settle(final = false) {
+   while (next < gems.length && (gems[next].done || final)) {
+    current = gems[next++].collected ? current + 1 : 0;
+    longest = Math.max(longest, current);
+   }
+  },
+ };
+}
 export async function createSkyDash({canvas,course,characterId,audio,drawHoneyGem,onComplete}) {
  const total=course.items.filter(item=>!item.bee).length;
 const g=canvas.getContext('2d'),pi=Math.PI,S=Math.sin,C=Math.cos,R=Math.random,D=Math.hypot,ink='#29143f',gold='#ffdc44',white='#fff',pink='#ff3877'
@@ -135,7 +155,7 @@ function honey(){
  })
 }
 let tilt=0,old=480
-let mode='play',x=270,y=812,t=0,clock=0,items=[],inv=0,got=0,chain=0,longest=0,stars=[]
+let mode='play',x=270,y=812,t=0,clock=0,items=[],inv=0,got=0,chain,stars=[]
 const clamp=(a,l,h)=>Math.min(h,Math.max(l,a)),pad=n=>String(n).padStart(5,'0')
 const pickupRadius=105,early=.19,late=.26
 let trail=[]
@@ -175,11 +195,13 @@ function countdown(){
 function start(){
  stock={HP:0,BOMB:0};trail=[[270,floorY]];old=x;grounded=true;
  items=course.items.map(o=>({...o}));
+ chain=createChainCounter(items);
 }
 function end(){
  mode='end';music?.pause();
  if(got===total&&total>0)clip('cheer',.82);
- onComplete({gems:got,total,score:got*500,maxChain:longest,supplies:{...stock}});
+ chain.settle(true);
+ onComplete({...skyDashScore(got,chain.longest),total,supplies:{...stock}});
 }
 function update(dt){if(dt<=0)return;
  t+=dt
@@ -195,14 +217,15 @@ function update(dt){if(dt<=0)return;
  o.done=true;
  if(o.bee){
   stock[o.item]++;
-  beep(720+Math.min(chain,12)*65,.105,.065);
+  beep(720+Math.min(chain.current,12)*65,.105,.065);
  } else {
   got++;
-  longest=Math.max(longest,++chain);
+  o.collected=true;
   audio.play(['gem-pickup']);
  }
  for(let i=0;i<12;i++)stars.push({u:o.u,v:o.v,a:i*pi/6,b:95+R()*140,life:.41})
- }else if(d< -late){o.done=true;if(!o.bee)chain=0}}
+ }else if(d< -late){o.done=true}}
+ chain.settle();
  trail=[[x,y]]
  stars=stars.filter(f=>(f.life-=dt)>0)
  if(t>=course.duration-1e-7){t=course.duration;end()}
@@ -410,7 +433,7 @@ function race(list){
  if(!first.bee && first.at-t<=early)gem(u,v,24,(first.id*.173)%1)
  }
  for(let f of stars){let r=(.41-f.life)*f.b;dot(f.u+r*C(f.a),f.v+r*S(f.a),f.life*14,gold)}
- if(chain>1)txt(chain+' CHAIN',270,147,24,gold)
+ if(chain.current>0)txt(chain.current+' CHAIN',270,147,24,gold)
  countdown()
  box(0,0,540,94,'#211539ed');gem(37,44,23);txt(got+'/'+total,111,54,27)
  txt(pad(got*500),267,57,37,gold);txt(Math.max(0,course.duration-t).toFixed(1),402,55,31,t>course.duration-5?pink:white)

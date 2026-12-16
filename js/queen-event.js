@@ -5,28 +5,78 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
   const bandAt = portraitAt + 1.03;
   const nameAt = bandAt + .38;
   const lines = ace ? (defeated ? ['くぅ～！キミ、なかなかやるね！', '次はボクが勝つからね！']
-    : ['やあ！女王サマに言われてね。', '悪いケド、ここから先は行かせないよ！']) : defeated ? ['くっ…！小娘…！覚えておれ…！', ''] : ['生意気な小娘…！妾がひねりつぶして', 'くれようぞ…！'];
+    : ['やあ！女王サマに言われてね。', '悪いケド、ここから先は行かせないよ！'])
+    : defeated ? ['うぅ～っ！ 覚えてらっしゃい！', 'この借りは必ず返しますわッ！']
+      : ['おーっほっほっほ！', '偉大なるお母様の名にかけて、', '叩き潰して差し上げますわ！'];
+  const text = lines.join('');
+  const laughBeats = ace || defeated ? [] : [.15, .20, .10, .16, .11, .16, .11, .23, .38];
   let next = nameAt + .2;
-  const letters = Array.from(lines.join(''), char => {
+  const letters = Array.from(text, (char, i) => {
     const time = next;
-    next += char === '！' ? .24 : char === '…' ? .17 : .072;
+    next += laughBeats[i] ?? (char === '！' ? .24 : char === '、' ? .16 : .072);
     return time;
   });
   const end = letters[letters.length - 1] + 3;
-  let portrait, fallback;
-  if (!ace && location.protocol !== 'file:') {
-    import('./queen-event-portrait.mjs').then(async module => {
-      portrait = await module.createQueenEventPortrait(defeated);
-    }).catch(loadFallback);
-  } else if (!ace) loadFallback();
-  function loadFallback() {
-    fallback = new Image();
-    fallback.src = defeated ? './assets/images/avif/queen_portrait_02.avif' : './assets/images/avif/queen_portrait_01.avif';
-  }
+  let fallback, loading, brush, motion;
   function load() {
-    if (!ace || fallback) return;
-    fallback = new Image();
-    fallback.src = './assets/images/avif/ace_blink_0' + (defeated ? 2 : 1) + '.avif';
+    if (loading) return loading;
+    const image = new Image();
+    image.src = './assets/images/avif/' + (ace ? 'ace_blink_0' + (defeated ? 2 : 1)
+      : defeated ? 'vespa_defeated' : 'vespa_intro') + '.avif';
+    loading = image.decode().then(async () => {
+      fallback = image;
+      if (ace) return true;
+      const frame = document.createElement('canvas');
+      frame.width = 540;
+      frame.height = 960;
+      brush = frame.getContext('2d');
+      brush.imageSmoothingEnabled = false;
+      drawCell(0, 0, 0, 540, 960);
+      if (location.protocol !== 'file:') {
+        try {
+          const { createVespaMotion } = await import('./queen-event-portrait.mjs?v=20261216');
+          motion = createVespaMotion(brush, defeated);
+        } catch (error) { console.warn('Vespa body motion unavailable', error); }
+      }
+      return true;
+    }).catch(error => {
+      console.warn('Boss portrait unavailable', error);
+      loading = null;
+      return false;
+    });
+    return loading;
+  }
+  if (!ace) load();
+
+  function drawCell(index, x, y, w, h) {
+    const sx = fallback.naturalWidth / 1620, sy = fallback.naturalHeight / 960;
+    brush.drawImage(fallback, (540 * index + x) * sx, y * sy, w * sx, h * sy, x, y, w, h);
+  }
+  function drawVespa(time, count) {
+    if (!brush) return;
+    const t = time - portraitAt;
+    const still = reduceMotion.matches;
+    const closed = !still && [.85, 2.1, 2.38, 4.45].some(start => {
+      const dt = t % 6.1 - start;
+      return dt >= 0 && dt < .12;
+    });
+    const i = count - 1;
+    const laugh = i >= 0 && i < laughBeats.length;
+    let mouth = defeated ? 0 : 1;
+    if (!still && laugh) {
+      mouth = [0, 2, 1, 0, 1, 0, 1, 0, 1][i];
+    } else if (!still && i >= 0 && time - letters[i] < .14 && !/[っッ！、 ]/.test(text[i])) {
+      mouth = defeated ? Number(i % 3 !== 2) : [2, 0, 1][i % 3];
+    }
+    if (!still) motion?.(t, laugh && mouth === 0 ? Math.sin(Math.PI * (time - letters[i]) / laughBeats[i]) : 0);
+    if (defeated) {
+      drawCell(closed ? 2 : 0, 216, 204, 166, 79);
+      drawCell(mouth, 283, 286, 55, 65);
+    } else {
+      drawCell(closed ? 1 : 0, 203, 172, 173, 66);
+      drawCell(mouth, 286, 238, 67, 77);
+    }
+    ctx.drawImage(brush.canvas, 0, 0);
   }
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
   function drawAce(time) {
@@ -78,9 +128,10 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
     backdrop.style.filter = 'blur(' + (5*ease((time-portraitAt)/.84)) + 'px)';
     ctx.save();
     ctx.globalAlpha = ease((time-portraitAt-.10)/.85);
+    let count = 0;
+    while (count < letters.length && letters[count] <= time) count++;
     if (ace) drawAce(time - portraitAt);
-    else if (portrait) portrait.draw(ctx,time-portraitAt,0,0,960);
-    else if (fallback?.naturalWidth) ctx.drawImage(fallback,0,0,543,965,0,0,540,960);
+    else drawVespa(time, count);
     ctx.restore();
     if (time < bandAt) return;
     const top = 960-230*ease((time-bandAt)/.38);
@@ -89,12 +140,12 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
     if (time < nameAt) return;
     ctx.fillStyle = '#fff';
     ctx.font = '28px DotGothic16';
-    ctx.fillText(ace ? 'ドラゴンフライエース' : 'ホーネットクイーン',24,top+59);
-    let count = 0;
-    while (count < letters.length && letters[count] <= time) count++;
+    ctx.fillText(ace ? 'ドラゴンフライエース' : 'ヴェスパ・クラリス',24,top+59);
     ctx.font = '27px DotGothic16';
-    ctx.fillText(lines[0].slice(0,count),24,top+119);
-    ctx.fillText(lines[1].slice(0,Math.max(0,count-lines[0].length)),24,top+166,492);
+    for (let row = 0; row < lines.length && count > 0; row++) {
+      ctx.fillText(lines[row].slice(0, count), 24, top + (lines.length === 3 ? 100 + row * 38 : 119 + row * 47), 492);
+      count -= lines[row].length;
+    }
   }
   return {
     end, warningEnd, draw, load,

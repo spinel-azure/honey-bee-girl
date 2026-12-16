@@ -17,7 +17,8 @@ const HoneyBeeGame = (() => {
   const QUEEN_SCATTER_SECONDS = .82;
   const BOSS_ENRAGE_THRESHOLD = .45;
   const QUEEN_TURN_FRAME_SECONDS = .07;
-  const QUEEN_RETREAT_START = QUEEN_TURN_FRAME_SECONDS * 6;
+  const VESPA_PROFILE_SECONDS = .34;
+  const QUEEN_RETREAT_START = QUEEN_TURN_FRAME_SECONDS * 5 + VESPA_PROFILE_SECONDS;
   const BOSS_CLEAR_DELAY_MS = 5000;
   const BOSS_EVENT_PROTECTION_SECONDS = 2;
   const BOSS_BLAST_DURATION = .6;
@@ -216,6 +217,19 @@ const HoneyBeeGame = (() => {
       this.score += chain.points;
     }
 
+    // Bridge the gaps between volleys, including Sister's 0.15 s laser pulses.
+    bossHitAge() {
+      const boss = this.boss;
+      if (boss?.kind !== HORNET_QUEEN || boss.hitUntil == null || boss.age >= boss.hitUntil) return null;
+      return boss.age - boss.hitStart;
+    }
+
+    markBossHit(enemy) {
+      if (enemy !== this.boss || enemy.kind !== HORNET_QUEEN) return;
+      if (this.bossHitAge() === null) enemy.hitStart = enemy.age;
+      enemy.hitUntil = enemy.age + 10 / 60;
+    }
+
     bomb() {
       if (this.outcome || this.victory || this.bombs === 0 || this.bossProtection > 0) return;
       this.bombs--;
@@ -226,7 +240,10 @@ const HoneyBeeGame = (() => {
       this.bullets.length = 0;
       this.explosion(this.player.x, this.player.y, 36);
       for (const enemy of this.enemies) {
-        if (enemy.kind >= FLOWER_GUARD && enemy.hp > 0) this.awardCombo(this.hitChain, .5);
+        if (enemy.kind >= FLOWER_GUARD && enemy.hp > 0) {
+          this.markBossHit(enemy);
+          this.awardCombo(this.hitChain, .5);
+        }
         enemy.hp -= enemy.kind >= FLOWER_GUARD ? 100 : 1000;
         this.explosion(enemy.x, enemy.y, 10);
       }
@@ -264,15 +281,44 @@ const HoneyBeeGame = (() => {
         enemy.fire += 1.55;
       } else {
         this.sounds.add('boss-shot');
-        const queen = enemy.kind === HORNET_QUEEN;
         const hard = isBossEnraged(enemy);
-        const count = (hard ? 24 : 18) + (queen ? 4 : 0);
+        if (enemy.kind === HORNET_QUEEN) return this.shootVespa(enemy, hard);
+        const count = hard ? 24 : 18;
         for (let i = 0; i < count; i++) {
           this.enemyBullet(x, y + 20, i * TAU / count + enemy.turn, hard ? 170 : 135, 7, hard ? '#f4589c' : '#bd72f4');
         }
-        enemy.turn += queen ? -.31 : .27;
+        enemy.turn += .27;
         for (let i = -2; i <= 2; i++) this.enemyBullet(x, y + 55, aim + i * .14, 220, 5, '#ff9957');
         enemy.fire += hard ? .46 : .76;
+      }
+    }
+
+    shootVespa(enemy, hard) {
+      // Barrage Editor: separate the flower, counter-rotating crown and aimed fan.
+      const wave = enemy.turn++ % 9;
+      const x = enemy.x, y = enemy.y + 30;
+      if (wave < 2) {
+        for (let i = 0; i < 24; i++) {
+          const angle = TAU * i / 24;
+          this.enemyBullet(x, y, angle + wave * .22, (hard ? 161 : 145) * (.8 + .2 * Math.cos(6 * angle)), 5, '#ff81ba');
+        }
+        enemy.fire += hard ? .97 : 1.18;
+      } else if (wave < 6) {
+        const n = hard ? 6 : 5;
+        const turn = (wave - 2) * .19;
+        for (let i = 0; i < n; i++) {
+          const angle = TAU * i / n;
+          this.enemyBullet(x, y, angle + turn, 140, 5, '#ff81ba');
+          this.enemyBullet(x, y, angle - turn + Math.PI / n, 140, 5, '#83dcff');
+        }
+        enemy.fire += wave === 5 ? 1.15 : hard ? .46 : .56;
+      } else {
+        const aim = Math.atan2(this.player.y - y, this.player.x - x);
+        const radius = hard ? 2 : 1;
+        for (let i = -radius; i <= radius; i++) {
+          this.enemyBullet(x, y, aim + i * .22, hard ? 194 : 178, 6, '#ffb347');
+        }
+        enemy.fire += wave === 8 ? 1.35 : hard ? .61 : .74;
       }
     }
 
@@ -364,6 +410,25 @@ const HoneyBeeGame = (() => {
       this.powerNoticeUntil = this.elapsed + POWER_NOTICE_SECONDS;
       if (this.powerLevel === 4) this.sounds.delete('power-up');
       this.sounds.add(this.powerLevel === 4 ? 'full-power' : 'power-up');
+    }
+
+    // A visual courier only. Derive the flight from the same clock and lanes as the drops.
+    powerCourier() {
+      if (!this.powerEnabled) return null;
+      for (const [at, lane] of POWER_HONEY_DROPS[this.stage - 1]) {
+        const t = this.elapsed - at;
+        if (t < -1.45 || t > 1.15) continue;
+        const entering = t < 0;
+        const u = entering ? -t / 1.45 : t / 1.15;
+        const fromLeft = lane <= WIDTH / 2;
+        const edge = fromLeft === entering ? -55 : WIDTH + 55;
+        return {
+          x: lane + (edge - lane) * u * u,
+          y: 412 - (entering ? 120 : 230) * u + 8 * Math.sin(t * 13),
+          size: 68, time: this.elapsed, flipX: fromLeft, hover: false,
+        };
+      }
+      return null;
     }
 
     advancePowerHoneys(dt) {
@@ -495,6 +560,7 @@ const HoneyBeeGame = (() => {
       const previousHp = enemy.hp;
       enemy.hp -= Math.min(previousHp, power);
       if (enemy.kind >= FLOWER_GUARD) {
+        if (enemy.hp < previousHp) this.markBossHit(enemy);
         this.sounds.add('boss-hit');
         // Credit whole HP crossed so fractional damage cannot round up the combo per hit.
         const comboHits = Math.ceil(previousHp) - Math.ceil(enemy.hp);
@@ -664,9 +730,10 @@ const HoneyBeeGame = (() => {
     }
 
     hit() {
-      if (this.bossProtection > 0) return;
+      if (this.bossProtection > 0 || this.player.invincible > 0) return;
       this.sounds.add('player-hit');
       this.hp--;
+      this.setPowerLevel(this.powerLevel - 1);
       this.player.invincible = 2.1;
       this.explosion(this.player.x, this.player.y, 32, '#ff83b1');
       this.bullets = this.bullets.filter(bullet => !overlaps(bullet, this.player, 105));
@@ -720,7 +787,7 @@ const HoneyBeeGame = (() => {
           this.escapeTime += dt;
           if (previous < QUEEN_RETREAT_START && this.escapeTime >= QUEEN_RETREAT_START) this.sounds.add('queen-escape');
           if (this.defeatedQueen) {
-            if (!this.queenGemsReleased && this.escapeTime >= QUEEN_TURN_FRAME_SECONDS * 2) this.releaseQueenGems();
+            if (!this.queenGemsReleased && this.escapeTime >= QUEEN_TURN_FRAME_SECONDS + VESPA_PROFILE_SECONDS) this.releaseQueenGems();
             this.defeatedQueen.y = this.escapeStartY - 1300 * Math.max(0, this.escapeTime - QUEEN_RETREAT_START) ** 2;
             if (this.defeatedQueen.y < -this.defeatedQueen.size) this.defeatedQueen = null;
           }
@@ -778,7 +845,7 @@ const HoneyBeeGame = (() => {
 
   return {
     Game, PILOTS, WIDTH, HEIGHT, TOP, BOTTOM, TILE_HEIGHT, PLAYER_SIZE, PLAYER_RADIUS, START_LIFE, BULLET_LIMIT, POWER_HONEY_SIZE, POWER_NOTICE_SECONDS,
-    FLOWER_GUARD, HORNET_QUEEN, BOSS_BLAST_DURATION, BOSS_EVENT_PROTECTION_SECONDS, STREAM_TILE_HEIGHT, STREAM_PATTERN_HEIGHT, STREAM_BRIDGE_ORIGINS, DIVE_WINDOW, QUEEN_TURN_FRAME_SECONDS, QUEEN_RETREAT_START, isBossEnraged,
+    FLOWER_GUARD, HORNET_QUEEN, BOSS_BLAST_DURATION, BOSS_EVENT_PROTECTION_SECONDS, STREAM_TILE_HEIGHT, STREAM_PATTERN_HEIGHT, STREAM_BRIDGE_ORIGINS, DIVE_WINDOW, QUEEN_TURN_FRAME_SECONDS, VESPA_PROFILE_SECONDS, QUEEN_RETREAT_START, isBossEnraged,
   };
 })();
 

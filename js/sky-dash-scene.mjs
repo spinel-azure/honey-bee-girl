@@ -1,6 +1,6 @@
-import { courses, createSkyDash } from './sky-dash.mjs';
+import { courses, createSkyDash } from './sky-dash.mjs?v=20261216';
 
-export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, playerHp}) {
+export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, playerHp, onFinish}) {
   const canvas = root.querySelector('canvas');
   const panel = root.querySelector('#sky-panel');
   const title = root.querySelector('#sky-heading');
@@ -16,16 +16,19 @@ export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, pl
     ArrowUp:[0,-1],KeyW:[0,-1],ArrowDown:[0,1],KeyS:[0,1],
   };
   let session, phase = 'menu', index = 0, finger, padInUse = false;
+  let tally;
   const on = (target,type,fn) => target.addEventListener(type,fn,{signal:abort.signal});
   const show = (heading, text, action) => {
     title.textContent=heading;
     details.textContent=text;
     start.textContent=action ?? '';
     start.hidden=!action;
-    courseButton.hidden=phase!=='menu';
+    courseButton.hidden=phase!=='menu' || !!onFinish;
+    back.hidden=!!onFinish && (phase==='result' || phase==='loading');
+    back.textContent=onFinish ? 'TITLE' : 'STAGE SELECT';
     pause.hidden=true;
     panel.hidden=false;
-    (action ? start : back).focus();
+    (action ? start : back.hidden ? root : back).focus();
   };
 
   function clearInput() {
@@ -45,16 +48,28 @@ export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, pl
   function complete(result) {
     phase='result';
     clearInput();
+    tally={...result,timestamp:Date.now()};
+    const pts=n=>n.toLocaleString('en-US');
     const mockHp=Math.max(1,playerHp-2);
-    const afterHp=Math.min(playerHp,mockHp+result.supplies.HP);
-    const afterBomb=Math.min(3,2+result.supplies.BOMB);
+    const supplies='HP ×'+result.supplies.HP+'    BOMB ×'+result.supplies.BOMB;
+    const mock=onFinish ? '' : '\nDEBUG MOCK    HP '+mockHp+' → '+Math.min(playerHp,mockHp+result.supplies.HP)
+      +'    BOMB 2 → '+Math.min(3,2+result.supplies.BOMB);
     show(result.total>0 && result.gems===result.total ? 'PERFECT!' : 'TIME UP!',
-      result.gems+'/'+result.total+' GEMS   +'+result.score.toLocaleString()+' PTS\n'
-      +'CHAIN '+result.maxChain+'    HP ×'+result.supplies.HP+'    BOMB ×'+result.supplies.BOMB
-      +'\nDEBUG MOCK    HP '+mockHp+' → '+afterHp+'    BOMB 2 → '+afterBomb);
+      result.gems+'/'+result.total+' GEMS   +'+pts(result.gemScore)+' PTS\n'+supplies+mock,
+      onFinish ? 'NAME ENTRY' : '');
+    const label=document.createElement('strong');
+    label.textContent='MAX CHAIN BONUS';
+    const total=document.createElement('b');
+    total.textContent='BONUS STAGE   +'+pts(result.score)+' PTS';
+    details.append(label,result.maxChain+' × 5,000 = '+pts(result.chainBonus)+' PTS',total);
   }
 
   async function begin() {
+    if (phase==='result' && onFinish) {
+      phase='done';
+      onFinish(tally);
+      return;
+    }
     if (phase==='pause') {
       phase='play';panel.hidden=true;pause.hidden=false;
       root.focus();session.resume();
@@ -96,7 +111,7 @@ export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, pl
       event.preventDefault();event.stopPropagation();
       if (phase==='play') setPaused();
       else if (phase==='pause' && event.code==='KeyP') begin();
-      else onExit();
+      else if (!onFinish || phase==='menu') onExit();
     }
     if (phase==='play') session.unlock();
   });
@@ -118,7 +133,7 @@ export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, pl
   }
 
   courseButton.textContent=courses[index].title;
-  show('HONEY SKY DASH!',characterId===1?'SISTER STING':'HONEY','START');
+  show('HONEY SKY DASH!',(onFinish ? 'FLOWER EXPRESS\n' : '')+(characterId===1?'SISTER STING':'HONEY'),'START');
 
   return {
     frame(delta,pad,connected) {
@@ -130,7 +145,7 @@ export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, pl
         for (const key of keys) {dx+=direction[key][0];dy+=direction[key][1];}
         session.step(delta,Math.max(-1,Math.min(1,dx)),Math.max(-1,Math.min(1,dy)));
         if (phase==='play') session.draw();
-      } else if (pad.secondary) onExit();
+      } else if (pad.secondary && !back.hidden) onExit();
       else if (pad.pause && phase==='pause') begin();
       else if (pad.confirm && panel.contains(document.activeElement)) document.activeElement.click();
       else if (pad.menuStep) {

@@ -10,27 +10,28 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <title>HONEY★BEE★GIRL</title>
   <link rel="preload" as="image" href="./assets/splash/spinel_logo.avif">
-  <link rel="stylesheet" href="./css/style.css">
-  <script defer src="./js/game.js"></script>
-  <script defer src="./js/input.js"></script>
-  <script defer src="./js/gamepad.js"></script>
+  <link rel="stylesheet" href="./css/style.css?v=20261216">
+  <script defer src="./js/game.js?v=20261216"></script>
+  <script defer src="./js/input.js?v=20261216"></script>
+  <script defer src="./js/gamepad.js?v=20261216"></script>
   <script defer src="./js/audio.js"></script>
   <script defer src="./js/honey-gem.js"></script>
   <script defer src="./js/stage-two-landscape.js"></script>
   <script defer src="./js/stage-terrain.js"></script>
-  <script defer src="./js/renderer.js"></script>
+  <script defer src="./js/renderer.js?v=20261216"></script>
   <script defer src="./js/score-code.js"></script>
   <script defer src="./js/name-entry.js"></script>
   <script defer src="./js/attract.js"></script>
   <script defer src="./js/game-over.js"></script>
   <script defer src="./js/character-select.js"></script>
   <script defer src="./js/event-scenes.js"></script>
-  <script defer src="./js/queen-event.js"></script>
+  <script defer src="./js/queen-event.js?v=20261216"></script>
+  <script defer src="./js/boss-viewer.js"></script>
   <script defer src="./js/studio-splash.js"></script>
   <script defer src="./js/bumble.js"></script>
   <script defer src="./js/hive-access.js"></script>
   <script defer src="./js/honeycomb-indicator.js"></script>
-  <script defer src="./js/main.js"></script>
+  <script defer src="./js/main.js?v=20261216"></script>
 </head>
 <body>
   <div id="studio-splash"><canvas width="540" height="960" role="img" aria-label="Spinel Game Studio"></canvas></div>
@@ -61,16 +62,26 @@
     </div>
 
     <div id="controls" hidden>
-      <button id="dive" type="button" hidden aria-label="DIVE (C)">DIVE</button>
       <button id="pause" class="pause" type="button" aria-label="ポーズ">Ⅱ</button>
       <div class="touch-controls">
+        <button id="action" type="button" hidden>
+          <span class="action-face">ACTION</span>
+          <svg class="tap-hand" viewBox="0 0 48 56" aria-hidden="true" focusable="false">
+            <g stroke="#411b36" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+              <path fill="#fff9e3" d="M14 44 5 31Q2 27 5 24T12 24L16 28V8a4.5 4.5 0 0 1 9 0v11q4-5 8 0 5-3 8 3 6 0 5 9l-3 13Z"/>
+              <path fill="none" d="M25 19v7m8-7v8m8-5v7"/>
+              <rect x="12" y="42" width="32" height="10" rx="4" fill="#ffbd30"/>
+            </g>
+            <path stroke="#fff4a6" stroke-width="3" d="M16 46h24"/>
+          </svg>
+        </button>
         <button id="bomb" class="touch bomb" type="button">BOMB</button>
         <button id="slow" class="touch slow" type="button" aria-pressed="false">SLOW</button>
       </div>
     </div>
 
     <canvas id="ace-event-backdrop" width="540" height="960" hidden aria-hidden="true"></canvas>
-    <canvas id="queen-event" width="540" height="960" hidden aria-label="ホーネットクイーンの登場イベント"></canvas>
+    <canvas id="queen-event" width="540" height="960" hidden aria-label="ボスイベント"></canvas>
     <section id="title" aria-label="タイトル画面">
       <span id="gamepad-status" role="status" hidden>ゲームパッド接続中</span>
       <div class="title-brand">
@@ -104,8 +115,26 @@
       <canvas id="stage-cursor" width="64" height="64" aria-hidden="true"></canvas>
       <button id="fps-check" type="button" aria-pressed="true">FPS CHECK <span>ON</span></button>
       <button id="gem-shadow-test" type="button">GEM TEST: OFF</button>
+      <button id="boss-event" type="button">BOSS EVENT</button>
       <button id="stage-back" type="button">BACK</button>
       <p id="stage-status" role="status"></p>
+    </section>
+    <section id="boss-viewer" hidden aria-label="BOSS EVENT">
+      <div id="boss-library">
+        <h2>BOSS EVENT</h2>
+        <h3>STAGE 1 <span>ヴェスパ・クラリス</span></h3>
+        <button data-scene="0">戦闘前</button><button data-scene="1">戦闘後</button>
+        <h3>STAGE 2 <span>ドラゴンフライエース</span></h3>
+        <button data-scene="2">戦闘前</button><button data-scene="3">戦闘後</button>
+        <p role="status"></p>
+        <button id="library-back">BACK</button>
+      </div>
+      <div id="event-player" hidden>
+        <button id="event-replay" aria-label="最初から">REPLAY</button>
+        <button id="event-pause">PAUSE</button>
+        <input id="event-seek" type="range" aria-label="イベント再生位置" min="0" step="0.01" value="0">
+        <button id="event-back">BACK</button>
+      </div>
     </section>
     <section id="sky-dash" tabindex="-1" aria-label="HONEY SKY DASH" hidden>
       <canvas width="540" height="960" aria-label="ボーナスステージ"></canvas>
@@ -121,6 +150,7 @@
       </div>
     </section>
     <section id="character-select" aria-label="SELECT YOUR GIRL!" hidden>
+      <img id="select-background" src="./assets/images/avif/honey_select.avif" alt="" loading="eager">
       <button type="button" class="girl-card honey" aria-label="ハニーちゃんを選択">
         <span class="girl-portrait"><canvas class="flight-demo" width="320" height="320" aria-hidden="true"></canvas><span class="demo-mode"></span></span><span class="girl-name">HONEY-chan</span><span class="girl-type">Balanced</span>
       </button>

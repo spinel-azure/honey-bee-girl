@@ -2,11 +2,49 @@
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 
 const require = createRequire(import.meta.url);
 const { createEventScenes } = require('../js/event-scenes.js');
 const { Game, HORNET_QUEEN, BOSS_EVENT_PROTECTION_SECONDS } = require('../js/game.js');
 const dt = 1 / 60;
+
+test('Vespa portrait follows the typed laugh, blinks independently and rewinds', async () => {
+  const code = readFileSync(new URL('../js/queen-event.js', import.meta.url), 'utf8');
+  const cells = [], lines = [];
+  const brush = { drawImage(_sheet, sx, sy, w, h, x) { cells.push(Math.round((sx - x) / 540)); } };
+  const ctx = { clearRect() {}, save() {}, restore() {}, drawImage() {}, fillRect() {},
+    fillText(line) { lines.push(line); } };
+  const create = vm.runInNewContext(code + '\ncreateQueenEvent', {
+    location: { protocol: 'file:' },
+    Image: class { naturalWidth = 1620; naturalHeight = 960; async decode() {} },
+    matchMedia: () => ({ matches: false }),
+    document: { createElement: () => ({ getContext: () => brush }) },
+  });
+  for (const defeated of [false, true]) {
+    const scene = create({ getContext: () => ctx }, { style: {} }, {}, {}, {}, defeated);
+    assert.equal(await scene.load(), true);
+    const pose = t => {
+      lines.length = cells.length = 0;
+      scene.draw(scene.warningEnd + .42 + t);
+      return cells.slice();
+    };
+    for (const t of [.9, 2.15, 2.43, 4.5]) assert.equal(pose(t)[0], defeated ? 2 : 1);
+    if (!defeated) {
+      assert.deepEqual(pose(1.64), [0, 0]);
+      assert.equal(lines[1], 'お');
+      for (const t of [2.07, 2.34, 2.61]) assert.equal(pose(t)[1], 0);
+      assert.equal(lines[1], 'おーっほっほっほ');
+    }
+    pose(6);
+    assert.equal(lines.join(''), 'ヴェスパ・クラリス' + (defeated
+      ? 'うぅ～っ！ 覚えてらっしゃい！この借りは必ず返しますわッ！'
+      : 'おーっほっほっほ！偉大なるお母様の名にかけて、叩き潰して差し上げますわ！'));
+    assert.deepEqual(pose(.7), [0, defeated ? 0 : 1]);
+    assert.equal(lines.length, 0);
+  }
+});
 
 test('event modes and completed history persist separately per stage, boss and phase', () => {
   const records = new Map();

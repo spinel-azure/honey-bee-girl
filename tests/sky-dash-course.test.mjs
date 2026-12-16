@@ -2,8 +2,28 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {compileCourse,legacyCourse} from '../js/sky-dash-course.mjs';
+import {createChainCounter,skyDashScore} from '../js/sky-dash.mjs';
 const read = name => JSON.parse(readFileSync(new URL(name,import.meta.url),'utf8'));
 const project=read('../assets/bonus/sky-dash/flower-express.json');
+
+test('MAX CHAIN BONUS counts only the longest run and ignores supply pickups', () => {
+  const items = Array.from({length:60}, () => ({done:true,collected:true}));
+  items.splice(35,0,{bee:true,done:true});
+  items[20]={};
+  const chain=createChainCounter(items);
+  chain.settle();
+  assert.equal(chain.current,20);
+  items[20].done=true;
+  chain.settle();
+  assert.equal(chain.current,39);
+  assert.equal(chain.longest,39);
+  assert.deepEqual(skyDashScore(59,chain.longest),{
+    gems:59,maxChain:39,gemScore:29500,chainBonus:195000,score:224500,
+  });
+  assert.equal(skyDashScore(0,0).score,0);
+  assert.equal(skyDashScore(60,60).chainBonus,300000);
+  assert.equal(skyDashScore(60,60).score,330000);
+});
 
 for (const [name,compile,fixture] of [
   ['Editor v1',()=>compileCourse(project),'Editor_017_expected.json'],

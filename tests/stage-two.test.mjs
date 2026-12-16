@@ -7,6 +7,32 @@ const require = createRequire(import.meta.url);
 const { Game, FLOWER_GUARD, HORNET_QUEEN, STREAM_PATTERN_HEIGHT } = require('../js/game.js');
 const step = 1 / 60;
 
+for (const [stage, name] of [[1, 'Vespa'], [2, 'Ace']]) {
+  test(name + ' HUD reacts to actual damage and bridges laser pulses without restarting', () => {
+    const game = new Game({ stage });
+    game.reset(1);
+    const boss = game.boss = game.spawn(HORNET_QUEEN, 270, 200);
+    game.bossProtection = 1;
+    game.damageByShot(boss, 1);
+    assert.equal(game.bossHitAge(), null);
+    game.bossProtection = 0;
+    game.damageByShot(game.spawn(0, 90, 200), 1);
+    assert.equal(game.bossHitAge(), null);
+    for (const age of [0, .15, .30]) {
+      boss.age = age;
+      game.shootPlayer(true);
+      game.advanceLaser();
+      assert.equal(game.bossHitAge(), age);
+    }
+    boss.age = .48;
+    assert.equal(game.bossHitAge(), null);
+    game.bomb();
+    assert.equal(game.bossHitAge(), 0);
+    game.reset();
+    assert.equal(game.bossHitAge(), null);
+  });
+}
+
 test('forest scroll wraps with the tree pattern and accelerates for the ace', () => {
   const game = new Game({ stage: 2 });
   game.scroll = STREAM_PATTERN_HEIGHT - .5;

@@ -26,7 +26,7 @@ async function mountHoneyBeeGirl() {
   const TURN_STEPS = 48;
   const GO_STEPS = 30;
   const INTRO_STEPS = WAVE_STEPS + TURN_STEPS + GO_STEPS;
-  // Approved nine greeting poses, followed by the six-frame flight loop.
+  // Nine greeting poses precede the Sky Dash flight loop.
   const SISTER_POSE_END_MS = [120,190,270,330,380,560,720,860,980];
   const SISTER_TURN_STEPS = Math.ceil(.980 / STEP);
   const BEST_KEY = 'honey-best';
@@ -62,6 +62,7 @@ async function mountHoneyBeeGirl() {
   const shareCode = byId('share-code');
   const shareStatus = byId('share-status');
   let clearRecord;
+  let stageOneScore = 0, bonusTally = null;
   let resultInputsAfter = 0;
   let previousName = '';
   try {
@@ -115,10 +116,10 @@ async function mountHoneyBeeGirl() {
   const lifeCount = byId('life-count');
   const bossHp = byId('boss-hp');
   const params = new URLSearchParams(location.search);
-  const wantsRenderedPilot = params.get('playerArt') !== 'pixel';
+  const useSkyFlight = params.get('playerArt') !== 'pixel';
   const benchmarkGems = params.has('gemDebug') && params.get('gemHold') !== '0';
   let game = new Game();
-  let renderedPilot = null;
+  let skyPilot = null;
   const playerSample = { drawMs: null };
   const hiveTrigger = byId('hive-trigger');
   const hiveDialog = byId('hive-access');
@@ -144,8 +145,8 @@ async function mountHoneyBeeGirl() {
   let shownPowerAttack, shownPowerItems;
   const honeycomb = createHoneycombIndicator([...hud.querySelectorAll('.honeycomb-cell')]);
   let fpsVisible = true;
-  let debugHealthBars;
-  let debugHoneycombs;
+  const healthBars = loadHudImages(['player_frame', 'player_fill', 'boss_frame', 'boss_fill']);
+  const honeycombArt = loadHudImages(['player_frame_v1.2', 'honeycomb_off', 'honeycomb_on', 'honeycomb_flash']);
 
   fpsCheck.addEventListener('click', () => {
     fpsVisible = !fpsVisible;
@@ -162,26 +163,13 @@ async function mountHoneyBeeGirl() {
   }
   const flightMeter = createFlightMeter(debugFps);
   function pilotArt() {
-    return renderedPilot ? 'RENDERED' : wantsRenderedPilot ? 'PIXEL / FALLBACK' : 'PIXEL';
+    return skyPilot ? 'SKY DASH' : useSkyFlight ? 'PIXEL / FALLBACK' : 'PIXEL';
   }
   const hive = createHiveAccess({
     dialog: hiveDialog, trigger: hiveTrigger, bumble: () => bumble, tone: audio.hiveTone,
     onAccess() {
-      if (wantsRenderedPilot) render.loadRenderedPilots();
       debugRun = true;
-      render.loadPowerHoney().then(ready => {
-        powerArtReady = ready;
-        if (debugRun) game.powerEnabled = ready;
-      });
       canvas.parentElement.classList.add('is-debug-run');
-      debugHealthBars ??= loadHudImages(['player_frame', 'player_fill', 'boss_frame', 'boss_fill']);
-      debugHoneycombs ??= loadHudImages(['player_frame_v1.2', 'honeycomb_off', 'honeycomb_on', 'honeycomb_flash']);
-      debugHealthBars.then(ready => {
-        if (debugRun && ready) hud.classList.add('has-debug-hp-bars');
-      });
-      Promise.all([debugHealthBars, debugHoneycombs]).then(([barsReady, cellsReady]) => {
-        if (debugRun && barsReady && cellsReady) hud.classList.add('has-debug-honeycombs');
-      });
       screen = 'stage-select';
       title.hidden = overlay.hidden = hiveTrigger.hidden = true;
       stageSelect.hidden = false;
@@ -234,7 +222,8 @@ async function mountHoneyBeeGirl() {
     const introMs = introAge * STEP * 1000;
     const waving = introAge < WAVE_STEPS;
     render.battle(game, {
-      slow, debugRun, gemShadows: !debugRun || gemTestMode !== 1, renderedPilot, playerSample: debugRun ? playerSample : null,
+      bumble,
+      slow, debugRun, gemShadows: !debugRun || gemTestMode !== 1, skyPilot, playerSample: debugRun ? playerSample : null,
       animationTime: game.elapsed + (sister ? Math.max(0, introAge - SISTER_TURN_STEPS) : introAge) * STEP,
       introText: ready ? 'READY' : introSteps > 0 ? 'GO!' : '',
       turnFrame: ready ? (sister ? SISTER_POSE_END_MS.findIndex(end => introMs < end) : waving ? Number(introAge >= FRONT_STEPS) : 2 + Math.floor((introAge - WAVE_STEPS) / (TURN_STEPS / 4))) : -1,
@@ -245,14 +234,15 @@ async function mountHoneyBeeGirl() {
     showCombo(hitCombo, game.hitChain, 'HIT');
     setText(bombCount, game.bombs);
     byId('bomb').disabled = game.bossProtection > 0;
-    byId('dive').hidden = !game.bridgePasses.some(pass => pass.state === 'warning');
+    byId('action').hidden = !game.bridgePasses.some(pass => pass.state === 'warning');
     setText(speedValue, slow ? 'MOVE:SLOW' : 'MOVE:FAST');
     setText(lifeCount, 'HP ' + game.hp + ' / ' + game.pilot.maxHp);
     setHealth(life, game.hp / game.pilot.maxHp);
     powerStats.hidden = !debugRun || screen !== 'play' || Boolean(introSteps) || game.victory || Boolean(game.outcome);
-    if (debugRun) {
+    if (game.powerEnabled) {
       const nowMs = game.elapsed * 1000;
       if (honeycomb.level !== game.powerLevel) honeycomb.setLevel(game.powerLevel, { flash: true, nowMs });
+      life.parentElement.classList.toggle('full-power', game.powerLevel === 4);
       honeycomb.update(nowMs);
       if (!powerStats.hidden) {
         const attack = game.attackProfile(slow);
@@ -272,7 +262,7 @@ async function mountHoneyBeeGirl() {
       shownBoss = activeBoss?.kind ?? null;
       bossHud.setAttribute('aria-hidden', String(!activeBoss));
       if (activeBoss) {
-        const names = game.stage === 2 ? ['RIPPLE GUARD', 'DRAGONFLY ACE'] : ['FLOWER GUARD', 'HORNET QUEEN'];
+        const names = game.stage === 2 ? ['RIPPLE GUARD', 'DRAGONFLY ACE'] : ['FLOWER GUARD', 'VESPA CLARIS'];
         bossName.textContent = 'BOSS:' + names[shownBoss === HORNET_QUEEN ? 1 : 0];
       }
       else setHealth(bossHp, 0);
@@ -282,7 +272,7 @@ async function mountHoneyBeeGirl() {
     timer.hidden = game.stage !== 1 || activeBoss?.kind !== HORNET_QUEEN;
     if (!timer.hidden) setText(timer, 'TIME BONUS ' + Math.max(0, 30 - game.queenElapsedTicks()/60).toFixed(1));
     if (activeBoss) {
-      render.portrait(game.boss.kind, game.boss.age, game.stage);
+      render.portrait(game.boss.kind, game.boss.age, game.stage, game.bossHitAge());
       setHealth(bossHp, Math.max(0, game.boss.hp / game.boss.maxHp));
     }
   }
@@ -290,7 +280,7 @@ async function mountHoneyBeeGirl() {
   function showPanel(kind, heading, message, action) {
     powerStats.hidden = true;
     overlay.dataset.screen = kind;
-    shareForm.hidden = debugRun || kind !== 'clear';
+    shareForm.hidden = debugRun || kind !== 'clear' || !clearRecord;
     hiveTrigger.hidden = kind !== 'options';
     nextStage.hidden = !(kind === 'clear' && debugRun && game.stage === 1);
     resultArt.hidden = true;
@@ -319,12 +309,13 @@ async function mountHoneyBeeGirl() {
     bonusSelected = false;
     stageSelect.hidden = true;
     stageRequest = null;
-    if (debugRun) game = new Game();
+    game = new Game();
+    clearRecord = bonusTally = null;
+    stageOneScore = 0;
     debugRun = false;
     canvas.parentElement.classList.remove('is-debug-run');
-    hud.classList.remove('has-debug-hp-bars', 'has-debug-honeycombs');
     powerStats.hidden = true;
-    renderedPilot = null;
+    skyPilot = null;
     debugFps.hidden = true;
     flightMeter.reset();
     hiveTrigger.hidden = true;
@@ -334,21 +325,26 @@ async function mountHoneyBeeGirl() {
     focus.focus();
   }
 
-  function play(retry, characterId = game.characterId, carryPower = 1) {
+  function play(retry, characterId = game.characterId, carryPower = 1, previous = null) {
     if (!render) return;
     audio.play(['menu-confirm']);
     input.reset();
     if (retry) {
       if (queenEventTime !== null) queenEvent.close();
       queenEventTime = null;
+      if (!debugRun && !previous && game.stage !== 1) game = new Game();
       game.reset(characterId);
-      renderedPilot = debugRun && wantsRenderedPilot ? render.renderedFlights[characterId] : null;
-      if (debugRun) {
-        flightMeter.reset();
-        game.setPowerLevel(carryPower);
-        honeycomb.setLevel(1);
-        if (game.powerLevel > 1) honeycomb.setLevel(game.powerLevel);
-      }
+      if (previous) {
+        game.score = stageOneScore = previous.score;
+        game.hp = previous.hp;
+        game.bombs = previous.bombs;
+      } else stageOneScore = 0;
+      skyPilot = useSkyFlight ? render.skyFlights[characterId] : null;
+      if (debugRun) flightMeter.reset();
+      game.powerEnabled = powerArtReady;
+      game.setPowerLevel(carryPower);
+      honeycomb.setLevel(1);
+      if (game.powerLevel > 1) honeycomb.setLevel(game.powerLevel);
       introSteps = characterId === 1 ? SISTER_TURN_STEPS + GO_STEPS : INTRO_STEPS;
     }
     screen = queenEventTime === null ? 'play' : 'queen-event';
@@ -363,11 +359,16 @@ async function mountHoneyBeeGirl() {
     if (retry) bossHud.getAnimations().forEach(animation => animation.finish());
   }
 
+  // Vespa replaces the Queen's dialogue but shares her combat type.
+  function bossSceneId() {
+    return game.stage === 1 ? 'vespa' : HORNET_QUEEN;
+  }
+
   function startBossEvent(defeated) {
     queenEvent = game.stage === 2 ? (defeated ? aceDefeat : aceEntrance) : (defeated ? queenDefeat : queenEntrance);
     queenEvent.load();
     if (game.stage === 2) render.renderStreamSnapshot(aceBackdrop, game);
-    queenEventReplay = eventScenes.shouldPlay(game.stage, HORNET_QUEEN, defeated ? 'after' : 'before');
+    queenEventReplay = eventScenes.shouldPlay(game.stage, bossSceneId(), defeated ? 'after' : 'before');
     game.warning = 0;
     game.sounds.delete('boss-warning');
     input.reset();
@@ -389,7 +390,7 @@ async function mountHoneyBeeGirl() {
     screen = 'play';
     input.reset();
     gamepad.suspend();
-    if (!skipped) eventScenes.complete(game.stage, HORNET_QUEEN, defeated ? 'after' : 'before');
+    if (!skipped) eventScenes.complete(game.stage, bossSceneId(), defeated ? 'after' : 'before');
     if (defeated) {
       if (game.stage === 2) game.beginAceEscape();
       else game.beginQueenEscape();
@@ -408,23 +409,25 @@ async function mountHoneyBeeGirl() {
     showPanel('pause', 'PAUSE', 'P / Esc または RESUME で再開', 'RESUME');
   }
 
+  function recordRun(cleared, timestamp = Date.now()) {
+    const record = { score: game.score, characterId: game.characterId, timestamp };
+    if (cleared) clearRecord = record;
+    else HbgRanking.save({ ...record, name: previousName || '---', code: '' });
+    best = Math.max(best, game.score);
+    try { localStorage.setItem(BEST_KEY, String(best)); }
+    catch { /* Keep the record for this page. */ }
+  }
+
   function finish() {
     powerStats.hidden = true;
     clearRecord = null;
     resetCode();
-    if (!debugRun) {
-      const record = { score: game.score, characterId: game.characterId, timestamp: Date.now() };
-      clearRecord = game.outcome === 'clear' ? record : null;
-      if (!clearRecord) HbgRanking.save({ ...record, name: previousName || '---', code: '' });
-      best = Math.max(best, game.score);
-      try { localStorage.setItem(BEST_KEY, String(best)); }
-      catch { /* Keep the record for this page. */ }
-    }
     if (game.outcome === 'clear') audio.pauseMusic();
     input.reset();
     paint(false);
     const clear = game.outcome === 'clear';
     if (!clear) {
+      if (!debugRun) recordRun(false);
       screen = overlay.dataset.screen = 'defeat';
       defeatTime = 0;
       defeatSound = false;
@@ -440,36 +443,45 @@ async function mountHoneyBeeGirl() {
       return;
     }
     audio.playResult(true);
-    if (debugRun) {
-      showResult();
-      return;
-    }
+    showResult();
+  }
+
+  function showEnding() {
     screen = overlay.dataset.screen = 'art';
     controls.hidden = true;
     overlay.hidden = resultArt.hidden = false;
-    byId('overlay-heading').textContent = 'STAGE CLEAR!';
+    byId('overlay-heading').textContent = 'THANK YOU FOR PLAYING';
     const illustration = resultArt.querySelector('img');
-    resultArt.querySelector('span').textContent = '名前を入力';
+    resultArt.querySelector('span').textContent = 'TITLE';
     illustration.alt = 'ステージクリア！ ハニービー姉妹からのありがとう';
     illustration.src = './assets/images/avif/demo_ending.avif';
     resultArt.focus();
   }
 
   resultArt.addEventListener('click', () => {
-    if (!clearRecord) return;
-    screen = 'entry';
-    overlay.hidden = true;
-    entry.open(previousName);
+    if (screen === 'art') showTitle();
   });
 
   function showResult() {
+    if (!debugRun && bonusTally) {
+      const stageTwoScore = game.score - stageOneScore - bonusTally.score;
+      showPanel('clear', 'TOTAL SCORE', 'STAGE 1   ' + padded(stageOneScore)
+        + '\nSTAGE 2   ' + padded(stageTwoScore) + '\nBONUS     ' + padded(bonusTally.score)
+        + '\n\nTOTAL     ' + padded(game.score) + '\nBEST      ' + padded(best), 'NEXT');
+      backTitle.hidden = true;
+      return;
+    }
     const clear = game.outcome === 'clear';
     const bonus = clear ? 'HP × ' + game.hp + '   +' + game.clearBonus.life.toLocaleString('en-US')
       + '\nBOMB × ' + game.bombs + '   +' + game.clearBonus.bomb.toLocaleString('en-US') + '\n\n' : '';
     const chance = clear && game.stage === 1 ? 'QUEEN CHANCE! +' + game.queenBonus.toLocaleString('en-US') + '（参考点）\n' : '';
     let message = (game.stage === 2 ? 'STAGE02 / FOREST STREAM\n' : '') + game.pilot.name + '\n' + chance + bonus + 'SCORE  ' + padded(game.score);
-    if (!debugRun) message += '\nBEST   ' + padded(best);
-    else if (clear) message += '\n\n' + flightMeter.finish(game, pilotArt(), render.flightCacheBytes(game, renderedPilot), gemTestMode);
+    if (!debugRun) {
+      resultInputsAfter = performance.now() + 300;
+      showPanel('stage-clear', 'STAGE CLEAR!', message, game.stage === 1 ? 'STAGE 2' : 'BONUS STAGE');
+      return;
+    }
+    else if (clear) message += '\n\n' + flightMeter.finish(game, pilotArt(), render.flightCacheBytes(game, skyPilot), gemTestMode);
     showPanel(game.outcome, clear ? 'STAGE CLEAR!' : 'GAME OVER', message, 'RETRY');
   }
 
@@ -513,12 +525,16 @@ async function mountHoneyBeeGirl() {
     if (screen === 'play' && introSteps === 0) game.bomb();
   }
 
+  function useAction() {
+    if (screen === 'play' && !introSteps) game.dive();
+  }
+
   const input = bindHoneyBeeInput({
     canvas,
     field: byId('game'),
     slowButton: byId('slow'),
     bombButton: byId('bomb'),
-    diveButton: byId('dive'),
+    actionButton: byId('action'),
     pauseButton: byId('pause'),
     canPlay: () => screen === 'play',
     getPilot: () => game.pilot,
@@ -538,7 +554,7 @@ async function mountHoneyBeeGirl() {
       else if (screen === 'options') showTitle(byId('options'));
     },
     onBomb: useBomb,
-    onDive() { if (screen === "play" && !introSteps) game.dive(); },
+    onAction: useAction,
   });
 
   let bonusSelected = false;
@@ -548,35 +564,85 @@ async function mountHoneyBeeGirl() {
     id => bonusSelected && debugRun ? openSkyDash(id) : play(true, id),
     () => bonusSelected && debugRun ? leaveSkyDash() : showTitle(),
     (ctx, demo, time) => render.flightDemo(ctx, demo, time), () => render.sisterAvailable);
-  function leaveSkyDash() {
+  function closeSkyDash() {
     skyScreen?.dispose();
     skyScreen = null;
     skyRoot.hidden = true;
+    gamepad.suspend();
+  }
+  function finishSkyDash(result) {
+    if (screen !== 'bonus' || debugRun || bonusTally) return;
+    closeSkyDash();
+    bonusTally = result;
+    game.score += result.score;
+    recordRun(true, result.timestamp);
+    screen = 'entry';
+    entry.open(previousName);
+  }
+  function leaveSkyDash() {
+    closeSkyDash();
+    if (!debugRun) return showTitle();
     screen = 'stage-select';
     stageSelect.hidden = false;
     stageStatus.textContent = '';
     stageButtons.find(button => button.dataset.stage === 'bonus').focus();
-    gamepad.suspend();
   }
 
   async function openSkyDash(characterId) {
+    audio.stopJingle();
+    overlay.hidden = hud.hidden = canvas.hidden = backdrop.hidden = controls.hidden = true;
     screen = 'bonus';
     skyRoot.hidden = false;
     skyRoot.focus();
     try {
-      const { mountSkyDash } = await import('./sky-dash-scene.mjs');
-      if (screen !== 'bonus' || !debugRun) return;
+      const { mountSkyDash } = await import('./sky-dash-scene.mjs?v=20261216');
+      if (screen !== 'bonus') return;
       skyScreen = mountSkyDash(skyRoot, { characterId, audio, drawHoneyGem: render.drawHoneyGem, onExit: leaveSkyDash,
+        onFinish: debugRun ? null : finishSkyDash,
         playerHp: HoneyBeeGame.PILOTS[characterId].maxHp });
     } catch {
+      if (!debugRun) {
+        closeSkyDash();
+        showPanel('stage-clear', 'LOAD ERROR', 'ボーナスステージの読み込みに失敗しました。\nHTTPで開いて再試行してください。', 'RETRY');
+        return;
+      }
       leaveSkyDash();
       stageStatus.textContent = 'BONUS STAGE LOAD ERROR';
     }
   }
 
+  const bossEventButton = byId('boss-event');
+  const viewer = createBossViewer({
+    scenes: [queenEntrance, queenDefeat, aceEntrance, aceDefeat],
+    async prepare(stream, active) {
+      if (stream) {
+        if (!await render.loadStageTwo() || !active()) return false;
+        render.renderStreamSnapshot(aceBackdrop, { scroll: 0, environmentTime: 0 });
+      } else backdrop.hidden = false;
+      return true;
+    },
+    clear() {
+      hud.hidden = controls.hidden = canvas.hidden = backdrop.hidden = aceBackdrop.hidden = true;
+    },
+    exit() {
+      screen = 'stage-select';
+      stageSelect.hidden = false;
+      debugFps.hidden = !fpsVisible;
+      bossEventButton.focus();
+      gamepad.suspend();
+    },
+  });
+  bossEventButton.onclick = () => {
+    if (!debugRun || stageRequest || screen !== 'stage-select') return;
+    screen = 'boss-viewer';
+    stageSelect.hidden = debugFps.hidden = true;
+    viewer.open();
+    gamepad.suspend();
+  };
+
   function moveStage(step) {
     if (stageRequest) return;
-    const choices = [...stageButtons, fpsCheck, gemShadowTest, byId('stage-back')];
+    const choices = [...stageButtons, fpsCheck, gemShadowTest, bossEventButton, byId('stage-back')];
     const focused = document.activeElement;
     const from = choices.indexOf(choices.includes(focused) ? focused : highlightedStage);
     const next = choices[Math.max(0, Math.min(choices.length - 1, from + step))];
@@ -612,7 +678,7 @@ async function mountHoneyBeeGirl() {
         if (!ready) return;
       }
       if (stage === 2) { aceEntrance.load(); aceDefeat.load(); }
-      game = new Game({ stage, powerEnabled: debugRun && powerArtReady, measureQueenDrop: benchmarkGems || gemTestMode !== 0, bridgeEnabled: render.hasStreamBridge() });
+      game = new Game({ stage, measureQueenDrop: benchmarkGems || gemTestMode !== 0, bridgeEnabled: render.hasStreamBridge() });
       stageSelect.hidden = true;
       start.click();
     });
@@ -652,7 +718,7 @@ async function mountHoneyBeeGirl() {
   }
   byId('help').addEventListener('click', () => showPanel(
     'help', 'HOW TO PLAY',
-    'PC　方向キー / WASD で移動\nShift で低速、X でボム、P / Esc でポーズ\n\nゲームパッド（スマホもUSB・Bluetooth対応）\n接続後、画面をタップしてパッドのボタンを押す\n左スティック / 十字キーで移動\nLB / L1 で低速、B / ○ でボム\nMenu / OPTIONS でポーズ、A / × で決定\n\nスマートフォン　指を動かした分だけ自機が移動します。\n指を止めると自機も停止します。\nSLOW で速度切替、BOMB でボム\n\nショットは自動で発射します。',
+    'PC　方向キー / WASD で移動\nShift で低速、X でボム、C でACTION、P / Esc でポーズ\n\nゲームパッド（スマホもUSB・Bluetooth対応）\n接続後、画面をタップしてパッドのボタンを押す\n左スティック / 十字キーで移動\nLB / L1 で低速、B / ○ でボム、X / □ でACTION\nMenu / OPTIONS でポーズ、A / × で決定\n\nスマートフォン　指を動かした分だけ自機が移動します。\n指を止めると自機も停止します。\nSLOW で速度切替、BOMB でボム\n\nショットは自動で発射します。\nDIVE UNDER! が出たら、QTEバーがなくなる前にACTIONで橋の下を潜ろう！',
     'BACK',
   ));
   for (const row of byId('game-options').querySelectorAll('.option-row')) {
@@ -699,20 +765,26 @@ async function mountHoneyBeeGirl() {
     showPanel('options', 'OPTION', '', 'BACK');
     byId('game-options').querySelector('button').focus();
   });
-  nextStage.addEventListener('click', async () => {
-    if (!debugRun || screen !== 'clear' || game.stage !== 1) return;
-    nextStage.disabled = true;
+  async function enterStageTwo() {
+    const source = game;
+    const button = debugRun ? nextStage : primary;
+    if (game.stage !== 1 || button.disabled) return;
+    button.disabled = true;
     const loaded = await render.loadStageTwo();
-    nextStage.disabled = false;
-    if (!debugRun || screen !== 'clear' || game.stage !== 1) return;
+    button.disabled = false;
+    if (source !== game || screen !== (debugRun ? 'clear' : 'stage-clear')) return;
     if (!loaded) {
-      byId('overlay-text').textContent += '\n\nSTAGE 2 LOAD ERROR';
+      byId('overlay-text').textContent = 'STAGE 2 LOAD ERROR';
+      button.focus();
       return;
     }
     const { characterId, powerLevel } = game;
     aceEntrance.load(); aceDefeat.load();
-    game = new Game({ stage: 2, powerEnabled: debugRun && powerArtReady, measureQueenDrop: benchmarkGems || gemTestMode !== 0, bridgeEnabled: render.hasStreamBridge() });
-    play(true, characterId, powerLevel);
+    game = new Game({ stage: 2, measureQueenDrop: benchmarkGems || gemTestMode !== 0, bridgeEnabled: render.hasStreamBridge() });
+    play(true, characterId, powerLevel, debugRun ? null : source);
+  }
+  nextStage.addEventListener('click', () => {
+    if (debugRun && screen === 'clear') enterStageTwo();
   });
   backTitle.addEventListener('click', () => {
     if (performance.now() >= resultInputsAfter) showTitle();
@@ -721,6 +793,11 @@ async function mountHoneyBeeGirl() {
     if (performance.now() < resultInputsAfter) return;
     if (screen === 'help') showTitle(byId('help'));
     else if (screen === 'options' || screen === 'stage-error') showTitle(byId('options'));
+    else if (screen === 'stage-clear') {
+      if (game.stage === 1) enterStageTwo();
+      else openSkyDash(game.characterId);
+    }
+    else if (screen === 'clear' && !debugRun) showEnding();
     else play(screen !== 'pause');
   });
 
@@ -742,10 +819,14 @@ async function mountHoneyBeeGirl() {
   });
 
   let previousHorizontal = 0;
-  function handleGamepad(pad) {
+  function handleGamepad(pad, delta) {
     const horizontal = Math.abs(pad.dx) > .6 ? Math.sign(pad.dx) : 0;
     const stepX = horizontal !== previousHorizontal ? horizontal : 0;
     previousHorizontal = horizontal;
+    if (screen === 'boss-viewer') {
+      viewer.frame(document.hidden ? 0 : Math.min(delta, .1), pad, stepX);
+      return;
+    }
     if (screen === 'stage-select') {
       if (pad.secondary) showTitle(byId('options'));
       else if (pad.confirm) (stageSelect.contains(document.activeElement) ? document.activeElement : highlightedStage)?.click();
@@ -776,7 +857,8 @@ async function mountHoneyBeeGirl() {
         selectMenuButton();
       } else if (pad.secondary) {
         useBomb();
-      } else if (pad.dive && screen === "play" && !introSteps) game.dive();
+      }
+      if (pad.action) useAction();
       return;
     }
     if (screen === 'pause' && pad.pause) play(false);
@@ -820,7 +902,7 @@ async function mountHoneyBeeGirl() {
   const loadingPaint = loadingIcon.querySelector('canvas').getContext('2d');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const loadStartedAt = performance.now();
-  const assetCount = 18; // 14 renderer images and 4 game-over images.
+  const assetCount = 22 + Number(useSkyFlight); // Count the two flight sheets as one group.
   let loadedAssets = 0;
   let loadingFrame;
   let bumble;
@@ -874,7 +956,7 @@ async function mountHoneyBeeGirl() {
       const inBattle = screen === 'play' || screen === 'pause' || screen === 'queen-event';
       const art = introSteps ? 'PIXEL / INTRO' : pilotArt();
       flightMeter.sample(now, delta, inBattle ? game : null, art,
-        inBattle ? render.flightCacheBytes(game, renderedPilot) : 0,
+        inBattle ? render.flightCacheBytes(game, skyPilot) : 0,
         screen === 'play' ? playerSample.drawMs : null, screen === 'play' && !introSteps,
         screen === 'play' ? playerSample.bridge : null, gemTestMode !== 0);
     }
@@ -886,7 +968,7 @@ async function mountHoneyBeeGirl() {
       requestAnimationFrame(frame);
       return;
     }
-    handleGamepad(pad);
+    handleGamepad(pad, delta);
     attract.tick(Math.min(delta,.25),screen === 'title',title);
     if (screen === 'title') title.inert = attract.active;
     if (screen === 'play') {
@@ -901,7 +983,6 @@ async function mountHoneyBeeGirl() {
       while (accumulator >= STEP && !game.outcome) {
         if (introSteps > 0) {
           introSteps--;
-          if (!introSteps && debugRun && wantsRenderedPilot) renderedPilot = render.renderedFlights[game.characterId];
           game.moveWithInput(STEP, movement);
         } else {
           game.update(STEP, movement);
@@ -955,7 +1036,18 @@ async function mountHoneyBeeGirl() {
     render = await createRenderer({ field: canvas, backdrop, titleHoney, bossPortrait: byId('boss-portrait'),
       honeyPortrait: byId('honey-portrait'), onAsset: countAsset,
       bridgeEnabled: params.get('bridge') !== 'off', bridgeGuide: params.has('bridgeGuide') });
-    defeatScene = await createGameOverScene(defeatCanvas, countAsset);
+    const [defeat, barsReady, cellsReady, pickupReady] = await Promise.all([
+      createGameOverScene(defeatCanvas, countAsset),
+      healthBars.finally(countAsset),
+      honeycombArt.finally(countAsset),
+      render.loadPowerHoney().finally(countAsset),
+      useSkyFlight && render.loadSkyPilots().finally(countAsset),
+      byId('select-background').decode().finally(countAsset),
+    ]);
+    defeatScene = defeat;
+    hud.classList.toggle('has-debug-hp-bars', barsReady);
+    hud.classList.toggle('has-debug-honeycombs', barsReady && cellsReady);
+    powerArtReady = pickupReady;
     render.title(0);
     await splashDone;
     last = performance.now();

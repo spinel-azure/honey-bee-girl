@@ -2,7 +2,7 @@ function createHoneyBeeGamepad(getGamepads = () => navigator.getGamepads?.()) {
   // Button positions follow the Gamepad API standard mapping.
   const CONFIRM = 0;
   const SECONDARY = 1;
-  const DIVE = 2;
+  const ACTION = 2;
   const SLOW = 4;
   const PAUSE = 9;
   const UP = 12;
@@ -10,7 +10,7 @@ function createHoneyBeeGamepad(getGamepads = () => navigator.getGamepads?.()) {
   const LEFT = 14;
   const RIGHT = 15;
   const DEADZONE = .22;
-  const idle = { dx: 0, dy: 0, slow: false, pause: false, confirm: false, secondary: false, menuStep: 0 };
+  const idle = { dx: 0, dy: 0, slow: false, action: false, pause: false, confirm: false, secondary: false, menuStep: 0 };
   let previous = idle;
   let suspended = false;
   let connected = false;
@@ -52,7 +52,7 @@ function createHoneyBeeGamepad(getGamepads = () => navigator.getGamepads?.()) {
     const dpadX = Number(pressed(RIGHT)) - Number(pressed(LEFT));
     const dpadY = Number(pressed(DOWN)) - Number(pressed(UP));
     const state = {
-      dive: pressed(DIVE),
+      action: pressed(ACTION),
       dx: dpadX || (dpadY ? 0 : stickX * strength),
       dy: dpadY || (dpadX ? 0 : stickY * strength),
       slow: pressed(SLOW),
@@ -64,12 +64,12 @@ function createHoneyBeeGamepad(getGamepads = () => navigator.getGamepads?.()) {
     const last = previous;
     previous = state;
     if (suspended) {
-      suspended = Boolean(state.dx || state.dy || state.slow || state.pause || state.dive || state.confirm || state.secondary || state.menuStep);
+      suspended = Boolean(state.dx || state.dy || state.slow || state.pause || state.action || state.confirm || state.secondary || state.menuStep);
       return idle;
     }
     return {
       ...state,
-      dive: state.dive && !last.dive,
+      action: state.action && !last.action,
       pause: state.pause && !last.pause,
       confirm: state.confirm && !last.confirm,
       secondary: state.secondary && !last.secondary,

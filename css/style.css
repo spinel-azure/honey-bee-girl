@@ -45,8 +45,47 @@ button:disabled { cursor: wait; opacity: .65; }
 canvas, img, .meter, .honey-portrait { image-rendering: pixelated; }
 #hud, #controls, .touch-controls { pointer-events: none; }
 #controls button { pointer-events: auto; }
-#dive { position: absolute; right: 3%; bottom: 30%; width: max(52px, 16cqw); aspect-ratio: 1;
-  border: 2px solid #ffce77; border-radius: 50%; background: #42243cec; color: #fff1b8; font-size: max(12px, 3cqw); }
+#action {
+  position: absolute; left: 50%; bottom: 23%; transform: translateX(-50%);
+  width: 29cqw; height: max(44px, 12cqw); padding: 0;
+  border: 0; background: none; overflow: visible;
+  --tap-period: .78s;
+}
+#action > * { pointer-events: none; }
+.action-face {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  border: .6cqw solid #fff4ad; border-radius: 10cqw;
+  background: linear-gradient(#ff9f22, #ed5019 48%, #bd2b31 51%, #e44523);
+  box-shadow: 0 0 0 .6cqw #542039, 0 1.2cqw 0 #542039;
+  color: white; font: 4cqw "THS VRAM", monospace; text-shadow: 0 .5cqw #732137;
+}
+/* Only the artwork moves. The touch target stays fixed throughout the QTE. */
+.tap-hand {
+  position: absolute; width: 10cqw; height: auto; left: 84%; bottom: 60%;
+  transform-origin: 43% 9%; transform: translate(-43%, 91%) rotate(-145deg);
+}
+#action::before {
+  content: ""; position: absolute; inset: -.7cqw; pointer-events: none;
+  border: .7cqw solid #fff68e; border-radius: 12cqw; opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tap-hand { animation: action-tap var(--tap-period) ease-in-out infinite; }
+  .action-face { animation: action-press var(--tap-period) ease-out infinite; }
+  #action::before { animation: action-ring var(--tap-period) ease-out infinite; }
+  @keyframes action-tap {
+    0%, 80%, 100% { translate: 2.8cqw -4cqw; }
+    26%, 40% { translate: 0 .7cqw; }
+  }
+  @keyframes action-press {
+    0%, 20%, 65%, 100% { transform: none; filter: none; }
+    26%, 40% { transform: translateY(.7cqw) scale(.95); filter: brightness(1.3); }
+  }
+  @keyframes action-ring {
+    0%, 24% { opacity: 0; transform: scale(.96); }
+    27% { opacity: 1; transform: scale(1); }
+    80%, 100% { opacity: 0; transform: scale(1.35, 1.75); }
+  }
+}
 
 .top-hud, .lower-hud {
   background-color: rgb(0 0 0 / 50%);
@@ -156,6 +195,16 @@ canvas, img, .meter, .honey-portrait { image-rendering: pixelated; }
 .honeycomb-cell[data-state="off"] { background-image: url("../assets/images/hp-bars/honeycomb_off.png"); }
 .honeycomb-cell[data-state="on"] { background-image: url("../assets/images/hp-bars/honeycomb_on.png"); }
 .honeycomb-cell[data-state="flash"] { background-image: url("../assets/images/hp-bars/honeycomb_flash.png"); }
+.life-meter.full-power .honeycomb-cell {
+  filter: brightness(1.14) drop-shadow(0 0 .45cqw #ffca38);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .life-meter.full-power .honeycomb-cell { animation: full-power-glow 1.8s ease-in-out infinite; }
+  @keyframes full-power-glow {
+    0%, 100% { filter: brightness(1) drop-shadow(0 0 .15cqw #ffbe3033); }
+    50% { filter: brightness(1.32) drop-shadow(0 0 .75cqw #ffce4d); }
+  }
+}
 #power-stats {
   position: absolute; bottom: 0; left: 0; width: 35cqw;
   padding: .5cqw; background: #211426d9; color: #fff5cd;
@@ -310,7 +359,10 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 #share-record, #share-code { font: 2.6cqw/1.4 "THS VRAM", "DotGothic16", sans-serif; }
 #share-form { color: #bcaebb; text-align: center; font: max(11px, 2.2cqw)/1.4 "DotGothic16", sans-serif; }
 #share-output { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 1.2cqw; }
-#share-code { width: 14ch; max-width: 100%; padding: 0; border: 0; background: transparent; color: #fff; }
+#share-code { width: 14ch; max-width: 100%; padding: 0; border: 0; background: transparent; color: #fff; font: bold 4.2cqw/1.6 monospace; }
+#game:not(.is-debug-run) #overlay[data-screen="clear"] #primary-action { order: 1; }
+#share-form { background: #180e21; padding: 1.5cqw; border-radius: 1cqw; }
+#share-output label { width: 100%; color: #ffda85; }
 #share-copy { min-height: 24px; padding: .15em .65em; border: 1px solid #946145; border-radius: 4px; background: #39283b; color: #fff3d0; font: inherit; letter-spacing: normal; }
 #share-status:empty { display: none; }
 #ranking-screen, #name-entry { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -359,8 +411,12 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 }
 #character-select {
   position: absolute; inset: 0; overflow: hidden; text-align: center;
-  background: #43104e url("../assets/images/avif/honey_select.avif") center / 100% 100%;
+  background: #43104e;
   color: white; font-family: "THS VRAM", monospace;
+}
+#select-background {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  image-rendering: auto;
 }
 .girl-card {
   position: absolute; top: 26%; width: 47%; height: 50.5%; border: 0; padding: 0;
@@ -471,7 +527,7 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 }
 #stage-select-title { margin: 0; color: #ffdc83; font-size: 7cqw; }
 .stage-list { display: grid; gap: 1.5cqw; width: 64cqw; }
-.stage-list button, #stage-back, #fps-check, #gem-shadow-test {
+.stage-list button, #stage-back, #fps-check, #gem-shadow-test, #boss-event {
   position: relative; min-height: max(44px, 10cqw); color: #fff0c4;
   border: 1px solid #8d6045; border-radius: 1cqw; background: #302031;
   font-size: max(14px, 4.6cqw);
@@ -484,7 +540,25 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
   background: center / 90% no-repeat url("../assets/bumble/bumble_icon.png");
 }
 #stage-cursor.is-animated { background: none; }
-#fps-check, #gem-shadow-test { width: 64cqw; }
+#fps-check, #gem-shadow-test, #boss-event { width: 64cqw; }
+#boss-event { color: #ffdd87; border-color: #e1ac59; }
+#boss-viewer, #boss-library { position: absolute; inset: 0; }
+#boss-library {
+  display: grid; grid-template-columns: repeat(2, 35cqw); place-content: center; gap: 2cqw;
+  background: radial-gradient(ellipse at 50% 42%, #40242e, #160a18 70%);
+}
+#boss-library :is(h2,h3,p,#library-back) { grid-column: 1 / -1; text-align: center; margin: 0; }
+#boss-library h2 { font-size: 7cqw; color: #ffdc83; }
+#boss-library h3 { margin-top: 5cqw; color: #ffdc83; font-size: 4cqw; }
+#boss-library span, #boss-library p { display: block; color: #fff0c4; font: 4cqw/1.8 "DotGothic16", sans-serif; }
+#boss-library p { height: 8cqw; }
+#boss-viewer button { color: #fff0c4; background: #302031; border: 1px solid #bb8559; border-radius: 1cqw; }
+#boss-library button { min-height: max(44px, 11cqw); font: bold 4cqw "DotGothic16", sans-serif; }
+#boss-library #library-back { justify-self: center; width: 32cqw; font: 4cqw "THS VRAM", monospace; }
+#boss-viewer button:focus { color: #35172d; background: #ffce61; }
+#event-player { position: absolute; inset: auto 1cqw .5cqw; display: flex; gap: 1cqw; height: 8cqw; }
+#event-player button { font-size: 2.55cqw; padding: 0 1.2cqw; }
+#event-seek { min-width: 0; flex: 1; accent-color: #ffcd5a; }
 #gem-shadow-test { font-size: max(12px, 3.4cqw); }
 #fps-check span { color: #ffdd87; }
 #stage-back { padding-inline: 6cqw; }
@@ -499,4 +573,8 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 #sky-panel { display: grid; place-items: center; background: #201038b9; }
 #sky-panel .panel { width: 85%; padding: 4cqw; background: #251638; border: 1px solid #d79b59; text-align: center; }
 #sky-panel button { display:block; width:100%; margin-top: 2cqw; }
+#sky-result strong, #sky-result b { display: block; margin-top: 4cqw; color: #ffda80; }
+#sky-result strong { border-top: 1px solid #8d6045; padding-top: 3cqw; font: 3.6cqw/1.7 "THS VRAM", monospace; }
+#sky-result:has(strong) { font: 3.6cqw/1.6 "DotGothic16", sans-serif; }
+#sky-result b { color: #fff; font: 3.2cqw/1.7 "THS VRAM", monospace; }
 #sky-result { white-space: pre-line; font-size: 3.6cqw; }

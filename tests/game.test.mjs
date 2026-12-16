@@ -5,6 +5,7 @@ import rules from '../js/game.js';
 const { Game, WIDTH, HEIGHT, TOP, BOTTOM, PLAYER_SIZE, BULLET_LIMIT, FLOWER_GUARD, HORNET_QUEEN } = rules;
 
 const STEP = 1 / 60;
+const releaseTick = Math.ceil((rules.QUEEN_TURN_FRAME_SECONDS + rules.VESPA_PROFILE_SECONDS) / STEP);
 
 test('gem drops scatter, home in, score once and settle before the clear tally', () => {
   for (const [kind, count] of [1, 3, 30, 100].entries()) {
@@ -18,7 +19,7 @@ test('gem drops scatter, home in, score once and settle before the clear tally',
       assert.equal(game.outcome, null);
       game.beginQueenEscape();
       game.beginQueenEscape();
-      tick(game, 8);
+      tick(game, releaseTick - 1);
       assert.equal(game.gems.length, 0);
       tick(game, 1);
     }
@@ -191,7 +192,26 @@ test('introduces all three enemies and keeps the warning independent of the bomb
   assert.equal(quieter.burst, 0);
 });
 
-test('retains the prototype boss bullet patterns and enemy bullet limit', () => {
+test('Vespa alternates flowers, mirrored spirals and aimed fans with a recovery gap', () => {
+  for (const hard of [false, true]) {
+    const game = new Game();
+    const boss = game.spawn(HORNET_QUEEN, 270, 205);
+    if (hard) boss.hp = 100;
+    const groups = [];
+    for (let wave = 0; wave < 9; wave++) {
+      boss.fire = 0;
+      game.bullets = [];
+      game.shootEnemy(boss);
+      groups.push(game.bullets.length);
+      assert.ok(game.bullets.every(b => Math.hypot(b.vx,b.vy) <= 195));
+      assert.ok(boss.fire >= .46);
+      if (wave === 8) assert.ok(boss.fire > 1);
+    }
+    assert.deepEqual(groups, hard ? [24,24,12,12,12,12,5,5,5] : [24,24,10,10,10,10,3,3,3]);
+  }
+});
+
+test('retains the prototype midboss bullet patterns and enemy bullet limit', () => {
   const game = new Game();
   const boss = game.spawn(2, 270, 235);
   game.shootEnemy(boss);
@@ -237,7 +257,7 @@ test('bomb scores cancelled bullets and midboss defeat leads to the animated fin
   assert.equal(game.outcome, null);
 });
 
-test('Hornet Queen crosses the middle of her figure eight and stage clear waits for her retreat and the last gem', () => {
+test('Vespa crosses the middle of her figure eight and stage clear waits for her retreat and the last gem', () => {
   const game = new Game();
   game.elapsed = 33;
   game.update(STEP);
@@ -263,7 +283,7 @@ test('Hornet Queen crosses the middle of her figure eight and stage clear waits 
   assert.equal(game.bossBlasts.length, 0);
   game.beginQueenEscape();
   const finalTime = game.elapsed;
-  tick(game, 9);
+  tick(game, releaseTick);
   const drops = game.gems.length; // Includes uncollected Flower Guard gems.
   const beforeCollection = game.score;
   tick(game, 12);

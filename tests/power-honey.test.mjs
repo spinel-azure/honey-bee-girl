@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 const { Game, HEIGHT, FLOWER_GUARD } = createRequire(import.meta.url)('../js/game.js');
 
-test('debug attack profiles preserve default volleys and meet the four DPS targets', () => {
+test('powered attack profiles preserve default volleys and meet the four DPS targets', () => {
   for (const id of [0, 1]) {
     for (const slow of [false, true]) {
       const normal = new Game();
@@ -34,7 +34,7 @@ test('debug attack profiles preserve default volleys and meet the four DPS targe
   }
 });
 
-test('each debug stage spawns exactly three scheduled items and retry restarts the schedule', () => {
+test('each stage spawns exactly three scheduled items and retry restarts the schedule', () => {
   for (const [stage, times, lanes] of [[1, [5, 14, 23], [160, 270, 380]], [2, [6, 17, 28], [380, 160, 270]]]) {
     const game = new Game({ stage, powerEnabled: true });
     for (const [index, time] of times.entries()) {
@@ -58,6 +58,48 @@ test('each debug stage spawns exactly three scheduled items and retry restarts t
     assert.equal(game.powerHoneys.length, 1);
     assert.equal(game.powerLevel, 1);
   }
+});
+
+test('Bumble flies through the player harmlessly and lines up with each drop', () => {
+  for (const stage of [1, 2]) {
+    const game = new Game({ stage, powerEnabled: true });
+    for (const time of stage === 1 ? [5, 14, 23] : [6, 17, 28]) {
+      game.elapsed = time - 1.4;
+      const start = game.powerCourier();
+      assert.ok(start.x < 0 || start.x > 540);
+      game.elapsed = time;
+      const courier = game.powerCourier();
+      Object.assign(game.player, { x: courier.x, y: courier.y });
+      game.advanceHazards(0);
+      assert.equal(game.hp, game.pilot.maxHp);
+      game.advancePowerHoneys(0);
+      assert.equal(game.powerHoneys.at(-1).x, courier.x);
+      assert.ok(game.powerHoneys.at(-1).y > courier.y);
+      game.elapsed += 1.2;
+      assert.equal(game.powerCourier(), null);
+    }
+  }
+});
+
+test('only actual damage costs one level, with a floor of one and a clean retry', () => {
+  const game = new Game({ powerEnabled: true });
+  game.setPowerLevel(4, true);
+  game.bossProtection = 1;
+  game.hit();
+  assert.equal(game.powerLevel, 4);
+  game.bossProtection = 0;
+  for (const expected of [3, 2, 1, 1]) {
+    game.player.invincible = 0;
+    game.hit();
+    game.hit();
+    assert.equal(game.powerLevel, expected);
+    assert.equal(game.powerNoticeUntil, 0);
+  }
+  assert.equal(game.hp, game.pilot.maxHp - 4);
+  game.setPowerLevel(4);
+  game.reset();
+  assert.equal(game.powerLevel, 1);
+  assert.equal(game.powerCourier(), null);
 });
 
 test('contact upgrades new shots, queues the pickup SE, and counts each item once', () => {

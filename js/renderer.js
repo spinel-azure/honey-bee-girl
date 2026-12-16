@@ -21,12 +21,9 @@ const HoneyBeeRenderer = (() => {
     [126, 13, 286, 452], [615, 15, 288, 455], [1128, 14, 253, 455],
     [151, 526, 241, 455], [636, 528, 257, 453], [1119, 528, 289, 453],
   ];
-  const QUEEN_SCALE = .258;
+  const { VESPA_PROFILE_SECONDS } = HoneyBeeGame;
   const QUEEN_HOVER_FRAME_SECONDS = .057;
   const QUEEN_REAR_FLAP_FRAME_SECONDS = .052;
-  // The turning sheet spaces poses unevenly. Each crop uses the same head/body axis.
-  const QUEEN_RETREAT_CELLS = [[36, 335, 173], [413, 646, 502], [706, 1008, 856],
-    [1040, 1404, 1224], [1404, 1767, 1594], [1793, 2106, 1938]];
   const BLAST = [
     [323, 478, 71, 72], [399, 464, 122, 98], [2, 567, 150, 104],
     [157, 562, 167, 109], [334, 571, 137, 103], [478, 581, 142, 87],
@@ -65,17 +62,17 @@ const HoneyBeeRenderer = (() => {
 
   async function createRenderer({ field, backdrop, titleHoney, bossPortrait, honeyPortrait, onAsset, bridgeEnabled = true, bridgeGuide = false }) {
     const load = name => loadImage(art + name).finally(onAsset);
-    const [pilotSheet, turnSheet, enemySheet, queenSheet, queenRetreatSheet, effectSheet, garden, blinkSheet, titleSheet, faceSheet, itemSheet, gemArt, hpHoneyImage] = await Promise.all([
+    const [pilotSheet, turnSheet, enemySheet, queenSheet, queenRetreatSheet, effectSheet, garden, blinkSheet, titleSheet, vespa, itemSheet, gemArt, hpHoneyImage] = await Promise.all([
       load('honey_bee_girl.avif'),
       load('honey_bee_girl_02.avif'),
       load('enemy_prototype.avif'),
-      load('hornet_queen_02.avif'),
-      load('hornet_queen_03.avif'),
+      load('vespa_motion_01.avif'),
+      load('vespa_motion_02.avif'),
       load('effects_01.avif'),
       load('background_01.avif'),
       load('honey_blink_01.avif'),
       load('honey_title_blink.avif'),
-      load('hornet_face_01.avif'),
+      loadBossFaces('vespa').finally(onAsset),
       load('item_01.avif'),
       load('honey_gem.avif'),
       loadImage('./assets/bonus/sky-dash/hp_honey_rotation_64.png').catch(() => null),
@@ -89,7 +86,7 @@ const HoneyBeeRenderer = (() => {
     const sisterCell = i => [i % 5 * 388, Math.floor(i / 5) * 512, 388, 512];
     const sisterFlight = sisterSheet && Array.from({length:6}, (_,i) =>
       rasterize(sisterSheet, sisterCell(9+i), 100, 100, [13,1,74,98]));
-    const renderedFlights = [null, null];
+    const skyFlights = [null, null];
     let powerHoneyArt;
     let powerHoneyLoad;
     function loadPowerHoney() {
@@ -106,23 +103,24 @@ const HoneyBeeRenderer = (() => {
       return powerHoneyLoad;
     }
 
-    let renderedLoad;
-    function loadRenderedPilots() {
-      renderedLoad ??= Promise.all(['honey', 'sister'].map(async (name, id) => {
+    let skyFlightLoad;
+    function loadSkyPilots() {
+      skyFlightLoad ??= Promise.all(['honey', 'sister'].map(async (name, id) => {
         try {
-          const image = await loadImage('./assets/images/rendered/' + name + '-flight.png');
-          if (image.naturalWidth !== 768 || image.naturalHeight !== 512) throw new Error('Invalid 3 × 2 flight atlas');
-          // All six cells share the ortho camera and body axis in the source PNG.
-          renderedFlights[id] = Array.from({ length: 6 }, (_, i) => rasterize(image,
-            [i % 3 * 256, Math.floor(i / 3) * 256, 256, 256], PLAYER_SIZE, PLAYER_SIZE));
+          const image = await loadImage('./assets/bonus/sky-dash/' + name + '-flight.png');
+          if (image.naturalWidth !== 448 || image.naturalHeight !== 224) throw new Error('Invalid Sky Dash flight atlas');
+          skyFlights[id] = Array.from({ length: 8 }, (_, i) => rasterize(image,
+            [i % 4 * 112, Math.floor(i / 4) * 112, 112, 112], PLAYER_SIZE, PLAYER_SIZE));
         } catch (error) {
           console.warn('Using pixel flight art for ' + name, error);
         }
       }));
+      return skyFlightLoad;
     }
     function playerImage(game, time, frames) {
-      if (game.characterId === 1) return (frames || sisterFlight)[Math.floor(time / SISTER_FLIGHT_INTERVAL) % 6];
-      return (frames || playerFrames)[flightFrame(time)];
+      if (frames) return frames[Math.floor(time * 25) % frames.length];
+      if (game.characterId === 1) return sisterFlight[Math.floor(time / SISTER_FLIGHT_INTERVAL) % 6];
+      return playerFrames[flightFrame(time)];
     }
     function flightCacheBytes(game, frames) {
       return ((frames || (game.characterId === 1 ? sisterFlight : playerFrames))?.length || 0) * PLAYER_SIZE ** 2 * 4;
@@ -144,6 +142,17 @@ const HoneyBeeRenderer = (() => {
         return null;
       }
     }
+    async function loadBossFaces(name) {
+      async function frames(pose) {
+        const sheet = await loadImage(art + name + '_hud_' + pose + '.avif');
+        const size = sheet.naturalHeight;
+        if (sheet.naturalWidth !== size * 3) throw new Error('Invalid boss HUD sheet');
+        return Array.from({ length: 3 }, (_, i) => rasterize(sheet, [i * size, 0, size, size], 512, 512));
+      }
+      const [blink, hit] = await Promise.all([frames('blink'), frames('hit').catch(() => null)]);
+      return { blink, hit };
+    }
+
     function loadStageTwo() {
       stageTwoLoad ??= Promise.all([
         loadImage(art + 'stage2_forest_stream_loop.webp'),
@@ -152,7 +161,8 @@ const HoneyBeeRenderer = (() => {
         loadImage(art + 'dragonfly_ace.avif'),
         loadStreamBridge(),
         loadImage(art + 'dragonfly_ace_02.avif').catch(() => null),
-      ]).then(([tile, trees, streamSheet, aceSheet, bridge, aceRetreatSheet]) => {
+        loadBossFaces('ace').catch(() => null),
+      ]).then(([tile, trees, streamSheet, aceSheet, bridge, aceRetreatSheet, ace]) => {
         const streamEnemies = [[39, 377, 313, 295], [389, 270, 459, 429], [864, 150, 796, 595]]
           .map((rect, i) => {
             const size = ENEMIES[i].size;
@@ -167,7 +177,7 @@ const HoneyBeeRenderer = (() => {
           return rasterize(aceRetreatSheet, rect, 190, 190, centered(rect, 190, 184 / rect[3]));
         }) : aceFrames;
         stageTwo = { streamEnemies, aceFrames, retreatFrames, bridge, draw: createStreamLandscape(tile, trees),
-          aceFace: rasterize(aceSheet, [61, 81, 238, 238], 240, 240) };
+          ace: ace ?? { blink: [rasterize(aceSheet, [61, 81, 238, 238], 240, 240)] } };
         return true;
       }).catch(error => {
         console.warn('Stage 2 assets could not load', error);
@@ -176,13 +186,13 @@ const HoneyBeeRenderer = (() => {
       });
       return stageTwoLoad;
     }
-    const queenFrames = Array.from({ length: 6 }, (_, i) => {
-      const rect = [i * 362, 45, 362, 650];
-      return rasterize(queenSheet, rect, 180, 180, centered(rect, 180, QUEEN_SCALE, 6));
-    });
-    const queenRetreatFrames = QUEEN_RETREAT_CELLS.map(([left, right, axis]) => rasterize(queenRetreatSheet,
-      [left, 45, right - left, 650], 180, 180, [Math.round(90 + (left - axis) * QUEEN_SCALE),
-        6, Math.round((right - left) * QUEEN_SCALE), Math.round(650 * QUEEN_SCALE)]));
+    function vespaFrames(sheet) {
+      const w = sheet.width / 3, h = sheet.height / 2;
+      return Array.from({length: 6}, (_, i) => rasterize(sheet,
+        [i % 3 * w, Math.floor(i / 3) * h, w, h], 180, 180, [39, 3, 107, 178]));
+    }
+    const queenFrames = vespaFrames(queenSheet);
+    const queenRetreatFrames = vespaFrames(queenRetreatSheet);
     function gridFrames(sheet, size) {
       const w = sheet.width / 3, h = sheet.height / 2;
       const scale = size / Math.max(w, h);
@@ -191,7 +201,6 @@ const HoneyBeeRenderer = (() => {
         return rasterize(sheet, rect, size, size, centered(rect, size, scale));
       });
     }
-    const faces = gridFrames(faceSheet, 512);
     const items = gridFrames(itemSheet, 54);
     const gemSprite = rasterize(gemArt, [0, 0, gemArt.width, gemArt.height], 18, 18);
     // Cache the narrow diagonal reflection inside the original silhouette.
@@ -295,10 +304,13 @@ const HoneyBeeRenderer = (() => {
     }
 
     function queenImage(enemy, retreatTime = null) {
-      const frame = retreatTime === null ? Math.floor(enemy.age / QUEEN_HOVER_FRAME_SECONDS) % 6 : retreatTime < QUEEN_RETREAT_START
-        ? Math.min(5, Math.floor(retreatTime / QUEEN_TURN_FRAME_SECONDS))
+      if (retreatTime === null) return queenFrames[Math.floor(enemy.age / QUEEN_HOVER_FRAME_SECONDS) % 6];
+      if (retreatTime < QUEEN_TURN_FRAME_SECONDS) return queenRetreatFrames[0];
+      const rear = retreatTime - QUEEN_TURN_FRAME_SECONDS - VESPA_PROFILE_SECONDS;
+      if (rear < 0) return queenRetreatFrames[1];
+      const frame = retreatTime < QUEEN_RETREAT_START ? 2 + Math.floor(rear / QUEEN_TURN_FRAME_SECONDS)
         : 3 + Math.floor((retreatTime - QUEEN_RETREAT_START) / QUEEN_REAR_FLAP_FRAME_SECONDS) % 3;
-      return (retreatTime === null ? queenFrames : queenRetreatFrames)[frame];
+      return queenRetreatFrames[Math.min(5, frame)];
     }
 
     function aceRetreatImage(stream, time) {
@@ -316,15 +328,26 @@ const HoneyBeeRenderer = (() => {
     function drawQueen(enemy, retreatTime = null, image = queenImage(enemy, retreatTime)) {
       const x = Math.round(enemy.x - enemy.size / 2);
       const y = Math.round(enemy.y - enemy.size / 2);
-      ctx.drawImage(image, x, y);
-
-      if (retreatTime !== null || reducedMotion.matches) return;
-      const drift = Math.round(1.35 * Math.sin(enemy.age * 10 - .8));
-      if (!drift) return;
-      // Stretch the two halves around a moving center while keeping the torso edges anchored.
-      for (const [left, width, shift] of [[76, 4, Math.sign(drift)], [80, 20, drift], [100, 4, Math.sign(drift)]]) {
-        ctx.drawImage(image, left, 43, width, 10, x + left, y + 43, width, 10 + shift);
-        ctx.drawImage(image, left, 53, width, 10, x + left, y + 53 + shift, width, 10 - shift);
+      const profile = image === queenRetreatFrames[1];
+      if (reducedMotion.matches || (retreatTime !== null && !profile)) {
+        ctx.drawImage(image, x, y);
+        return;
+      }
+      const phase = (retreatTime - QUEEN_TURN_FRAME_SECONDS) / VESPA_PROFILE_SECONDS;
+      const drift = profile ? 6 * Math.sin(phase * Math.PI * 2) * (1 - .55 * phase)
+        : 2.1 * Math.sin(enemy.age * Math.PI * 2 / (6 * QUEEN_HOVER_FRAME_SECONDS) - .8);
+      // Draw the silhouette once, including the transparent edge of the side pose.
+      const left = profile ? 66 : 78, right = profile ? 85 : 103;
+      const middle = profile ? 55 : 54;
+      ctx.drawImage(image, 0, 0, left, 180, x, y, left, 180);
+      ctx.drawImage(image, right, 0, 180-right, 180, x+right, y, 180-right, 180);
+      ctx.drawImage(image, left, 0, right-left, 42, x+left, y, right-left, 42);
+      ctx.drawImage(image, left, 68, right-left, 112, x+left, y+68, right-left, 112);
+      for (let col = left; col < right; col++) {
+        const weight = Math.min(1, (col-left)/4, (right-1-col)/5);
+        const split = middle + Math.round(drift * weight);
+        ctx.drawImage(image, col, 42, 1, middle-42, x+col, y+42, 1, split-42);
+        ctx.drawImage(image, col, middle, 1, 68-middle, x+col, y+split, 1, 68-split);
       }
     }
 
@@ -484,7 +507,7 @@ const HoneyBeeRenderer = (() => {
           drawHoneyGem(ctx, gem.x, gem.y, GEM_DISPLAY_SIZE, gem.age, gem.rotationPhase, gem.glintPhase);
         }
       }
-      if (debugRun && powerHoneyArt) {
+      if (powerHoneyArt) {
         for (const item of game.powerHoneys) drawHoneyPickup(powerHoneyArt, item, POWER_HONEY_SIZE);
       }
       if (game.recovery) drawRecovery(game.recovery);
@@ -590,15 +613,17 @@ const HoneyBeeRenderer = (() => {
       }
     }
 
-    function battle(game, { slow, animationTime, introText, turnFrame, turnRemaining, debugRun = false, gemShadows = true, renderedPilot = null, playerSample }) {
+    function battle(game, { slow, animationTime, introText, turnFrame, turnRemaining, debugRun = false, gemShadows = true, skyPilot = null, playerSample, bumble }) {
       drawBlink(animationTime, game.characterId);
       ctx.clearRect(0, 0, WIDTH, HEIGHT);
       const stream = game.stage === 2 && stageTwo;
       if (stream) stream.draw(ctx, game.scroll, game.environmentTime);
       else renderBackground(game.scroll);
+      const courier = game.powerCourier();
+      if (courier) bumble?.draw(ctx, courier);
       const { player } = game;
       const playerVisible = Math.floor(player.invincible * 14) % 2 === 0;
-      const flightImage = playerVisible && turnFrame < 0 ? playerImage(game, animationTime, introText ? null : renderedPilot) : null;
+      const flightImage = playerVisible && turnFrame < 0 ? playerImage(game, animationTime, skyPilot) : null;
       const diveScale = 1 - .26 * game.diveAmount;
       drawEnemyShadows(game, stream);
       drawPickupShadows(game);
@@ -640,7 +665,6 @@ const HoneyBeeRenderer = (() => {
           }
         } else {
           const before = playerSample ? performance.now() : 0;
-          // The stage introduction and character-select previews retain their original art.
           drawPlayer(ctx, flightImage, player, player.lean, diveScale);
           if (playerSample) playerSample.drawMs = performance.now() - before;
         }
@@ -687,7 +711,7 @@ const HoneyBeeRenderer = (() => {
         ctx.fillStyle = '#fff';
         ctx.fill();
       }
-      if (debugRun && game.powerNoticeUntil > game.elapsed) {
+      if (game.powerNoticeUntil > game.elapsed) {
         const remaining = game.powerNoticeUntil - game.elapsed;
         const x = Math.max(104, Math.min(WIDTH - 104, player.x));
         const y = Math.max(44, player.y - 50 - (POWER_NOTICE_SECONDS - remaining) * 24);
@@ -697,7 +721,7 @@ const HoneyBeeRenderer = (() => {
       }
       const diveWarning = game.bridgePasses.find(pass => pass.state === "warning");
       if (diveWarning) {
-        announcement("CAUTION!", 330, "#ffdc81", 37);
+        announcement("DIVE UNDER!", 328, "#ffdc81", 30);
         ctx.fillStyle = "#301926";
         ctx.fillRect(127, 358, 286, 22);
         ctx.fillStyle = "#ffb940";
@@ -750,12 +774,28 @@ const HoneyBeeRenderer = (() => {
       }
     }
 
+    function bossPortraitFrame({ blink, hit }, age, hitAge) {
+      if (hitAge !== null && hit) {
+        if (reducedMotion.matches) return hit[2];
+        // Surprise on impact, then alternate the two strained expressions.
+        return hit[hitAge < .05 ? 0 : hitAge < .11 ? 1 : 2 - Math.floor((hitAge - .11) / .12) % 2];
+      }
+      if (blink.length === 3 && !reducedMotion.matches) {
+        const cycle = age % 6.1;
+        for (const start of [.85, 2.1, 2.38, 4.45]) {
+          const t = cycle - start;
+          if (t >= 0 && t < .19) return blink[t < .05 || t >= .13 ? 1 : 2];
+        }
+      }
+      return blink[0];
+    }
+
     let lastPortrait;
-    function portrait(kind, age, stage = 1) {
+    function portrait(kind, age, stage = 1, hitAge = null) {
       const stream = stage === 2 && stageTwo;
-      const frame = kind === HORNET_QUEEN ? Math.floor(age * 6) % 6 : -1;
-      const image = stream ? kind === HORNET_QUEEN ? stream.aceFace : stream.streamEnemies[2]
-        : frame >= 0 ? faces[frame] : enemies[2];
+      const image = kind === HORNET_QUEEN
+        ? bossPortraitFrame(stream ? stream.ace : vespa, age, hitAge)
+        : stream ? stream.streamEnemies[2] : enemies[2];
       if (image === lastPortrait) return;
       lastPortrait = image;
       portraitContext.clearRect(0, 0, bossPortrait.width, bossPortrait.height);
@@ -765,12 +805,12 @@ const HoneyBeeRenderer = (() => {
     function flightDemo(target, game, seconds) {
       target.clearRect(0, 0, target.canvas.width, target.canvas.height);
       drawShots(target, game);
-      drawPlayer(target, playerImage(game, seconds), game.player, game.player.lean);
+      drawPlayer(target, playerImage(game, seconds, skyFlights[game.characterId]), game.player, game.player.lean);
     }
     function renderStreamSnapshot(target, game) {
       stageTwo?.draw(target.getContext("2d"), game.scroll, game.environmentTime);
     }
-    return { battle, title, portrait, drawHoneyGem, loadPowerHoney, flightDemo, renderStreamSnapshot, sisterAvailable: !!sisterFlight, loadRenderedPilots, renderedFlights, flightCacheBytes, loadStageTwo, hasStreamBridge: () => !!stageTwo?.bridge };
+    return { battle, title, portrait, drawHoneyGem, loadPowerHoney, flightDemo, renderStreamSnapshot, sisterAvailable: !!sisterFlight, loadSkyPilots, skyFlights, flightCacheBytes, loadStageTwo, hasStreamBridge: () => !!stageTwo?.bridge };
   }
 
   return { createRenderer };
