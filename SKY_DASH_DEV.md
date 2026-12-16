@@ -2,7 +2,9 @@
 
 ## 試遊
 
-このブランチのルートをローカルのHTTPサーバーで配信する。従来どおり `OPTIONS → バンブル → HIVE ACCESS` を開く。STAGE 2とSTAGE 3の間にある **BONUS STAGE** から機体を選び、コース名ボタンで **FLOWER EXPRESS** と **PROTOTYPE 026** を切り替える。**START** で出撃する。矢印キー、WASD、標準パッドまたは相対ドラッグで移動する。右上のポーズボタン、P、パッドのSTARTで休止できる。結果またはポーズ画面の **STAGE SELECT** で戻る。正式ステージのクリア順には接続していない。
+index.html を直接開くか、ローカルHTTPサーバーで配信する。従来どおり `OPTIONS → バンブル → HIVE ACCESS` を開く。STAGE 2とSTAGE 3の間にある **BONUS STAGE** から機体を選び、コース名ボタンで **FLOWER EXPRESS** と **PROTOTYPE 026** を切り替える。**START** で出撃する。矢印キー、WASD、標準パッドまたは相対ドラッグで移動する。右上のポーズボタン、P、パッドのSTARTで休止できる。結果またはポーズ画面の **STAGE SELECT** で戻る。通常プレイはステージ2クリア後に FLOWER EXPRESS へ進む。
+
+直接起動版は js/sky-dash-file.js を使用する。Sky Dash のモジュール、コースJSON、bumble.webp、ridge.webp を更新したら、ルートで `node scripts/build-sky-file.mjs` を実行して再生成する。
 
 ## 統合
 

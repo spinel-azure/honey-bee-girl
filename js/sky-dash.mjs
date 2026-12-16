@@ -1,7 +1,8 @@
 import {compileCourse, legacyCourse} from './sky-dash-course.mjs';
-const asset=name=>new URL('../assets/bonus/sky-dash/'+name,import.meta.url).href;
+const embedded = typeof localData === 'undefined' ? null : localData;
+const asset=name=>embedded?.images[name] ?? new URL('../assets/bonus/sky-dash/'+name,import.meta.url).href;
 export const courses=[
- {title:'FLOWER EXPRESS',async load(){const res=await fetch(asset('flower-express.json'));if(!res.ok)throw Error('Course unavailable');return compileCourse(await res.json());}},
+ {title:'FLOWER EXPRESS',async load(){if(embedded)return compileCourse(embedded.project);const res=await fetch(asset('flower-express.json'));if(!res.ok)throw Error('Course unavailable');return compileCourse(await res.json());}},
  {title:'PROTOTYPE 026',async load(){return legacyCourse();}},
 ];
 export function skyDashScore(gems, maxChain) {

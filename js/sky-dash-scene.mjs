@@ -1,4 +1,4 @@
-import { courses, createSkyDash } from './sky-dash.mjs?v=20261216-5';
+import { courses, createSkyDash } from './sky-dash.mjs?v=20261216-7';
 
 export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, playerHp, onFinish}) {
   const canvas = root.querySelector('canvas');

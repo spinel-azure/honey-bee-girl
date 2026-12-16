@@ -648,8 +648,22 @@ async function mountHoneyBeeGirl() {
     stageButtons.find(button => button.dataset.stage === 'bonus').focus();
   }
 
+  async function loadSkyDash() {
+    if (location.protocol !== 'file:') return import('./sky-dash-scene.mjs?v=20261216-7');
+    if (!window.HBGSkyFile) {
+      await new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = './js/sky-dash-file.js';
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.append(script);
+      });
+    }
+    return window.HBGSkyFile;
+  }
+
   async function prepareBonus(characterId) {
-    const { mountSkyDash } = await import('./sky-dash-scene.mjs?v=20261216-5');
+    const { mountSkyDash } = await loadSkyDash();
     skyScreen = mountSkyDash(skyRoot, { characterId, audio, drawHoneyGem: render.drawHoneyGem, onExit: leaveSkyDash,
       onFinish: debugRun ? null : finishSkyDash,
       playerHp: HoneyBeeGame.PILOTS[characterId].maxHp });
@@ -679,7 +693,7 @@ async function mountHoneyBeeGirl() {
       if (owner !== game) return closeSkyDash();
       if (!debugRun) {
         closeSkyDash();
-        showPanel('stage-clear', 'LOAD ERROR', 'ボーナスステージの読み込みに失敗しました。\nHTTPで開いて再試行してください。', 'RETRY');
+        showPanel('stage-clear', 'LOAD ERROR', 'ボーナスステージの読み込みに失敗しました。\nファイルを確認して再試行してください。', 'RETRY');
         return;
       }
       leaveSkyDash();
