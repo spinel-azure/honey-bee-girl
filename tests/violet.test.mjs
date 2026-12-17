@@ -100,3 +100,47 @@ async function trial(id, count, supplies) {
 }
 for(const [id,count,supplies] of [[0,60,true],[1,60,false],[1,59,true],[0,0,false]])
   test('Violet exit and tally: '+count+' gems, supplies '+supplies,()=>trial(id,count,supplies));
+
+test('castle entry waits for a fresh confirm, fades, then hands off once after five seconds', async () => {
+  const nodes=new Map(), flights=[], calls=[];
+  function element(){
+    return {style:{}, focus(){}, addEventListener(k,fn){this[k]=fn;}};
+  }
+  const root=element();
+  root.querySelector=k=>{
+    if (!nodes.has(k)) nodes.set(k,element());
+    return nodes.get(k);
+  };
+  let report;
+  const mount=vm.runInNewContext(source('violet-scene')+';mountViolet',{
+    window:element(),document:element(),AbortController,settleSkyRewards:settle,
+    createVioletGreenhouse:async (canvas,id,audio,files,done)=>{
+      report=done;
+      return {playing:false,draw(t){if(t!==undefined) flights.push(t);},step(){},unlock(){},dispose(){}};
+    },
+  });
+  const scene=await mount(root,{
+    source:{characterId:0,hp:10,bombs:3,score:100,powerLevel:4},maxHp:10,
+    audio:{pauseMusic(){}},onContinue:s=>calls.push(s),
+  });
+  scene.launch();
+  report({score:30000,supplies:stock});
+  const next=nodes.get('#violet-next'),summary=nodes.get('#violet-summary');
+  next.click();
+  for(let i=0;i<30;i++) scene.frame(1/60,{},false);
+  assert.equal(flights.length,0);
+  next.click();
+  assert.equal(next.disabled,true);
+  for(let i=0;i<15;i++) scene.frame(1/60,{confirm:true},true);
+  assert.ok(Math.abs(Number(summary.style.opacity)-.5)<1e-6);
+  for(let i=0;i<50;i++) scene.frame(0,{},false);
+  assert.equal(flights.length,15);
+  for(let i=15;i<299;i++) { next.click(); scene.frame(1/60,{confirm:true},true); }
+  assert.equal(summary.hidden,true);
+  assert.equal(calls.length,0);
+  scene.frame(1/60,{},false);
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].score,140100);
+  scene.dispose();
+  assert.equal(summary.style.opacity,'');
+});

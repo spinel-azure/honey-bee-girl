@@ -686,7 +686,7 @@ async function mountHoneyBeeGirl() {
     if (typeof createVioletGreenhouse !== 'function') {
       await new Promise((resolve,reject) => {
         const script = document.createElement('script');
-        script.src = './js/violet-greenhouse.js?v=20261217-2';
+        script.src = './js/violet-greenhouse.js?v=20261217-3';
         script.onload = resolve;
         script.onerror = reject;
         document.head.append(script);

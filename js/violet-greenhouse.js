@@ -526,7 +526,80 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
     let f=g.createRadialGradient(u,v,0,u,v,r);f.addColorStop(0,col);f.addColorStop(1,'#ffefff00');box(u-r,v-r,2*r,2*r,f)
   }
 
-  function night(a){
+  // Time is relative to the player's confirmation, not the end of the race.
+  // The same path is sampled backwards for the trail, even at low frame rates.
+  const turns = [[.5,0],[1.46,-99],[2.78,73],[3.76,-26],[4.28,0]];
+  function castlePose(a, seconds) {
+    const zoom = reducedMotion.matches ? 0 : easeOutSky((seconds-.5)/3.8);
+    const width = (145+63*(1-Math.exp(-a*.55))) * (1+.18*zoom);
+    const center = 313+5*S(a*1.8);
+    return {width,center,gate: center+.045*width};
+  }
+
+  function flightPose(a, seconds) {
+    let offset=0, bank=0;
+    if (!reducedMotion.matches) {
+      for (let i=1;i<turns.length;i++) {
+        const [from,left]=turns[i-1], [to,right]=turns[i];
+        if (seconds<from || seconds>to) continue;
+        const p=(seconds-from)/(to-from);
+        offset=left+(right-left)*easeOutSky(p);
+        bank=.002*(right-left)*6*p*(1-p)/(to-from);
+        break;
+      }
+    }
+    const progress=easeOutSky((seconds-.5)/3.78);
+    const hover=467+5*S(a*5);
+    const gate=castlePose(a,seconds).gate;
+    const scale=.15*(1-.61*progress)*(1-easeOutSky((seconds-4)/.28));
+    return {u:270+offset,v:hover+(gate-hover)*progress,scale,bank};
+  }
+
+  function flyToGate(a, seconds, gate) {
+    const glow=easeOutSky((seconds-3.35)/.87)*(1-easeOutSky((seconds-4.28)/.33));
+    if (glow>0) {
+      g.save();
+      g.globalCompositeOperation='lighter';
+      g.globalAlpha=glow*.84;
+      bloom(270,gate,42,'#ffae22');
+      bloom(270,gate,19,'#fff6b7');
+      g.restore();
+    }
+    if (seconds>=4.61) return;
+    if (!reducedMotion.matches) {
+      g.save();
+      const last=Math.floor(seconds*32);
+      for(let i=last;i>=last-20;i--) {
+        const born=i/32, age=seconds-born;
+        if (born<.51 || born>4.23 || age>.6) continue;
+        const pose=flightPose(a-age,born);
+        const size=pose.scale/.15;
+        const u=pose.u+(6+age*16)*size*S(i*34.7);
+        const v=pose.v+(18+age*23+5*C(i*14.8))*size;
+        const spark=(1-age/.6)*(.58+.42*S(i*7+age*16));
+        const r=1+2.2*size*spark;
+        g.globalAlpha=(1-age/.6)*(1-easeOutSky((seconds-4.22)/.25));
+        dot(u,v,r+1,'#ed8128aa');
+        dot(u,v,r,'#ffdf56');
+        if(i%4===0) {
+          box(u-.7,v-r*2,1.4,r*4,'#fff8c8');
+          box(u-r*1.6,v-.7,r*3.2,1.4,'#fff8c8');
+        }
+      }
+      g.restore();
+    }
+    const {u,v,scale,bank}=flightPose(a,seconds);
+    if (scale>0) local(u,v,scale,bank,()=>{
+      // Keep the golden pilot legible against the gold stonework until entry.
+      if (seconds>2) {
+        g.shadowColor='#261036';
+        g.shadowBlur=3;
+      }
+      stamp(g,6+Math.floor(clock*25)%8);
+    });
+  }
+
+  function night(a, departure=0){
     g.save()
     let sky=g.createLinearGradient(0,0,0,625)
     ;['#080927','#211855','#543984','#da89ad'].forEach((c,i)=>sky.addColorStop(i/3,c))
@@ -543,7 +616,7 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
       let u=(i*315+9*a)%920-180,v=228+i*51
       for(let j=0;j<8;j++)dot(u+j*21,v+5*S(j+i),66,'#beaaff19',4+7*(1+S(j*2+i)))
     }
-    let w=145+63*(1-Math.exp(-a*.55)),v=313+5*S(a*1.8)
+    const {width:w,center:v,gate}=castlePose(a,departure)
     g.imageSmoothingEnabled=true;g.drawImage(fortress,270-w/2,v-w/2,w,w)
     let k=Math.exp(-((a-2.24)**2)*39),h=v-.43*w
     if(k>.01){bloom(270,h,61*k,'#fdcbff');dot(270,h,3*k,white,38*k);dot(270,h,28*k,white,3*k)}
@@ -554,8 +627,11 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
       for(let j=-26;j<26;j++)if((j+i+Math.floor(a*7))&1)poly('#322454',270+j*142*p,621+340*p,270+(j+1)*142*p,621+340*p,270+(j+1)*142*q,621+340*q,270+j*142*q,621+340*q)
     }
     let mist=g.createLinearGradient(0,621,0,793);mist.addColorStop(0,'#585285');mist.addColorStop(1,'#37255800');box(0,621,540,172,mist)
-    let f=easeOutSky((a-.3)/2.6)
-    local(270,686-219*f+5*S(a*5),.31-.16*f,0,()=>stamp(g,6+Math.floor(clock*25)%8))
+    if (departure>0) flyToGate(a,departure,gate);
+    else {
+      const f=easeOutSky((a-.3)/2.6);
+      local(270,686-219*f+5*S(a*5),.31-.16*f,0,()=>stamp(g,6+Math.floor(clock*25)%8));
+    }
     g.restore()
     box(0,0,540,960,'rgba(255,255,255,'+(1-easeOutSky(a-.3))+')')
   }
@@ -586,7 +662,7 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
     g.restore();
   }
 
-  function draw(){
+  function draw(departure=0){
     if(mode==='play'){
       const visible=intro>0?[]:projectGems();
       garden(visible);
@@ -596,11 +672,18 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
     }
     const a=clock-ended;
     if(a<.3){garden(null);honey();bloom(270,exitH,315+a*2000,white);dot(270,exitH,72+800*easeOutSky(a/.3),white)}
-    else night(a)
+    else night(a,departure);
     if(!reported)return;
+    if(departure>=.5){
+      if (departure>4.62) box(0,0,540,960,'rgba(0,0,0,'+easeOutSky((departure-4.62)/.38)+')');
+      return;
+    }
+    g.save();
+    g.globalAlpha=1-easeOutSky(departure/.5);
     box(0,518,540,222,'#161135da')
     txt(got===60?'PERFECT!':'TIME UP!',270,104,64,gold)
     txt(got+' GEMS   ×   500',270,591,32);txt('+'+got*500,270,672,76,gold);txt('CHAIN '+longest+' / HP '+stock.HP+' / BOMB '+stock.BOMB,270,720,22)
+    g.restore();
   }
   // Warm up the gradient and castle rendering on the still hidden game canvas.
   if (typeof createImageBitmap==='function') {

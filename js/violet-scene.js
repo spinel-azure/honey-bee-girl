@@ -5,7 +5,7 @@ function violetTransfer(source, maxHp, onContinue) {
     settle({score, supplies}) {
       if (!next && !closed) {
         const reward = settleSkyRewards(source, maxHp, {score,supplies});
-      next = Object.freeze({
+        next = Object.freeze({
           characterId: source.characterId, powerLevel: source.powerLevel,
           score: source.score + reward.score, hp: reward.hp, bombs: reward.bombs,
           supplyBonus: reward.supplyBonus,
@@ -32,6 +32,8 @@ async function mountViolet(root, {source, maxHp, audio, fileImages, onExit, onCo
   const heading = root.querySelector('#sky-heading');
   const details = root.querySelector('#sky-result');
   const next = root.querySelector('#violet-next');
+  const summary = root.querySelector('#violet-summary');
+  let departure = 0;
   const transfer = violetTransfer(source, maxHp, onContinue);
   const abort = new AbortController();
   const on = (node, type, fn) => node.addEventListener(type, fn, {signal:abort.signal});
@@ -47,10 +49,10 @@ async function mountViolet(root, {source, maxHp, audio, fileImages, onExit, onCo
     guard = .4;
     next.hidden = false;
     next.disabled = true;
-    next.textContent = preview ? 'STAGE SELECT' : 'STAGE 5';
+    next.textContent = 'TO THE CASTLE!';
     root.querySelector('#violet-carry').textContent = 'HP ' + carry.hp + ' / ' + maxHp +
       '    BOMB ' + carry.bombs + ' / 3';
-    root.querySelector('#violet-summary').hidden = false;
+    summary.hidden = false;
     root.focus();
   });
   function clearInput() {
@@ -81,7 +83,10 @@ async function mountViolet(root, {source, maxHp, audio, fileImages, onExit, onCo
     session.unlock();
   }
   function confirm() {
-    if (phase === 'result' && guard<=0) transfer.confirm();
+    if (phase !== 'result' || guard>0) return;
+    phase = 'departure';
+    next.disabled = true;
+    root.focus();
   }
   on(pauseButton,'click',pause);
   on(start,'click',resume);
@@ -95,7 +100,7 @@ async function mountViolet(root, {source, maxHp, audio, fileImages, onExit, onCo
     if (phase==='paused' && (k==='Enter'||k==='Space') && !e.repeat) return;
     e.preventDefault();
     e.stopPropagation();
-    if (e.repeat) return;
+    if (e.repeat || phase==='departure') return;
     if (phase==='result') {
       if (k==='Enter'||k==='Space') confirm();
       return;
@@ -142,6 +147,16 @@ async function mountViolet(root, {source, maxHp, audio, fileImages, onExit, onCo
     },
     frame(dt,pad,connected){
       if (dt<=0 || phase==='disposed') return;
+      if (phase==='departure') {
+        departure = Math.min(5, departure+Math.min(.1,dt));
+        const fade = Math.min(1,departure/.5);
+        summary.style.opacity = String(1-fade*fade*(3-2*fade));
+        summary.hidden = departure>=.5;
+        session.step(dt,0,0);
+        session.draw(departure);
+        if (departure>=5-1e-7) transfer.confirm();
+        return;
+      }
       if (phase==='result') {
         guard=Math.max(0,guard-dt);
         next.disabled=guard>0;
@@ -172,7 +187,8 @@ async function mountViolet(root, {source, maxHp, audio, fileImages, onExit, onCo
       abort.abort();
       clearInput();
       session.dispose();
-      panel.hidden=pauseButton.hidden=next.hidden=root.querySelector('#violet-summary').hidden=true;
+      panel.hidden=pauseButton.hidden=next.hidden=summary.hidden=true;
+      summary.style.opacity='';
       next.disabled=false;
     },
   };
