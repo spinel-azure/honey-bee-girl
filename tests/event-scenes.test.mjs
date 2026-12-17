@@ -78,12 +78,12 @@ test('unavailable storage still remembers settings and history during the sessio
   assert.equal(settings.mode, 'SKIP');
 });
 
-test('player, projectiles, laser, bombs and Queen Chance respect mutual protection', () => {
+test('player, projectiles, laser, bombs and Honey Chance respect mutual protection', () => {
   for (const id of [0, 1]) {
     const game = new Game();
     game.reset(id);
     game.elapsed = 40;
-    game.queenStart = 2400;
+    game.bossChanceTicks = 0;
     game.nextBoss = null;
     const queen = game.boss = game.spawn(HORNET_QUEEN, 270, 675);
     queen.fire = Infinity;
@@ -114,14 +114,14 @@ test('player, projectiles, laser, bombs and Queen Chance respect mutual protecti
     game.bullets.length = 0;
     for (let i = 0; i < 119; i++) game.update(dt, { slow: true });
     assert.ok(game.bossProtection > 0);
-    assert.equal(game.queenElapsedTicks(), 0);
+    assert.equal(game.bossChanceTicks, 0);
     game.update(dt, { slow: true });
     assert.equal(game.bossProtection, 0);
-    assert.equal(game.queenElapsedTicks(), 0);
+    assert.equal(game.bossChanceTicks, 0);
     assert.equal(queen.hp, queen.maxHp);
     assert.equal(game.bombs, 3);
     game.update(dt);
-    assert.equal(game.queenElapsedTicks(), 1);
+    assert.equal(game.bossChanceTicks, 1);
     const before = queen.hp;
     game.damageByShot(queen, 2);
     assert.equal(queen.hp, before - 2);
@@ -129,6 +129,6 @@ test('player, projectiles, laser, bombs and Queen Chance respect mutual protecti
     assert.equal(game.bombs, 2);
     game.reset(id);
     assert.equal(game.bossProtection, 0);
-    assert.equal(game.queenProtectionElapsed, 0);
+    assert.equal(game.bossChanceTicks, null);
   }
 });

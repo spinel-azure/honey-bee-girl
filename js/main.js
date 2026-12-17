@@ -19,7 +19,7 @@ async function mountHoneyBeeGirl() {
       gamepad.suspend();
     }
   })().catch(error => console.warn('Studio splash skipped', error));
-  const STEP = 1 / 60;
+  const STEP = 1 / HoneyBeeGame.TICKS_PER_SECOND;
   const FRONT_STEPS = 18;
   const HAND_OUT_STEPS = 12;
   const WAVE_STEPS = FRONT_STEPS + HAND_OUT_STEPS;
@@ -274,9 +274,9 @@ async function mountHoneyBeeGirl() {
       else setHealth(bossHp, 0);
     }
     bossHud.classList.toggle('is-enraged', Boolean(activeBoss && isBossEnraged(activeBoss)));
-    const timer = byId('queen-time');
-    timer.hidden = game.stage !== 1 || activeBoss?.kind !== HORNET_QUEEN;
-    if (!timer.hidden) setText(timer, 'TIME BONUS ' + Math.max(0, 30 - game.queenElapsedTicks()/60).toFixed(1));
+    const timer = byId('boss-chance-time');
+    timer.hidden = !activeBoss || game.bossChanceTicks === null;
+    if (!timer.hidden) setText(timer, 'TIME BONUS ' + game.bossChanceSecondsLeft.toFixed(1));
     if (activeBoss) {
       render.portrait(game.boss.kind, game.boss.age, game.stage, game.bossHitAge());
       setHealth(bossHp, Math.max(0, game.boss.hp / game.boss.maxHp));
@@ -499,8 +499,7 @@ async function mountHoneyBeeGirl() {
     const clear = game.outcome === 'clear';
     const bonus = clear ? 'HP × ' + game.hp + '   +' + game.clearBonus.life.toLocaleString('en-US')
       + '\nBOMB × ' + game.bombs + '   +' + game.clearBonus.bomb.toLocaleString('en-US') + '\n\n' : '';
-    const chance = clear && game.stage === 1 ? 'QUEEN CHANCE! +' + game.queenBonus.toLocaleString('en-US')
-      + (debugRun ? '（参考点）\n' : ' (REF)\n') : '';
+    const chance = clear && game.bossChanceText ? game.bossChanceText + '\n' : '';
     let message = (game.stage === 2 ? 'STAGE02 / FOREST STREAM\n' : '') + game.pilot.name + '\n' + chance + bonus + 'SCORE  ' + padded(game.score);
     if (!debugRun) {
       showPanel('intermission', 'STAGE CLEAR!', message, '');

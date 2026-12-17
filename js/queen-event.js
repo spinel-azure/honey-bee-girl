@@ -121,6 +121,16 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
       ctx.fillStyle = '#ffdc81';
       ctx.strokeText('WARNING!',270,421);
       ctx.fillText('WARNING!',270,421);
+      ctx.globalAlpha = 1;
+      ctx.font = '26px "THS VRAM", monospace';
+      ctx.strokeText('HONEY CHANCE!',270,338);
+      ctx.fillText('HONEY CHANCE!',270,338);
+      if (ace) {
+        ctx.font = '28px DotGothic16';
+        ctx.fillStyle = '#fff4d0';
+        ctx.strokeText('ボクと競争だ！',270,482);
+        ctx.fillText('ボクと競争だ！',270,482);
+      }
       ctx.restore();
       return;
     }

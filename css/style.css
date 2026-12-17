@@ -113,7 +113,7 @@ canvas, img, .meter, .honey-portrait { image-rendering: pixelated; }
 @media (prefers-reduced-motion: reduce) {
   .top-hud { transition: none; }
 }
-#queen-time { position: absolute; top: 0; left: 4cqw; font-size: 2.2cqw; color: #fff4bc; }
+#boss-chance-time { position: absolute; top: 0; left: 4cqw; font-size: 2.2cqw; color: #fff4bc; }
 .boss-name { position: absolute; bottom: 1.6cqw; left: 7.5cqw; font-size: 3.25cqw; white-space: nowrap; }
 .boss-portrait {
   position: absolute;

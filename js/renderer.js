@@ -760,10 +760,9 @@ const HoneyBeeRenderer = (() => {
         announcement('WARNING!', 410, '#ffcf77', 44);
         ctx.globalAlpha = 1;
       }
-      if (game.warning > 0 && game.boss?.kind === HORNET_QUEEN) {
-        announcement(stream ? 'ボクと競争だ！' : 'QUEEN CHANCE!', 356, '#ffdf8b', 25);
+      if (game.victory && !game.outcome && game.bossChanceText) {
+        announcement(game.bossChanceText, 390, '#ffdf8b', 22);
       }
-      if (game.victory && !game.outcome && game.stage === 1) announcement('QUEEN CHANCE! +' + game.queenBonus.toLocaleString('en-US'), 390, '#ffdf8b', 22);
       if (game.burst > 0) announcement('HONEY BURST!', game.warning > 0 ? 459 : 410, '#fff0a5');
       if (game.specialBonusTimer > 0) {
         announcement('SPECIAL BONUS', HEIGHT / 2 + 30, '#ffdf8b', 28);

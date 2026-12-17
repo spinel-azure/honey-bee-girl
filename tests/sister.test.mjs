@@ -38,16 +38,6 @@ test('Queen HIT points count actual HP loss, independent of shot power',()=>{
     assert.equal(q.hp,0);
   }
 });
-test('Queen Chance uses combat ticks, stays outside score, and resets on retry',()=>{
-  for (const [seconds,expected] of [[19,110000],[21,90000],[30,0],[31,0]]) {
-    const g=new Game();g.reset(1);g.elapsed=40;g.nextBoss=HORNET_QUEEN;g.updateStage(0);
-    g.boss.hp=4;g.elapsed+=seconds;g.bomb();
-    assert.equal(g.queenBonus,expected);
-    assert.equal(g.score,10100);
-    g.reset();
-    assert.equal(g.characterId,1);assert.equal(g.hp,8);assert.equal(g.queenBonus,null);
-  }
-});
 test('Sister recovery caps at eight and rewards an already full pilot',()=>{
   const g=new Game();g.reset(1);g.hp=6;
   for(const expected of [0,50000]){

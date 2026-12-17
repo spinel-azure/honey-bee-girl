@@ -14,6 +14,21 @@ const HoneyBeeGame = (() => {
   const ACE_GAPS = [3, 3, 4, 4, 5, 5, 4, 4, 3, 3, 2, 2];
   const FLOWER_GUARD = 2;
   const HORNET_QUEEN = 3;
+  // HORNET_QUEEN is the shared final-boss slot, including Vespa and Ace.
+  const isStageBoss = kind => kind === HORNET_QUEEN;
+  const TICKS_PER_SECOND = 60;
+  const HONEY_CHANCE = Object.freeze({
+    limitTicks: 30 * TICKS_PER_SECOND,
+    fullTicks: 10 * TICKS_PER_SECOND,
+    pointsPerSecond: 10000,
+    maxPoints: 200000,
+  });
+
+  function honeyChanceScore(elapsedTicks, rules = HONEY_CHANCE) {
+    const remaining = Math.max(0, rules.limitTicks - Math.max(rules.fullTicks, elapsedTicks));
+    return Math.min(rules.maxPoints, Math.floor(remaining * rules.pointsPerSecond / TICKS_PER_SECOND));
+  }
+
   const QUEEN_SCATTER_SECONDS = .82;
   const BOSS_ENRAGE_THRESHOLD = .45;
   const QUEEN_TURN_FRAME_SECONDS = .07;
@@ -118,8 +133,9 @@ const HoneyBeeGame = (() => {
       this.pilot = PILOTS[characterId];
       this.laserActive = this.laserPulse = false;
       this.laserEnd = 0;
-      this.queenStart = this.queenBonus = null;
-      this.bossProtection = this.queenProtectionElapsed = 0;
+      this.bossChanceTicks = null;
+      this.bossChanceBonus = null;
+      this.bossProtection = 0;
       this.outcome = null;
       this.elapsed = 0;
       this.scroll = 0;
@@ -175,8 +191,12 @@ const HoneyBeeGame = (() => {
       if (this.boss?.hp > 0 && !this.victory) this.bossProtection = BOSS_EVENT_PROTECTION_SECONDS;
     }
 
-    queenElapsedTicks() {
-      return Math.max(0, Math.round(this.elapsed * 60) - this.queenStart - Math.round(this.queenProtectionElapsed * 60));
+    get bossChanceSecondsLeft() {
+      return Math.max(0, HONEY_CHANCE.limitTicks - (this.bossChanceTicks ?? 0)) / TICKS_PER_SECOND;
+    }
+
+    get bossChanceText() {
+      return this.bossChanceBonus === null ? '' : 'HONEY CHANCE! +' + this.bossChanceBonus.toLocaleString('en-US');
     }
 
     dragMove(dx, dy) {
@@ -512,7 +532,7 @@ const HoneyBeeGame = (() => {
         this.bossDelay -= dt;
         if (this.bossDelay <= 0) {
           this.boss = this.spawn(this.nextBoss, 270, -110);
-          if (this.stage === 1 && this.nextBoss === HORNET_QUEEN) this.queenStart = Math.round(this.elapsed * 60);
+          if (isStageBoss(this.nextBoss)) this.bossChanceTicks = 0;
           this.nextBoss = this.nextBoss === FLOWER_GUARD ? HORNET_QUEEN : null;
           this.warning = 2.5;
           this.sounds.add('boss-warning');
@@ -704,23 +724,20 @@ const HoneyBeeGame = (() => {
         if (this.powerDrops.length === 2) this.powerDrops.push([this.elapsed + 5, this.stage === 1 ? 380 : 270]);
         this.waveTimer = 1;
         this.recovery = { x, y: Math.max(25, y), origin: clamp(x, 42, WIDTH - 42), age: 0 };
-      } else if (this.stage === 2) {
-        this.defeatedAce = enemy;
-        this.flash = this.burst = 0;
-        this.victory = true;
-        this.boss = null;
-        this.laserActive = this.laserPulse = false;
-        this.shots.length = 0;
-      } else {
-        this.laserActive = this.laserPulse = false;
-        const elapsedTicks = this.queenElapsedTicks();
-        this.queenBonus = this.queenStart === null ? 0 : Math.floor(Math.max(0, 1800 - elapsedTicks) * 10000 / 60);
-        this.victory = true;
-        this.defeatedQueen = enemy;
-        this.boss = null;
-        this.flash = this.burst = 0;
-        this.shots.length = 0;
+        return;
       }
+      if (!isStageBoss(enemy.kind) || this.victory) return;
+      if (this.bossChanceTicks !== null && this.bossChanceBonus === null) {
+        this.bossChanceBonus = honeyChanceScore(this.bossChanceTicks);
+        this.score += this.bossChanceBonus;
+      }
+      if (this.stage === 2) this.defeatedAce = enemy;
+      else this.defeatedQueen = enemy;
+      this.victory = true;
+      this.boss = null;
+      this.flash = this.burst = 0;
+      this.laserActive = this.laserPulse = false;
+      this.shots.length = 0;
     }
 
     beginAceEscape() {
@@ -830,7 +847,10 @@ const HoneyBeeGame = (() => {
         return;
       }
       this.elapsed += dt;
-      if (this.queenStart !== null) this.queenProtectionElapsed += Math.min(dt, this.bossProtection);
+      // Only active combat reaches here. The spawn tick and the entire barrier are free.
+      if (this.bossChanceTicks !== null && this.bossProtection === 0) {
+        this.bossChanceTicks += Math.round(dt * TICKS_PER_SECOND);
+      }
       const finalBoss = this.boss?.kind === HORNET_QUEEN;
       const speed = this.stage === 2 ? (finalBoss ? ACE_STREAM_SPEED : STREAM_SPEED) : finalBoss ? 190 : 76;
       const tileHeight = this.stage === 2 ? STREAM_PATTERN_HEIGHT : TILE_HEIGHT;
@@ -871,6 +891,7 @@ const HoneyBeeGame = (() => {
   }
 
   return {
+    HONEY_CHANCE, honeyChanceScore, TICKS_PER_SECOND, isStageBoss,
     Game, PILOTS, WIDTH, HEIGHT, TOP, BOTTOM, TILE_HEIGHT, PLAYER_SIZE, PLAYER_RADIUS, START_LIFE, BULLET_LIMIT, POWER_HONEY_SIZE, POWER_NOTICE_SECONDS,
     FLOWER_GUARD, HORNET_QUEEN, BOSS_BLAST_DURATION, BOSS_EVENT_PROTECTION_SECONDS, STREAM_TILE_HEIGHT, STREAM_PATTERN_HEIGHT, STREAM_BRIDGE_ORIGINS, DIVE_WINDOW, QUEEN_TURN_FRAME_SECONDS, VESPA_PROFILE_SECONDS, QUEEN_RETREAT_START, isBossEnraged,
   };

@@ -277,7 +277,7 @@ test('Vespa crosses the middle of her figure eight and stage clear waits for her
   }
   queen.hp = 100;
   game.bomb();
-  assert.equal(game.score, 15200);
+  assert.equal(game.score, 15200 + 200000);
   assert.equal(game.outcome, null);
   assert.ok(game.victory);
   assert.equal(game.bossBlasts.length, 0);
