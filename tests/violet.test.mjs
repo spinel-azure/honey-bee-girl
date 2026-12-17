@@ -139,9 +139,10 @@ test('castle entry waits for a fresh confirm, fades, then hands off once after 5
       return {playing:false,draw(t){if(t!==undefined) flights.push(t);},step(){},unlock(){},dispose(){}};
     },
   });
+  const sounds=[];
   const scene=await mount(root,{
     source:{characterId:0,hp:10,bombs:3,score:100,powerLevel:4},maxHp:10,
-    sky:{},audio:{pauseMusic(){},resetGemPitch(){},startBonusMusic(){}},onContinue:s=>calls.push(s),
+    sky:{},audio:{pauseMusic(){sounds.push('stop')},resetGemPitch(){},startBonusMusic(track='course'){sounds.push(track)}},onContinue:s=>calls.push(s),
   });
   scene.launch();
   report({score:330000,supplies:stock});
@@ -150,12 +151,18 @@ test('castle entry waits for a fresh confirm, fades, then hands off once after 5
   for(let i=0;i<30;i++) scene.frame(1/60,{},false);
   assert.equal(flights.length,0);
   next.click();
+  assert.equal(next.textContent,'INTO THE HIVE!');
+  assert.deepEqual(sounds,['course','departure']);
   assert.equal(next.disabled,true);
   for(let i=0;i<15;i++) scene.frame(1/60,{confirm:true},true);
   assert.ok(Math.abs(Number(summary.style.opacity)-.5)<1e-6);
   for(let i=0;i<50;i++) scene.frame(0,{},false);
   assert.equal(flights.length,15);
-  for(let i=15;i<329;i++) { next.click(); scene.frame(1/60,{confirm:true},true); }
+  for(let i=15;i<269;i++) scene.frame(1/60,{confirm:true},true);
+  assert.deepEqual(sounds,['course','departure']);
+  scene.frame(1/60,{},false);
+  assert.deepEqual(sounds,['course','departure','stop']);
+  for(let i=270;i<329;i++) { next.click(); scene.frame(1/60,{confirm:true},true); }
   assert.equal(summary.hidden,true);
   assert.equal(calls.length,0);
   scene.frame(1/60,{},false);

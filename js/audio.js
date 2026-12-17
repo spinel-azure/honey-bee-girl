@@ -2,6 +2,7 @@ function createHoneyBeeAudio() {
   const stageTrack = './assets/bgm/garden_dash.mp3';
   const streamTrack = './assets/bgm/forest_stream_adventure.mp3';
   const bonusTrack = './assets/bgm/bonus_stage.mp3';
+  const hiveTrack = './assets/bgm/into_the_hive.wav';
   const bossTrack = './assets/bgm/hornet_queen.mp3';
   const music = new Audio(stageTrack);
   music.loop = true;
@@ -76,8 +77,12 @@ function createHoneyBeeAudio() {
     }
     if (context.state !== 'running') context.resume().catch(() => {});
   }
+  function isBonusTrack() {
+    const src = music.getAttribute('src');
+    return src === bonusTrack || src === hiveTrack;
+  }
   function resumeMusic() {
-    if (music.ended && music.getAttribute('src') === bonusTrack) return;
+    if (music.ended && isBonusTrack()) return;
     if (!dialogueSilent && (musicWanted || (resultWanted && !music.ended)) && settings.bgm.enabled && music.paused) music.play().catch(() => {});
   }
   function activateAudio() {
@@ -277,19 +282,19 @@ function createHoneyBeeAudio() {
       defeatFade = level;
       setMusicLevel();
     },
-    startBonusMusic() {
+    startBonusMusic(phase = 'course') {
       stopJingle();
       prepareSounds();
       dialogueSilent = false;
       music.loop = false;
-      music.src = bonusTrack;
+      music.src = phase === 'departure' ? hiveTrack : bonusTrack;
       musicWanted = true;
       defeatFade = 1;
       setMusicLevel();
       resumeMusic();
     },
     resumeBonusMusic() {
-      if (music.ended || music.getAttribute('src') !== bonusTrack) return;
+      if (music.ended || !isBonusTrack()) return;
       musicWanted = true;
       resumeMusic();
     },

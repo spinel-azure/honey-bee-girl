@@ -33,6 +33,7 @@ async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExi
   const details = root.querySelector('#sky-result');
   const next = root.querySelector('#violet-next');
   const summary = root.querySelector('#violet-summary');
+  const jingleEnd = 4.5;
   let departure = 0;
   const transfer = violetTransfer(source, maxHp, onContinue);
   const abort = new AbortController();
@@ -47,7 +48,7 @@ async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExi
     guard = .4;
     next.hidden = false;
     next.disabled = true;
-    next.textContent = 'TO THE CASTLE!';
+    next.textContent = 'INTO THE HIVE!';
     root.querySelector('#violet-carry').textContent = 'HP ' + carry.hp + ' / ' + maxHp +
       '    BOMB ' + carry.bombs + ' / 3';
     summary.hidden = false;
@@ -89,7 +90,7 @@ async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExi
   function confirm() {
     if (phase !== 'result' || guard>0) return;
     phase = 'departure';
-    audio.pauseMusic();
+    audio.startBonusMusic('departure');
     next.disabled = true;
     root.focus();
   }
@@ -99,10 +100,17 @@ async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExi
   on(next,'click',confirm);
   on(window,'blur',pause);
   on(document,'visibilitychange',() => {
+    if (phase==='departure') {
+      if (departure < jingleEnd) {
+        if (document.hidden) audio.pauseMusic();
+        else audio.resumeBonusMusic();
+      }
+      return;
+    }
     if (document.hidden) {
       if (phase==='play' && session.playing) pause();
-      else if (phase!=='ready' && phase!=='departure') audio.pauseMusic();
-    } else if (phase!=='paused' && phase!=='ready' && phase!=='departure') audio.resumeBonusMusic();
+      else if (phase!=='ready') audio.pauseMusic();
+    } else if (phase!=='paused' && phase!=='ready') audio.resumeBonusMusic();
   });
   on(root,'keydown',e=>{
     const k=e.code;
@@ -157,7 +165,14 @@ async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExi
     frame(dt,pad,connected){
       if (dt<=0 || phase==='disposed') return;
       if (phase==='departure') {
+        if (document.hidden) return;
+        const previous = departure;
         departure = Math.min(5.5, departure+Math.min(.1,dt));
+        // Keep the last second silent even if media playback started late.
+        if (previous < jingleEnd && departure >= jingleEnd-1e-7) {
+          departure = Math.max(departure, jingleEnd);
+          audio.pauseMusic();
+        }
         const fade = Math.min(1,departure/.5);
         summary.style.opacity = String(1-fade*fade*(3-2*fade));
         summary.hidden = departure>=.5;
