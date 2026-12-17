@@ -1,0 +1,180 @@
+// Stage 4 clear -> Violet Greenhouse -> Stage 5. No writes to rankings here.
+function violetTransfer(source, maxHp, onContinue) {
+  let next, closed = false;
+  return {
+    settle({score, supplies}) {
+      if (!next && !closed) {
+        const reward = settleSkyRewards(source, maxHp, {score,supplies});
+      next = Object.freeze({
+          characterId: source.characterId, powerLevel: source.powerLevel,
+          score: source.score + reward.score, hp: reward.hp, bombs: reward.bombs,
+          supplyBonus: reward.supplyBonus,
+        });
+      }
+      return next;
+    },
+    confirm() {
+      if (!next || closed) return;
+      closed = true;
+      onContinue(next);
+    },
+    cancel() { closed = true; },
+  };
+}
+
+async function mountViolet(root, {source, maxHp, audio, fileImages, onExit, onContinue, preview}) {
+  const canvas = root.querySelector('canvas');
+  const panel = root.querySelector('#sky-panel');
+  const pauseButton = root.querySelector('#sky-pause');
+  const start = root.querySelector('#sky-start');
+  const back = root.querySelector('#sky-back');
+  const course = root.querySelector('#sky-course');
+  const heading = root.querySelector('#sky-heading');
+  const details = root.querySelector('#sky-result');
+  const next = root.querySelector('#violet-next');
+  const transfer = violetTransfer(source, maxHp, onContinue);
+  const abort = new AbortController();
+  const on = (node, type, fn) => node.addEventListener(type, fn, {signal:abort.signal});
+  const keys = new Set();
+  let phase = 'ready', finger, usingPad = false, guard = 0;
+  const session = await createVioletGreenhouse(canvas, source.characterId, audio, fileImages, result => {
+    if (phase !== 'play') return;
+    phase = 'result';
+    clearInput();
+    const carry = transfer.settle(result);
+    root.querySelector('#violet-points').textContent = 'SUPPLY +' + carry.supplyBonus.toLocaleString('en-US')
+      + '   TOTAL +' + (carry.score-source.score).toLocaleString('en-US');
+    guard = .4;
+    next.hidden = false;
+    next.disabled = true;
+    next.textContent = preview ? 'STAGE SELECT' : 'STAGE 5';
+    root.querySelector('#violet-carry').textContent = 'HP ' + carry.hp + ' / ' + maxHp +
+      '    BOMB ' + carry.bombs + ' / 3';
+    root.querySelector('#violet-summary').hidden = false;
+    root.focus();
+  });
+  function clearInput() {
+    keys.clear();
+    if (finger && canvas.hasPointerCapture(finger.id)) canvas.releasePointerCapture(finger.id);
+    finger = null;
+  }
+  function pause() {
+    if (phase !== 'play' || !session.playing) return;
+    phase = 'paused';
+    clearInput();
+    session.silence();
+    heading.textContent = 'PAUSE';
+    details.textContent = 'VIOLET GREENHOUSE';
+    course.hidden = true;
+    start.textContent = 'RESUME';
+    back.textContent = preview ? 'STAGE SELECT' : 'TITLE';
+    panel.hidden = start.hidden = back.hidden = false;
+    pauseButton.hidden = true;
+    start.focus();
+  }
+  function resume() {
+    if (phase !== 'paused' && phase !== 'ready') return;
+    phase = 'play';
+    panel.hidden = true;
+    pauseButton.hidden = false;
+    root.focus();
+    session.unlock();
+  }
+  function confirm() {
+    if (phase === 'result' && guard<=0) transfer.confirm();
+  }
+  on(pauseButton,'click',pause);
+  on(start,'click',resume);
+  on(back,'click',() => { if (phase==='paused') onExit(); });
+  on(next,'click',confirm);
+  on(window,'blur',pause);
+  on(document,'visibilitychange',() => { if (document.hidden) pause(); });
+  on(root,'keydown',e=>{
+    const k=e.code;
+    if (k==='Tab') return;
+    if (phase==='paused' && (k==='Enter'||k==='Space') && !e.repeat) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.repeat) return;
+    if (phase==='result') {
+      if (k==='Enter'||k==='Space') confirm();
+      return;
+    }
+    if (k==='Escape'||k==='KeyP') return phase==='paused'?resume():pause();
+    if (phase==='paused') {
+      if (k==='ArrowUp'||k==='ArrowDown') (document.activeElement===back?start:back).focus();
+      return;
+    }
+    if (k==='KeyM') session.toggleMute();
+    keys.add(k);
+    session.unlock();
+  });
+  on(root,'keyup',e=>keys.delete(e.code));
+  on(canvas,'pointerdown',e=>{
+    if (phase!=='play'||!session.playing||finger||e.button!==0) return;
+    session.unlock();
+    const r=canvas.getBoundingClientRect();
+    if ((e.clientX-r.left)*540/r.width>450) {
+      const y=(e.clientY-r.top)*960/r.height;
+      if (y<96) return pause();
+      if (y>905) return session.toggleMute();
+    }
+    if (!session.canDrag) return;
+    canvas.setPointerCapture(e.pointerId);
+    finger={id:e.pointerId,x:e.clientX,y:e.clientY};
+  });
+  on(canvas,'pointermove',e=>{
+    if (phase!=='play'||finger?.id!==e.pointerId) return;
+    const r=canvas.getBoundingClientRect();
+    session.drag((e.clientX-finger.x)*540/r.width,(e.clientY-finger.y)*960/r.height);
+    finger.x=e.clientX;finger.y=e.clientY;
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])
+    on(canvas,type,e=>{if (finger?.id===e.pointerId) finger=null;});
+  const held=(a,b)=>Number(keys.has(a)||keys.has(b));
+  return {
+    violet:true,
+    launch(){
+      audio.pauseMusic();
+      resume();
+      session.draw();
+      if (document.hidden) pause();
+    },
+    frame(dt,pad,connected){
+      if (dt<=0 || phase==='disposed') return;
+      if (phase==='result') {
+        guard=Math.max(0,guard-dt);
+        next.disabled=guard>0;
+        session.step(dt,0,0);
+        session.draw();
+        if(pad.confirm) confirm();
+        return;
+      }
+      if (phase==='paused') {
+        if (pad.menuStep) (document.activeElement===back?start:back).focus();
+        if (pad.pause) resume();
+        else if (pad.confirm) (document.activeElement===back?back:start).click();
+        return;
+      }
+      if (!connected && usingPad) {usingPad=false;pause();return;}
+      if (connected && (pad.dx||pad.dy||pad.pause||pad.confirm)) usingPad=true;
+      if (session.playing && pad.pause) return pause();
+      if (pad.sound) session.toggleMute();
+      const dx=pad.dx+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft');
+      const dy=pad.dy+held('KeyS','ArrowDown')-held('KeyW','ArrowUp');
+      session.step(dt,dx,dy);
+      if (!session.playing) {pauseButton.hidden=true; clearInput();}
+      session.draw();
+    },
+    dispose(){
+      phase='disposed';
+      transfer.cancel();
+      abort.abort();
+      clearInput();
+      session.dispose();
+      panel.hidden=pauseButton.hidden=next.hidden=root.querySelector('#violet-summary').hidden=true;
+      next.disabled=false;
+    },
+  };
+}
+if (typeof module!=='undefined') module.exports={violetTransfer};

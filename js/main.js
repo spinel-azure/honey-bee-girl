@@ -318,7 +318,7 @@ async function mountHoneyBeeGirl() {
     }
     queenEventTime = null;
     screen = 'title';
-    bonusSelected = false;
+    bonusSelected = violetPreview = false;
     stageSelect.hidden = true;
     stageRequest = null;
     game = new Game();
@@ -353,7 +353,8 @@ async function mountHoneyBeeGirl() {
       if (!debugRun && !previous && game.stage !== 1) game = new Game();
       game.reset(characterId);
       if (previous) {
-        game.score = stageOneScore = previous.score;
+        game.score = previous.score;
+        if (game.stage === 2) stageOneScore = game.score;
         game.hp = previous.hp;
         game.bombs = previous.bombs;
       } else stageOneScore = 0;
@@ -503,7 +504,7 @@ async function mountHoneyBeeGirl() {
     let message = (game.stage === 2 ? 'STAGE02 / FOREST STREAM\n' : '') + game.pilot.name + '\n' + chance + bonus + 'SCORE  ' + padded(game.score);
     if (!debugRun) {
       showPanel('intermission', 'STAGE CLEAR!', message, '');
-      nextCue.textContent = game.stage === 1 ? 'NEXT  /  STAGE 2' : 'NEXT  /  BONUS STAGE';
+      nextCue.textContent = game.stage === 1 ? 'NEXT  /  STAGE 2' : game.stage === 4 ? 'NEXT  /  BONUS 2nd' : 'NEXT  /  BONUS STAGE';
       const next = transition = { elapsed: 0, stalled: 0, position: null, ready: false };
       const assets = game.stage === 1 ? render.loadStageTwo() : prepareBonus(game.characterId);
       assets.then(ok => { next.ready = true; next.loaded = ok; }, () => { next.ready = true; });
@@ -603,6 +604,7 @@ async function mountHoneyBeeGirl() {
   });
 
   let bonusSelected = false;
+  let violetPreview = false;
   const skyRoot = byId('sky-dash');
   let skyScreen;
   const picker = createCharacterSelect(byId('character-select'), titleHoney, audio,
@@ -630,24 +632,29 @@ async function mountHoneyBeeGirl() {
     closeSkyDash();
     bonusTally = result;
     game.score += result.score;
+    game.hp = result.hp;
+    game.bombs = result.bombs;
     recordRun(true, result.timestamp);
     openScoreEntry();
   }
   function leaveSkyDash() {
     closeSkyDash();
     if (!debugRun) return showTitle();
+    overlay.hidden = true;
     screen = 'stage-select';
+    debugFps.hidden = !fpsVisible;
     stageSelect.hidden = false;
     stageStatus.textContent = '';
-    stageButtons.find(button => button.dataset.stage === 'bonus').focus();
+    stageButtons.find(button => button.dataset.stage === (violetPreview ? 'violet' : 'bonus')).focus();
+    violetPreview = false;
   }
 
   async function loadSkyDash() {
-    if (location.protocol !== 'file:') return import('./sky-dash-scene.mjs?v=20261216-8');
+    if (location.protocol !== 'file:') return import('./sky-dash-scene.mjs?v=20261217-2');
     if (!window.HBGSkyFile) {
       await new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = './js/sky-dash-file.js';
+        script.src = './js/sky-dash-file.js?v=20261217-2';
         script.onload = resolve;
         script.onerror = reject;
         document.head.append(script);
@@ -656,10 +663,49 @@ async function mountHoneyBeeGirl() {
     return window.HBGSkyFile;
   }
 
+  // Called after the regular Stage 4 tally. Stage 5 has no Game implementation yet.
+  // Pass the settled snapshot to its normal initializer once that route exists.
+  function continueAfterViolet(carry) {
+    if (screen !== 'bonus' || !skyScreen?.violet) return;
+    if (debugRun) {
+      leaveSkyDash();
+      stageStatus.textContent = '2nd  /  ' + padded(carry.score) + '   HP ' + carry.hp + '   BOMB ' + carry.bombs;
+      return;
+    }
+    closeSkyDash();
+    const next = new Game({stage:5});
+    if (next.stage !== 5) {
+      showPanel('stage-error', 'STAGE 5', 'ステージ5は開発中です。', 'TITLE');
+      return;
+    }
+    game = next;
+    play(true, carry.characterId, carry.powerLevel, carry);
+  }
+
+  async function prepareViolet(characterId) {
+    if (typeof createVioletGreenhouse !== 'function') {
+      await new Promise((resolve,reject) => {
+        const script = document.createElement('script');
+        script.src = './js/violet-greenhouse.js?v=20261217-2';
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.append(script);
+      });
+    }
+    const maxHp = HoneyBeeGame.PILOTS[characterId].maxHp;
+    const fileImages = location.protocol === 'file:' ? (await loadSkyDash()).images : null;
+    const source = debugRun ? {characterId, score:0, hp:maxHp-2, bombs:2, powerLevel:1} : game;
+    skyScreen = await mountViolet(skyRoot, {source,maxHp,audio,fileImages,
+      preview:debugRun, onExit:leaveSkyDash, onContinue:continueAfterViolet});
+    return true;
+  }
+
   async function prepareBonus(characterId) {
+    if (game.stage === 4 || (debugRun && violetPreview)) return prepareViolet(characterId);
     const { mountSkyDash } = await loadSkyDash();
     skyScreen = mountSkyDash(skyRoot, { characterId, audio, drawHoneyGem: render.drawHoneyGem, onExit: leaveSkyDash,
       onFinish: debugRun ? null : finishSkyDash,
+      source: debugRun ? {hp:HoneyBeeGame.PILOTS[characterId].maxHp-2,bombs:2} : game,
       playerHp: HoneyBeeGame.PILOTS[characterId].maxHp });
     return debugRun || skyScreen.prepare();
   }
@@ -668,6 +714,7 @@ async function mountHoneyBeeGirl() {
     audio.stopJingle();
     overlay.hidden = hud.hidden = canvas.hidden = backdrop.hidden = controls.hidden = true;
     screen = 'bonus';
+    if (skyScreen.violet) debugFps.hidden = true;
     skyRoot.hidden = false;
     nextCue.hidden = true;
     primary.hidden = false;
@@ -680,10 +727,14 @@ async function mountHoneyBeeGirl() {
     const owner = game;
     primary.disabled = true;
     try {
+      if (debugRun && violetPreview) {
+        showPanel('bonus-loading','VIOLET GREENHOUSE','NOW LOADING','');
+      }
       if (!await prepareBonus(characterId)) throw Error('Bonus unavailable');
       if (owner !== game) return closeSkyDash();
       revealBonus();
-    } catch {
+    } catch (error) {
+      console.warn('Bonus stage load failed', error);
       if (owner !== game) return closeSkyDash();
       if (!debugRun) {
         closeSkyDash();
@@ -747,7 +798,8 @@ async function mountHoneyBeeGirl() {
       if (screen !== 'stage-select' || stageRequest) return;
       button.focus();
       audio.play(['menu-confirm']);
-      bonusSelected = button.dataset.stage === 'bonus';
+      violetPreview = button.dataset.stage === 'violet';
+      bonusSelected = violetPreview || button.dataset.stage === 'bonus';
       if (bonusSelected) {
         stageSelect.hidden = true;
         start.click();
@@ -1051,7 +1103,7 @@ async function mountHoneyBeeGirl() {
         screen === 'play' ? playerSample.bridge : null, gemTestMode !== 0);
     }
     const wasPlaying = screen === 'play';
-    const pad = gamepad.poll(document.hasFocus());
+    const pad = gamepad.poll(document.hasFocus(), screen === 'bonus' && skyScreen?.violet);
     if (gamepadStatus.hidden === gamepad.connected) gamepadStatus.hidden = !gamepad.connected;
     if (screen === 'intermission') {
       advanceIntermission(Math.min(delta, .25));

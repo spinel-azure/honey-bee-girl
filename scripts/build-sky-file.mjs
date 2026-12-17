@@ -25,7 +25,7 @@ export function build() {
     'const scriptURL = document.currentScript.src;',
     'const localData = ' + JSON.stringify({images,project}) + ';',
     ...modules,
-    'window.HBGSkyFile = {mountSkyDash};',
+    'window.HBGSkyFile = {mountSkyDash, images: localData.images};',
     '})();',
     ''
   ].join('\n');

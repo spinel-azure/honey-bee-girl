@@ -31,7 +31,7 @@ function createHoneyBeeGamepad(getGamepads = () => navigator.getGamepads?.()) {
     return null;
   }
 
-  function poll(enabled = true) {
+  function poll(enabled = true, violet = false) {
     if (!enabled) {
       suspended = true;
       return idle;
@@ -61,6 +61,13 @@ function createHoneyBeeGamepad(getGamepads = () => navigator.getGamepads?.()) {
       secondary: pressed(SECONDARY),
       menuStep: dpadY || (Math.abs(stickY) >= .6 ? Math.sign(stickY) : 0),
     };
+    if (violet) {
+      // Violet 0.5 applies a per-axis dead zone, including diagonal inputs.
+      const axis = a => Math.sign(a) * Math.max(0, Math.min(1, (Math.abs(a)-.17)/.83));
+      state.dx = dpadX || axis(stickX);
+      state.dy = dpadY || axis(stickY);
+      state.sound = pressed(3);
+    }
     const last = previous;
     previous = state;
     if (suspended) {
@@ -69,6 +76,7 @@ function createHoneyBeeGamepad(getGamepads = () => navigator.getGamepads?.()) {
     }
     return {
       ...state,
+      ...(violet ? {sound:state.sound && !last.sound} : {}),
       action: state.action && !last.action,
       pause: state.pause && !last.pause,
       confirm: state.confirm && !last.confirm,

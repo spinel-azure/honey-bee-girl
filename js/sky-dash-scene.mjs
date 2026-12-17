@@ -1,6 +1,6 @@
 import { courses, createSkyDash } from './sky-dash.mjs?v=20261216-8';
 
-export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, playerHp, onFinish}) {
+export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, playerHp, source, onFinish}) {
   const canvas = root.querySelector('canvas');
   const panel = root.querySelector('#sky-panel');
   const title = root.querySelector('#sky-heading');
@@ -51,19 +51,20 @@ export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, pl
     phase='result';
     audio.finishBonusMusic();
     clearInput();
-    tally={...result,timestamp:Date.now()};
+    const reward = settleSkyRewards(source,playerHp,result);
+    tally={...result,...reward,timestamp:Date.now()};
     const pts=n=>n.toLocaleString('en-US');
-    const mockHp=Math.max(1,playerHp-2);
+    const mockHp=source.hp;
     const supplies='HP ×'+result.supplies.HP+'    BOMB ×'+result.supplies.BOMB;
-    const mock=onFinish ? '' : '\nDEBUG MOCK    HP '+mockHp+' → '+Math.min(playerHp,mockHp+result.supplies.HP)
-      +'    BOMB 2 → '+Math.min(3,2+result.supplies.BOMB);
+    const mock=onFinish ? '' : '\nDEBUG MOCK    HP '+mockHp+' → '+reward.hp
+      +'    BOMB 2 → '+reward.bombs;
     show(result.total>0 && result.gems===result.total ? 'PERFECT!' : 'TIME UP!',
-      result.gems+'/'+result.total+' GEMS   +'+pts(result.gemScore)+' PTS\n'+supplies+mock,
+      result.gems+'/'+result.total+' GEMS   +'+pts(result.gemScore)+' PTS\n'+supplies+mock+(reward.supplyBonus?'\nSUPPLY BONUS +'+pts(reward.supplyBonus)+' PTS':''),
       '');
     const label=document.createElement('strong');
     label.textContent='MAX CHAIN BONUS';
     const total=document.createElement('b');
-    total.textContent='BONUS STAGE   +'+pts(result.score)+' PTS';
+    total.textContent='BONUS STAGE   +'+pts(reward.score)+' PTS';
     details.append(label,result.maxChain+' × 5,000 = '+pts(result.chainBonus)+' PTS',total);
   }
 
