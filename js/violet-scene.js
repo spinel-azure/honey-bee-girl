@@ -22,7 +22,7 @@ function violetTransfer(source, maxHp, onContinue) {
   };
 }
 
-async function mountViolet(root, {source, maxHp, audio, fileImages, onExit, onContinue, preview}) {
+async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExit, onContinue, preview}) {
   const canvas = root.querySelector('canvas');
   const panel = root.querySelector('#sky-panel');
   const pauseButton = root.querySelector('#sky-pause');
@@ -39,13 +39,11 @@ async function mountViolet(root, {source, maxHp, audio, fileImages, onExit, onCo
   const on = (node, type, fn) => node.addEventListener(type, fn, {signal:abort.signal});
   const keys = new Set();
   let phase = 'ready', finger, usingPad = false, guard = 0;
-  const session = await createVioletGreenhouse(canvas, source.characterId, audio, fileImages, result => {
+  const session = await createVioletGreenhouse(canvas, source.characterId, audio, sky.images, result => {
     if (phase !== 'play') return;
     phase = 'result';
     clearInput();
     const carry = transfer.settle(result);
-    root.querySelector('#violet-points').textContent = 'SUPPLY +' + carry.supplyBonus.toLocaleString('en-US')
-      + '   TOTAL +' + (carry.score-source.score).toLocaleString('en-US');
     guard = .4;
     next.hidden = false;
     next.disabled = true;
@@ -54,7 +52,8 @@ async function mountViolet(root, {source, maxHp, audio, fileImages, onExit, onCo
       '    BOMB ' + carry.bombs + ' / 3';
     summary.hidden = false;
     root.focus();
-  });
+    return carry.supplyBonus;
+  }, {...sky, drawHoneyGem});
   function clearInput() {
     keys.clear();
     if (finger && canvas.hasPointerCapture(finger.id)) canvas.releasePointerCapture(finger.id);
@@ -64,6 +63,7 @@ async function mountViolet(root, {source, maxHp, audio, fileImages, onExit, onCo
     if (phase !== 'play' || !session.playing) return;
     phase = 'paused';
     clearInput();
+    audio.pauseMusic();
     session.silence();
     heading.textContent = 'PAUSE';
     details.textContent = 'VIOLET GREENHOUSE';
@@ -76,6 +76,10 @@ async function mountViolet(root, {source, maxHp, audio, fileImages, onExit, onCo
   }
   function resume() {
     if (phase !== 'paused' && phase !== 'ready') return;
+    if (phase==='ready') {
+      audio.resetGemPitch();
+      audio.startBonusMusic();
+    } else audio.resumeBonusMusic();
     phase = 'play';
     panel.hidden = true;
     pauseButton.hidden = false;
@@ -85,6 +89,7 @@ async function mountViolet(root, {source, maxHp, audio, fileImages, onExit, onCo
   function confirm() {
     if (phase !== 'result' || guard>0) return;
     phase = 'departure';
+    audio.pauseMusic();
     next.disabled = true;
     root.focus();
   }
@@ -93,7 +98,12 @@ async function mountViolet(root, {source, maxHp, audio, fileImages, onExit, onCo
   on(back,'click',() => { if (phase==='paused') onExit(); });
   on(next,'click',confirm);
   on(window,'blur',pause);
-  on(document,'visibilitychange',() => { if (document.hidden) pause(); });
+  on(document,'visibilitychange',() => {
+    if (document.hidden) {
+      if (phase==='play' && session.playing) pause();
+      else if (phase!=='ready' && phase!=='departure') audio.pauseMusic();
+    } else if (phase!=='paused' && phase!=='ready' && phase!=='departure') audio.resumeBonusMusic();
+  });
   on(root,'keydown',e=>{
     const k=e.code;
     if (k==='Tab') return;
@@ -140,7 +150,6 @@ async function mountViolet(root, {source, maxHp, audio, fileImages, onExit, onCo
   return {
     violet:true,
     launch(){
-      audio.pauseMusic();
       resume();
       session.draw();
       if (document.hidden) pause();
@@ -148,13 +157,13 @@ async function mountViolet(root, {source, maxHp, audio, fileImages, onExit, onCo
     frame(dt,pad,connected){
       if (dt<=0 || phase==='disposed') return;
       if (phase==='departure') {
-        departure = Math.min(5, departure+Math.min(.1,dt));
+        departure = Math.min(5.5, departure+Math.min(.1,dt));
         const fade = Math.min(1,departure/.5);
         summary.style.opacity = String(1-fade*fade*(3-2*fade));
         summary.hidden = departure>=.5;
         session.step(dt,0,0);
         session.draw(departure);
-        if (departure>=5-1e-7) transfer.confirm();
+        if (departure>=5.5-1e-7) transfer.confirm();
         return;
       }
       if (phase==='result') {
@@ -186,6 +195,7 @@ async function mountViolet(root, {source, maxHp, audio, fileImages, onExit, onCo
       transfer.cancel();
       abort.abort();
       clearInput();
+      audio.pauseMusic();
       session.dispose();
       panel.hidden=pauseButton.hidden=next.hidden=summary.hidden=true;
       summary.style.opacity='';

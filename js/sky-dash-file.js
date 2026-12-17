@@ -95,6 +95,15 @@ function createChainCounter(items) {
   },
  };
 }
+function drawSkySupply(g, atlas, o, t, reducedMotion) {
+  const frame = reducedMotion.matches ? 0 : Math.floor((t % 2.4) * 30);
+  const size = 80 * o.r;
+  g.save();
+  g.imageSmoothingEnabled = false;
+  g.drawImage(atlas, frame % 12 * 64, Math.floor(frame / 12) * 64, 64, 64,
+   Math.round(o.a - size / 2), Math.round(o.b - size / 2), size, size);
+  g.restore();
+}
 async function createSkyDash({canvas,course,characterId,audio,drawHoneyGem,onComplete}) {
  const total=course.items.filter(item=>!item.bee).length;
 const g=canvas.getContext('2d'),pi=Math.PI,S=Math.sin,C=Math.cos,R=Math.random,D=Math.hypot,ink='#29143f',gold='#ffdc44',white='#fff',pink='#ff3877'
@@ -161,13 +170,7 @@ function scaleBee(){return cam.on?1-(1-cam.zoom/100)*clamp((floorY-y)/618,0,1):1
 function dropIcon(o){
  const atlas = supplyArt[o.item];
  if (atlas) {
-  const frame = reducedMotion.matches ? 0 : Math.floor((t % 2.4) * 30);
-  const size = 80 * o.r;
-  g.save();
-  g.imageSmoothingEnabled = false;
-  g.drawImage(atlas, frame % 12 * 64, Math.floor(frame / 12) * 64, 64, 64,
-   Math.round(o.a - size / 2), Math.round(o.b - size / 2), size, size);
-  g.restore();
+  drawSkySupply(g, atlas, o, t, reducedMotion);
   return;
  }
  const r=o.r,hp=o.item==='HP'
@@ -796,5 +799,5 @@ function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, playerHp,
   };
 }
 
-window.HBGSkyFile = {mountSkyDash, images: localData.images};
+window.HBGSkyFile = {mountSkyDash, skyDashScore, createChainCounter, drawSkySupply, images: localData.images};
 })();

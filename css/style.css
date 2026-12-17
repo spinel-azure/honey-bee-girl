@@ -622,7 +622,6 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
   display:grid; align-content:center; justify-items:center; gap:4cqw;
   font:3.5cqw "THS VRAM",monospace; color:#fff6db; white-space:pre;
 }
-#violet-points { color:#ffdc81; font-size:3.1cqw; }
 #violet-next {width:76%;min-height:13cqw;background:#ffdc44;color:#29143f;font-size:4.5cqw;}
 #violet-next:disabled {opacity:.66;}
 .stage-list [data-stage="violet"] {background:#392055;border-color:#a483d1;color:#aaffef;}

@@ -1,6 +1,6 @@
 // HBG_SkyDash_2nd_05: keep course, collisions, greenhouse and night rendering together.
 // The host supplies time and input. No standalone RAF, storage, or DOM listeners.
-async function createVioletGreenhouse(c, characterId, audio, fileImages, onResult) {
+async function createVioletGreenhouse(c, characterId, audio, fileImages, onResult, sky) {
   'use strict';
   const shared = './assets/bonus/sky-dash/';
   const violet = './assets/bonus/violet/';
@@ -33,14 +33,17 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
     return layer;
   }
 
-  const [back,runner,beeImage,mountain,fortress,foliage] = await Promise.all([
+  const [back,runner,beeImage,mountain,fortress,foliage,hpHoney,bombHoney] = await Promise.all([
     load(shared+pilot+'-flight.png'),load(shared+pilot+'-run.png'),
     load(fileImages?.['bumble.webp'] ?? shared+'bumble.webp',true),
     load(fileImages?.['ridge.webp'] ?? shared+'ridge.webp'),
     load(violet+'fortress.png'),
     Promise.all(Array.from({length:8},(_,i)=>load(violet+'plant-'+i+'.avif'))),
+    load(shared+'hp_honey_rotation_64.png'),
+    load(shared+'bomb_honey_rotation_64.png'),
     document.fonts?.load('24px "THS VRAM"')
   ]);
+  const supplyArt = {HP:hpHoney, BOMB:bombHoney};
   const ridge=makeRidge(mountain);
   let luna;
   prepareNight();
@@ -135,12 +138,7 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
   function scaleBee(){return cam.on?1-(1-cam.zoom/100)*clamp((floorY-y)/618,0,1):1}
 
   function dropIcon(o){
-    const r=o.r,hp=o.item==='HP'
-    local(o.a,o.b,r,0,()=>{
-      dot(0,0,40,ink);dot(0,0,35,hp?'#ee3971':'#6052cc');dot(0,0,29,ink)
-      if(hp){box(-6,-20,12,40,'#79ffd4');box(-20,-6,40,12,'#79ffd4')}
-      else txt('B',0,12,27,gold)
-    })
+    sky.drawSkySupply(g,supplyArt[o.item],o,t,reducedMotion);
   }
 
   function delivery(){
@@ -195,7 +193,7 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
     })
   }
   let tilt=0,old=480
-  let mode='play',x=270,y=812,t=0,clock=0,items=[],got=0,chain=0,longest=0,stars=[];
+  let mode='play',x=270,y=812,t=0,clock=0,items=[],got=0,chain,tally,stars=[];
   let intro=5,phase=-1,axisX=0,axisY=0,ended=-1,exitH=480,reported=false;
   const clamp=(a,l,h)=>Math.min(h,Math.max(l,a)),pad=n=>String(n).padStart(5,'0')
   const pickupRadius=105,early=.19,late=.26
@@ -238,7 +236,7 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
 
 
   function start(){silence();intro=5;phase=-1;liftCam=0;stock={HP:0,BOMB:0};trail=[[270,floorY]];
-    mode='play';t=got=chain=longest=tilt=stride=0;grounded=false;dust=[];stars=[];x=old=270;y=floorY;approach(0)
+    mode='play';t=got=tilt=stride=0;grounded=false;dust=[];stars=[];x=old=270;y=floorY;approach(0)
     items=Array.from({length:60},(_,i)=>{
       let a=(i%10)/9,k=i/10|0
       let [u,v]=[
@@ -253,16 +251,19 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
     })
     ;[5.3,15.3,25.3].forEach((at,i)=>items.push({at,id:60+i,u:270,v:i===1?416:812,dir:i===1?-1:1,item:i===1?'BOMB':'HP',speed:1,bee:true}))
     items.sort((a,b)=>a.at-b.at)
+    chain=sky.createChainCounter(items);
   }
 
   function end(){
+    chain.settle(true);
+    tally={...sky.skyDashScore(got,chain.longest),supplies:{...stock}};
     mode='end';ended=clock;exitH=cam.ground+(cam.sky-cam.ground)*liftCam;
   }
 
   function report(){
     reported=true;
     if(got===60)clip('cheer',.82);
-    onResult({gems:got,score:got*500,maxChain:longest,supplies:{...stock}});
+    tally.supplyBonus=onResult(tally) ?? 0;
   }
 
   function update(dt){if(dt<=0)return;
@@ -277,9 +278,19 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
       let d=o.at-t
       if(d>early)continue
       if(crosses(o,dt)){
-        o.done=true;if(o.bee)stock[o.item]++;else{got++;longest=Math.max(longest,++chain)}beep(720+Math.min(chain,12)*65,.105,.065)
+        o.done=true;
+        if(o.bee){
+          stock[o.item]++;
+          beep(720+Math.min(chain.current,12)*65,.105,.065);
+        } else {
+          got++;
+          o.collected=true;
+          if(!mute) audio.play(['gem-pickup']);
+        }
         for(let i=0;i<12;i++)stars.push({u:o.u,v:o.v,a:i*pi/6,b:95+R()*140,life:.41})
-      }else if(d< -late){o.done=true;if(!o.bee)chain=0}}
+      }else if(d< -late) o.done=true;
+    }
+    chain.settle();
     trail=[[x,y]]
     stars=stars.filter(f=>(f.life-=dt)>0)
     if(t>=30-1e-7){t=30;end()}
@@ -445,10 +456,11 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
 
   function hex(u,v,r,k){g.beginPath();for(let j=0;j<6;j++)g.lineTo(u+r*C(j*pi/3),v+r*S(j*pi/3));g.closePath();g.fillStyle=k;g.fill()}
 
-  function gem(u,v,r,a){
-    local(u,v,r/32,0,()=>{g.scale(.69+.31*Math.abs(C(a)),1);hex(0,0,35,'#672459');hex(0,0,31,'#ff940f');hex(0,-3,28,'#fff484');hex(0,-1,22,'#e06406');hex(0,0,18,'#ffbe0e')
-      for(let j=0;j<6;j++){g.rotate(pi/3);g.beginPath();g.moveTo(0,0);g.lineTo(18,0);g.lineTo(9,15.6);g.fillStyle=['#ffe96b','#ffb10e','#fff8b0','#ffed58','#ffb30e','#ff8c09'][j];g.fill()}
-      dot(-12,-11,3,white,11);dot(-12,-11,10,white,3)})
+  function gem(u,v,r,phase=0){
+    g.save();
+    g.imageSmoothingEnabled=false;
+    sky.drawHoneyGem(g,u,v,2*r,t,phase);
+    g.restore();
   }
 
   function race(list){
@@ -456,19 +468,19 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
     if(first){
       g.save();g.strokeStyle='#fffce8ab';g.lineWidth=4;g.setLineDash([5,9]);g.beginPath()
       for(let o of list)g.lineTo(o.a,o.b);g.stroke();g.restore()
-      for(let o of list.reverse())o.bee?dropIcon(o):gem(o.a,o.b,34*o.r,t*5+o.id)
+      for(let o of list.reverse())o.bee?dropIcon(o):gem(o.a,o.b,34*o.r,(o.id*.173)%1)
     }
     delivery();honey()
     if(first){
       let {u,v}=first
       g.lineWidth=4;g.strokeStyle='#502557';g.beginPath();g.arc(u,v,44,0,2*pi);g.stroke()
       g.strokeStyle='#fffbe0';g.beginPath();g.arc(u,v,41,-pi/2,pi*2*clamp(1-(first.at-t-early)/.9,0,1)-pi/2);g.stroke()
-      if(first.at-t<=early)first.bee?dropIcon(first):gem(u,v,24,t*6)
+      if(!first.bee && first.at-t<=early)gem(u,v,24,(first.id*.173)%1)
     }
     for(let f of stars){let r=(.41-f.life)*f.b;dot(f.u+r*C(f.a),f.v+r*S(f.a),f.life*14,gold)}
-    if(chain>1)txt(chain+' CHAIN',270,147,24,gold)
+    if(chain.current>0)txt(chain.current+' CHAIN',270,147,24,gold)
     countdown()
-    box(0,0,540,94,'#211539ed');gem(37,44,23,t*4);txt(got+'/60',111,54,27)
+    box(0,0,540,94,'#211539ed');gem(37,44,23);txt(got+'/60',111,54,27)
     txt(pad(got*500),267,57,37,gold);txt(Math.max(0,30-t).toFixed(1),402,55,31,t>25?pink:white)
     box(493,30,6,22,white);box(505,30,6,22,white);box(0,87,540*(1-t/30),7,gold)
     box(0,908,540,52,'#211539ed');txt(grounded?'DASH':'FLY',58,942,21,gold);txt('HP '+stock.HP+'   BOMB '+stock.BOMB,267,941,16);txt(!volume()?'OFF':'SE',494,942,19)
@@ -528,7 +540,12 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
 
   // Time is relative to the player's confirmation, not the end of the race.
   // The same path is sampled backwards for the trail, even at low frame rates.
-  const turns = [[.5,0],[1.46,-99],[2.78,73],[3.76,-26],[4.28,0]];
+  const sister = characterId===1;
+  const turns = sister
+    ? [[.5,0],[1.28,82],[2.43,-62],[3.29,33],[3.94,-12],[4.36,0]]
+    : [[.5,0],[1.5,-108],[2.8,82],[3.85,-28],[4.36,0]];
+  const trailColor = sister ? '#FF69B4' : '#FFD447';
+  const highlight = sister ? '#FFD1EA' : '#FFF2A6';
   function castlePose(a, seconds) {
     const zoom = reducedMotion.matches ? 0 : easeOutSky((seconds-.5)/3.8);
     const width = (145+63*(1-Math.exp(-a*.55))) * (1+.18*zoom);
@@ -544,19 +561,20 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
         if (seconds<from || seconds>to) continue;
         const p=(seconds-from)/(to-from);
         offset=left+(right-left)*easeOutSky(p);
-        bank=.002*(right-left)*6*p*(1-p)/(to-from);
+        bank=(sister ? .00245 : .0019)*(right-left)*6*p*(1-p)/(to-from);
         break;
       }
     }
-    const progress=easeOutSky((seconds-.5)/3.78);
+    const p=clamp((seconds-.5)/3.86,0,1);
+    const progress=easeOutSky(sister ? p+.05*S(2*pi*p) : p);
     const hover=467+5*S(a*5);
     const gate=castlePose(a,seconds).gate;
-    const scale=.15*(1-.61*progress)*(1-easeOutSky((seconds-4)/.28));
+    const scale=.15*(1-.61*progress)*(1-easeOutSky((seconds-4)/.43));
     return {u:270+offset,v:hover+(gate-hover)*progress,scale,bank};
   }
 
   function flyToGate(a, seconds, gate) {
-    const glow=easeOutSky((seconds-3.35)/.87)*(1-easeOutSky((seconds-4.28)/.33));
+    const glow=easeOutSky((seconds-3.35)/.87)*(1-easeOutSky((seconds-4.37)/.13));
     if (glow>0) {
       g.save();
       g.globalCompositeOperation='lighter';
@@ -565,7 +583,8 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
       bloom(270,gate,19,'#fff6b7');
       g.restore();
     }
-    if (seconds>=4.61) return;
+    if (seconds>=4.5) return;
+    // No particles are retained between frames or sessions.
     if (!reducedMotion.matches) {
       g.save();
       const last=Math.floor(seconds*32);
@@ -579,23 +598,27 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
         const spark=(1-age/.6)*(.58+.42*S(i*7+age*16));
         const r=1+2.2*size*spark;
         g.globalAlpha=(1-age/.6)*(1-easeOutSky((seconds-4.22)/.25));
-        dot(u,v,r+1,'#ed8128aa');
-        dot(u,v,r,'#ffdf56');
+        dot(u,v,r+1,sister?'#b92378aa':'#ed8128aa');
+        dot(u,v,r,trailColor);
         if(i%4===0) {
-          box(u-.7,v-r*2,1.4,r*4,'#fff8c8');
-          box(u-r*1.6,v-.7,r*3.2,1.4,'#fff8c8');
+          box(u-.7,v-r*2,1.4,r*4,highlight);
+          box(u-r*1.6,v-.7,r*3.2,1.4,highlight);
         }
       }
       g.restore();
     }
     const {u,v,scale,bank}=flightPose(a,seconds);
-    if (scale>0) local(u,v,scale,bank,()=>{
-      // Keep the golden pilot legible against the gold stonework until entry.
+    if (scale>0) local(u,v,scale,Math.abs(bank)<.025 ? 0 : bank,()=>{
+      // Reuse the precomputed wing silhouette at the gate, avoiding a live blur.
+      const frame=6+Math.floor(clock*25)%8;
       if (seconds>2) {
-        g.shadowColor='#261036';
-        g.shadowBlur=3;
+        g.save();
+        g.imageSmoothingEnabled=false;
+        g.globalAlpha=.7*easeOutSky((seconds-2)/.3);
+        g.drawImage(silhouettes[frame],-272,-263,544,544);
+        g.restore();
       }
-      stamp(g,6+Math.floor(clock*25)%8);
+      stamp(g,frame);
     });
   }
 
@@ -624,7 +647,9 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
     box(0,621,540,339,'#191537')
     for(let i=0;i<36;i++){
       let p=3/(i+2-(a*7)%1),q=3/(i+3-(a*7)%1)
-      for(let j=-26;j<26;j++)if((j+i+Math.floor(a*7))&1)poly('#322454',270+j*142*p,621+340*p,270+(j+1)*142*p,621+340*p,270+(j+1)*142*q,621+340*q,270+j*142*q,621+340*q)
+      // The far edge is narrower, so it bounds all visible tiles in this row.
+      const edge=Math.min(26,Math.ceil(271/(142*q)));
+      for(let j=-edge;j<edge;j++)if((j+i+Math.floor(a*7))&1)poly('#322454',270+j*142*p,621+340*p,270+(j+1)*142*p,621+340*p,270+(j+1)*142*q,621+340*q,270+j*142*q,621+340*q)
     }
     let mist=g.createLinearGradient(0,621,0,793);mist.addColorStop(0,'#585285');mist.addColorStop(1,'#37255800');box(0,621,540,172,mist)
     if (departure>0) flyToGate(a,departure,gate);
@@ -675,14 +700,20 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
     else night(a,departure);
     if(!reported)return;
     if(departure>=.5){
-      if (departure>4.62) box(0,0,540,960,'rgba(0,0,0,'+easeOutSky((departure-4.62)/.38)+')');
+      if (departure>5) box(0,0,540,960,'rgba(0,0,0,'+easeOutSky((departure-5)/.5)+')');
       return;
     }
     g.save();
     g.globalAlpha=1-easeOutSky(departure/.5);
-    box(0,518,540,222,'#161135da')
-    txt(got===60?'PERFECT!':'TIME UP!',270,104,64,gold)
-    txt(got+' GEMS   ×   500',270,591,32);txt('+'+got*500,270,672,76,gold);txt('CHAIN '+longest+' / HP '+stock.HP+' / BOMB '+stock.BOMB,270,720,22)
+    const pts=n=>n.toLocaleString('en-US');
+    box(0,518,540,222,'#161135da');
+    txt(got===60?'PERFECT!':'TIME UP!',270,104,64,gold);
+    txt(got+'/60 GEMS   +'+pts(tally.gemScore)+' PTS',270,548,22);
+    txt('HP ×'+stock.HP+'    BOMB ×'+stock.BOMB,270,578,22);
+    if(tally.supplyBonus) txt('SUPPLY BONUS +'+pts(tally.supplyBonus)+' PTS',270,608,22);
+    txt('MAX CHAIN BONUS',270,650,24,gold);
+    txt(tally.maxChain+' × 5,000 = '+pts(tally.chainBonus)+' PTS',270,681,22);
+    txt('BONUS STAGE +'+pts(tally.score+tally.supplyBonus)+' PTS',270,723,22,white);
     g.restore();
   }
   // Warm up the gradient and castle rendering on the still hidden game canvas.
@@ -690,6 +721,18 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
     garden([]);
     bloom(270,615,210,white);
     night(2.24);
+    night(6.2,3.88);
+    // Exercise the rotated and scaled sprites at both bends, including the tiny
+    // final frames and the additive gate light, while this canvas is hidden.
+    for (let i=0;i<=48;i++) {
+      const d=2+i*.05;
+      clock=d;
+      flyToGate(4+d,d,castlePose(4+d,d).gate);
+    }
+    clock=0;
+    night(6.2,turns[turns.length-2][0]);
+    gem(37,44,23);
+    for(const item of ['HP','BOMB']) dropIcon({a:270,b:400,r:1,item});
     approach(0);
     draw();
     // A snapshot alone can be deferred until the first visible frame.

@@ -650,11 +650,11 @@ async function mountHoneyBeeGirl() {
   }
 
   async function loadSkyDash() {
-    if (location.protocol !== 'file:') return import('./sky-dash-scene.mjs?v=20261217-2');
+    if (location.protocol !== 'file:') return import('./sky-dash-scene.mjs?v=20261217-4');
     if (!window.HBGSkyFile) {
       await new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = './js/sky-dash-file.js?v=20261217-2';
+        script.src = './js/sky-dash-file.js?v=20261217-4';
         script.onload = resolve;
         script.onerror = reject;
         document.head.append(script);
@@ -686,16 +686,16 @@ async function mountHoneyBeeGirl() {
     if (typeof createVioletGreenhouse !== 'function') {
       await new Promise((resolve,reject) => {
         const script = document.createElement('script');
-        script.src = './js/violet-greenhouse.js?v=20261217-3';
+        script.src = './js/violet-greenhouse.js?v=20261217-4';
         script.onload = resolve;
         script.onerror = reject;
         document.head.append(script);
       });
     }
     const maxHp = HoneyBeeGame.PILOTS[characterId].maxHp;
-    const fileImages = location.protocol === 'file:' ? (await loadSkyDash()).images : null;
+    const sky = location.protocol === 'file:' ? await loadSkyDash() : await import('./sky-dash.mjs?v=20261217-4');
     const source = debugRun ? {characterId, score:0, hp:maxHp-2, bombs:2, powerLevel:1} : game;
-    skyScreen = await mountViolet(skyRoot, {source,maxHp,audio,fileImages,
+    skyScreen = await mountViolet(skyRoot, {source,maxHp,audio,sky,drawHoneyGem:render.drawHoneyGem,
       preview:debugRun, onExit:leaveSkyDash, onContinue:continueAfterViolet});
     return true;
   }
