@@ -67,6 +67,7 @@ const HoneyBeeGame = (() => {
   const POWER_HONEY_DROPS = [
     [[5, 160], [14, 270]],
     [[6, 380], [17, 160]],
+    [[6, 160], [21, 380]],
   ];
   const DELIVERY_ENTRY = .5, DELIVERY_DESCENT = .8, DELIVERY_CROSSING = 2.5;
   const DELIVERY_INSET = 92, DELIVERY_EXIT = 52;
@@ -94,6 +95,13 @@ const HoneyBeeGame = (() => {
     { hp: 600, radius: 54, size: 180, speed: 80, points: 10000 },
   ];
 
+  const SILKWOOD_ENEMIES = [
+    { hp: 7, radius: 23, size: 80, speed: 153, points: 140 },
+    { hp: 26, radius: 34, size: 98, points: 500 },
+    { hp: 580, radius: 73, size: 212, points: 6000 },
+    { hp: 700, radius: 54, size: 198, speed: 139, points: 12000 },
+  ];
+
   const STREAM_ENEMIES = [
     { hp: 6, radius: 22, size: 64, speed: 112, points: 120 },
     { hp: 22, radius: 31, size: 90, speed: 71, points: 460 },
@@ -114,10 +122,10 @@ const HoneyBeeGame = (() => {
 
   class Game {
     constructor({ stage = 1, measureQueenDrop = false, bridgeEnabled = true, powerEnabled = false } = {}) {
-      this.stage = stage === 2 ? 2 : 1;
+      this.stage = stage === 2 || stage === 3 ? stage : 1;
       this.powerEnabled = powerEnabled;
       this.bridgeEnabled = this.stage === 2 && bridgeEnabled;
-      this.enemyTypes = this.stage === 2 ? STREAM_ENEMIES : ENEMIES;
+      this.enemyTypes = this.stage === 3 ? SILKWOOD_ENEMIES : this.stage === 2 ? STREAM_ENEMIES : ENEMIES;
       this.bossClearDelayMs = measureQueenDrop ? BOSS_CLEAR_DELAY_MS : 0;
       this.reset();
     }
@@ -295,6 +303,7 @@ const HoneyBeeGame = (() => {
     }
 
     shootEnemy(enemy) {
+      if (this.stage === 3) return this.shootSilkwoodEnemy(enemy);
       if (this.stage === 2) return this.shootStreamEnemy(enemy);
       const { x, y } = enemy;
       const aim = Math.atan2(this.player.y - y, this.player.x - x);
@@ -526,11 +535,130 @@ const HoneyBeeGame = (() => {
       }
     }
 
+    updateSilkwood(dt) {
+      // Four more waves after the guardian. Leave time for the last moths to exit.
+      if (this.nextBoss === HORNET_QUEEN) {
+        this.waveTimer -= dt;
+        if (this.waveTimer > 0 || this.wave >= 17) return;
+        this.waveTimer += 2;
+        const group = this.wave++ - 13;
+        if (group === 1) {
+          for (const x of [104, 270, 436]) this.spawn(1, x, -64, x / 220);
+        } else {
+          for (let i = 0; i < 5; i++) {
+            const delay = group === 3 ? Math.abs(2 - i) : (group ? 4 - i : i);
+            this.spawn(0, 78 + 96 * i, -45 - delay * 37, group + i * .64);
+          }
+        }
+        return;
+      }
+      this.waveTimer -= dt;
+      if (this.waveTimer > 0 || this.wave >= 13) return;
+      this.waveTimer += 2.6;
+      const wave = this.wave++;
+      const mirror = x => wave % 2 ? WIDTH - x : x;
+      if ([2, 5, 8, 10].includes(wave)) {
+        const lanes = wave === 8 ? [94, 270, 446] : [145, 395];
+        lanes.forEach((lane, i) => this.spawn(1, mirror(lane), -58 - i * 70, i * 1.3));
+      } else {
+        // Alternate a diagonal procession, a V and two flanking pairs.
+        const shape = wave % 4;
+        for (let i = 0; i < 5; i++) {
+          if (shape === 3 && i === 2) continue;
+          const delay = shape === 1 ? Math.abs(i - 2) : shape === 3 ? i % 2 : i;
+          this.spawn(0, mirror(78 + i * 96), -38 - delay * 48, wave + i * .57);
+        }
+      }
+    }
+
+    moveSilkwoodEnemy(enemy, dt) {
+      const { kind, age, base, phase } = enemy;
+      if (kind === HORNET_QUEEN) {
+        const t = Math.max(0, age - 2.5);
+        enemy.x = WIDTH / 2 + 136 * Math.sin(t * .98);
+        enemy.y = Math.min(238, -110 + age * this.enemyTypes[kind].speed) + 44 * Math.sin(t * 1.96);
+      } else if (kind === 0) {
+        enemy.x = base + 54 * Math.sin(age * 1.95 + phase);
+        enemy.y += this.enemyTypes[kind].speed * dt;
+      } else if (kind === 1) {
+        // Hang from a thread for two volleys, then drop through the field.
+        const stop = 172 + phase * 45;
+        enemy.x = base + 42 * Math.sin(age * 1.6 + phase);
+        enemy.y = age < 4.8 ? Math.min(stop, enemy.y + dt * 156) : enemy.y + dt * 184;
+      } else {
+        const t = Math.max(0, age - 2.5);
+        enemy.x = WIDTH / 2 + 135 * Math.sin(t * .93);
+        enemy.y = Math.min(284, -116 + age * 160) + 28 * Math.sin(t * 1.86);
+      }
+    }
+
+    shootWeaver(enemy) {
+      const { x, y } = enemy;
+      const hard = isBossEnraged(enemy);
+      const turn = enemy.turn++ % 14;
+      this.sounds.add('boss-shot');
+      if (turn < 6) {
+        // Each spoke bends in the opposite direction to its neighbours.
+        for (let i = 0; i < 12; i++) {
+          const side = i % 2 ? -1 : 1;
+          const angle = i * TAU / 12 + .11 * turn * side;
+          this.enemyBullet(x, y, angle, hard ? 178 : 149, 6, side > 0 ? '#fa96ec' : '#a4eaff');
+        }
+        enemy.fire += turn === 5 ? 1.1 : hard ? .23 : .3;
+      } else {
+        // Weave crossing fans from the two spools, with a pause before the next web.
+        for (const side of [-1, 1]) {
+          const origin = x + side * 40;
+          const angle = Math.atan2(this.player.y - y, this.player.x - origin);
+          const sweep = side * (.49 - (turn - 6) * .14);
+          for (let i = -1; i <= 1; i++) {
+            this.enemyBullet(origin, y + 10, angle + sweep + i * .38, hard ? 208 : 179, 5,
+              side > 0 ? '#ffd460' : '#ff84ab');
+          }
+        }
+        enemy.fire += turn === 13 ? 1.38 : hard ? .18 : .23;
+      }
+    }
+
+    shootSilkwoodEnemy(enemy) {
+      if (enemy.kind === HORNET_QUEEN) return this.shootWeaver(enemy);
+      const { kind, x, y } = enemy;
+      const aim = Math.atan2(this.player.y - y, this.player.x - x);
+      if (kind === 0) {
+        // One drifting shot per moth. Aimed fire belongs to the spiders.
+        this.enemyBullet(x, y + 12, Math.PI / 2 + .36 * Math.sin(enemy.phase), 172, 6, '#ff89d1');
+        enemy.fire += 5;
+      } else if (kind === 1) {
+        for (let i = -1; i <= 1; i++) this.enemyBullet(x, y + 24, aim + i * .24, 185, 6, '#8defff');
+        enemy.fire += 1.9;
+      } else {
+        this.sounds.add('boss-shot');
+        const hard = isBossEnraged(enemy);
+        const turn = enemy.turn++ % 8;
+        if (turn < 5) {
+          // Rotating spokes with open lanes between each group.
+          for (let i = 0; i < 12; i++) {
+            this.enemyBullet(x, y + 20, i * TAU / 12 + turn * .12, hard ? 177 : 153, 6,
+              i % 2 ? '#ffc451' : '#f395ff');
+          }
+          enemy.fire += turn === 4 ? .96 : hard ? .29 : .38;
+        } else {
+          for (const side of [-1, 1]) {
+            const claw = x + side * 59;
+            const angle = Math.atan2(this.player.y - y - 56, this.player.x - claw);
+            for (let i = -1; i <= 1; i++) this.enemyBullet(claw, y + 56, angle + i * .26, hard ? 218 : 189, 6, '#9bf6ff');
+          }
+          enemy.fire += turn === 7 ? 1.32 : hard ? .54 : .68;
+        }
+      }
+    }
+
     updateStage(dt) {
-      if (this.elapsed >= (this.stage === 2 ? 42 : 33)) {
+      const midbossAt = this.stage === 3 ? 40 : this.stage === 2 ? 42 : 33;
+      if (this.elapsed >= midbossAt) {
         if (this.boss || this.nextBoss === null) return;
         this.bossDelay -= dt;
-        if (this.bossDelay <= 0) {
+        if (this.bossDelay <= 0 || (this.stage === 3 && this.bossDelay < 1e-9)) {
           this.boss = this.spawn(this.nextBoss, 270, -110);
           if (isStageBoss(this.nextBoss)) this.bossChanceTicks = 0;
           this.nextBoss = this.nextBoss === FLOWER_GUARD ? HORNET_QUEEN : null;
@@ -540,6 +668,7 @@ const HoneyBeeGame = (() => {
           return;
         }
       }
+      if (this.stage === 3) return this.updateSilkwood(dt);
       this.waveTimer -= dt;
       if (this.waveTimer > 0) return;
       this.waveTimer += this.stage === 2 ? 2.45 : 2.7;
@@ -573,7 +702,9 @@ const HoneyBeeGame = (() => {
       for (const enemy of this.enemies) {
         enemy.age += dt;
         const speed = this.enemyTypes[enemy.kind].speed;
-        if (this.stage === 2 && enemy.kind === HORNET_QUEEN) {
+        if (this.stage === 3) {
+          this.moveSilkwoodEnemy(enemy, dt);
+        } else if (this.stage === 2 && enemy.kind === HORNET_QUEEN) {
           const approach = Math.max(0, enemy.age - 2.7);
           enemy.y = Math.min(192, -110 + enemy.age * speed) + 42 * Math.sin(approach * 2.1);
           enemy.x = 270 + 155 * Math.sin(approach * 1.37);
@@ -594,7 +725,7 @@ const HoneyBeeGame = (() => {
           enemy.x = clamp(enemy.base + Math.sin(enemy.age * 1.8 + enemy.phase) * 48, 30, 510);
           enemy.y += speed * dt;
         }
-        if (enemy.y > ENEMY_FIRE_Y) {
+        if (enemy.y > ENEMY_FIRE_Y && (this.stage !== 3 || enemy.y < 665)) {
           enemy.fire -= dt;
           if (enemy.fire <= 0) this.shootEnemy(enemy);
         }
@@ -813,7 +944,7 @@ const HoneyBeeGame = (() => {
       this.warning = Math.max(0, this.warning - dt);
       this.burst = Math.max(0, this.burst - dt);
       this.flash = Math.max(0, this.flash - dt);
-      if (this.stage === 2) this.environmentTime += dt;
+      if (this.stage === 2 || this.stage === 3) this.environmentTime += dt;
       if (this.victory) {
         if (this.defeatedAce) {
           const time = this.aceRetreatTime += dt;
@@ -893,7 +1024,7 @@ const HoneyBeeGame = (() => {
   return {
     HONEY_CHANCE, honeyChanceScore, TICKS_PER_SECOND, isStageBoss,
     Game, PILOTS, WIDTH, HEIGHT, TOP, BOTTOM, TILE_HEIGHT, PLAYER_SIZE, PLAYER_RADIUS, START_LIFE, BULLET_LIMIT, POWER_HONEY_SIZE, POWER_NOTICE_SECONDS,
-    FLOWER_GUARD, HORNET_QUEEN, BOSS_BLAST_DURATION, BOSS_EVENT_PROTECTION_SECONDS, STREAM_TILE_HEIGHT, STREAM_PATTERN_HEIGHT, STREAM_BRIDGE_ORIGINS, DIVE_WINDOW, QUEEN_TURN_FRAME_SECONDS, VESPA_PROFILE_SECONDS, QUEEN_RETREAT_START, isBossEnraged,
+    SILKWOOD_ENEMIES, FLOWER_GUARD, HORNET_QUEEN, BOSS_BLAST_DURATION, BOSS_EVENT_PROTECTION_SECONDS, STREAM_TILE_HEIGHT, STREAM_PATTERN_HEIGHT, STREAM_BRIDGE_ORIGINS, DIVE_WINDOW, QUEEN_TURN_FRAME_SECONDS, VESPA_PROFILE_SECONDS, QUEEN_RETREAT_START, isBossEnraged,
   };
 })();
 

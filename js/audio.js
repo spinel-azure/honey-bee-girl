@@ -127,7 +127,7 @@ function createHoneyBeeAudio() {
   }));
 
   const alarm = effects.get('boss-warning');
-  const roadTrack = stage => stage === 2 ? streamTrack : stageTrack;
+  const roadTrack = stage => stage === 3 ? './assets/bgm/silkwood_forest.mp3' : stage === 2 ? streamTrack : stageTrack;
   function switchBattleTrack(track) {
     if (music.getAttribute("src") !== track) music.src = track;
     setMusicLevel();
@@ -219,6 +219,27 @@ function createHoneyBeeAudio() {
         oscillator.start(time);
         oscillator.stop(time + step);
       }
+    },
+    // Short noise transient for the silk breaking. Respect the SE setting on file: too.
+    silkSnap() {
+      if (!settings.se.enabled || !settings.se.level || !window.AudioContext) return;
+      try {
+        const output = context || (fileHiveContext ??= new AudioContext());
+        if (output.state !== 'running') output.resume().catch(() => {});
+        const length = Math.round(output.sampleRate * .105);
+        const buffer = output.createBuffer(1, length, output.sampleRate);
+        const data = buffer.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < length; i++) {
+          const sample = Math.random() - .5;
+          data[i] = (sample - last) * Math.exp(-i * 8 / length) * settings.se.level / 12;
+          last = sample;
+        }
+        const source = output.createBufferSource();
+        source.buffer = buffer;
+        source.connect(output.destination);
+        source.start();
+      } catch { /* Silent when audio is unavailable. */ }
     },
     settings,
     startSelection() {

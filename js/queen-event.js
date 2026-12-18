@@ -1,31 +1,51 @@
-function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = false, ace = false) {
+function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = false, ace = false, weaver = false) {
   const ctx = canvas.getContext('2d');
   const warningEnd = defeated ? 0 : 2.19;
   const portraitAt = warningEnd + .42;
   const bandAt = portraitAt + 1.03;
   const nameAt = bandAt + .38;
-  const lines = ace ? (defeated ? ['くぅ～！キミ、なかなかやるね！', '次はボクが勝つからね！']
+  const silkPages = defeated ? [
+    ['なっ……！', 'わ、わたくしの大事な糸が……！'],
+    ['ゆ、許せませんわ……！', '次は覚悟しておきなさいなっ！'],
+  ] : [
+    ['あら……可愛らしい子。', 'でも、ごめんなさいね。', 'ここは通せませんの。'],
+    ['この糸で、ぐるぐる巻きにして', '差し上げますわ……！', 'うふふっ……!'],
+  ];
+  const lines = weaver ? silkPages.flat() : ace ? (defeated ? ['くぅ～！キミ、なかなかやるね！', '次はボクが勝つからね！']
     : ['やあ！女王サマに言われてね。', '悪いケド、ここから先は行かせないよ！'])
     : defeated ? ['うぅ～っ！ 覚えてらっしゃい！', 'この借りは必ず返しますわッ！']
       : ['おーっほっほっほ！', '偉大なるお母様の名にかけて、', '叩き潰して差し上げますわ！'];
   const text = lines.join('');
-  const laughBeats = ace || defeated ? [] : [.15, .20, .10, .16, .11, .16, .11, .23, .38];
+  const laughBeats = weaver || ace || defeated ? [] : [.15, .20, .10, .16, .11, .16, .11, .23, .38];
   let next = nameAt + .2;
+  const pageBreak = silkPages[0].join('').length;
   const letters = Array.from(text, (char, i) => {
+    if (weaver && i === pageBreak) next += 1.75;
     const time = next;
     next += laughBeats[i] ?? (char === '！' ? .24 : char === '、' ? .16 : .072);
     return time;
   });
-  const end = letters[letters.length - 1] + 3;
+  const finalLetter = letters[letters.length - 1];
+  const end = finalLetter + 3;
+  const snapAt = portraitAt + 1.12;
   let fallback, loading, brush, motion;
   function load() {
     if (loading) return loading;
     const image = new Image();
-    image.src = './assets/images/avif/' + (ace ? 'ace_blink_0' + (defeated ? 2 : 1)
-      : defeated ? 'vespa_defeated' : 'vespa_intro') + '.avif';
+    image.src = './assets/images/avif/' + (weaver ? 'weaver_blink_0' + (defeated ? 2 : 1) : ace ? 'ace_blink_0' + (defeated ? 2 : 1)
+      : defeated ? 'vespa_defeated' : 'vespa_intro') + '.avif' + (weaver && defeated ? '?v=20261218-2' : '');
     loading = image.decode().then(async () => {
       fallback = image;
-      if (ace) return true;
+      if (weaver) {
+        let entrance = null;
+        if (defeated) {
+          entrance = new Image();
+          entrance.src = './assets/images/avif/weaver_blink_01.avif';
+          await entrance.decode();
+        }
+        motion = createWeaverMotion(image, entrance);
+      }
+      if (ace || weaver) return true;
       const frame = document.createElement('canvas');
       frame.width = 540;
       frame.height = 960;
@@ -46,7 +66,7 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
     });
     return loading;
   }
-  if (!ace) load();
+  if (!ace && !weaver) load();
 
   function drawCell(index, x, y, w, h) {
     const sx = fallback.naturalWidth / 1620, sy = fallback.naturalHeight / 960;
@@ -100,6 +120,48 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
     ctx.drawImage(fallback, x + left, top, width, middle - top, left * scaleX, top * scaleY, width * scaleX, (middle - top) * scaleY + shift);
     ctx.drawImage(fallback, x + left, middle, width, bottom - middle, left * scaleX, middle * scaleY + shift, width * scaleX, (bottom - middle) * scaleY - shift);
   }
+  function drawWeaver(time) {
+    if (!fallback) return;
+    const t = time - portraitAt;
+    const pull = time - finalLetter - .35;
+    const pose = defeated || pull < 0 ? 0 : pull < .16 ? 1 : 2;
+    // The three eye poses also move the hand. Mask the eyes so blinking never pulls the thread.
+    let eye = 0;
+    // Finish the previous blink well before the tug, then hold the gaze.
+    if (!reduceMotion.matches && (defeated || pull < -.65 || pull > .95)) {
+      for (const start of [1.35, 3.85, 4.13, 6.6, finalLetter - portraitAt + 1.55]) {
+        const d = t - start;
+        if (d >= 0 && d < .21) eye = d < .055 || d >= .155 ? 1 : 2;
+      }
+    }
+    if (defeated) motion(ctx, eye, t, time - snapAt, reduceMotion.matches);
+    else motion(ctx, pose, eye, t, reduceMotion.matches);
+    if (!defeated && pull > .16 && pull < .68) {
+      const f = (pull - .16) / .52;
+      ctx.save();
+      ctx.shadowColor = '#faacff';
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = '#fff';
+      ctx.globalAlpha *= Math.sin(f * Math.PI);
+      ctx.beginPath();
+      ctx.arc(130 + 316*f, 395 - 75*f - 116*f*f, 4, 0, Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    }
+    if (!defeated) return;
+    const d = time - snapAt;
+    if (d < 0 || d > .4 || reduceMotion.matches) return;
+    ctx.save();
+    ctx.globalAlpha *= 1 - ease(d/.4);
+    ctx.fillStyle = '#fff8ca';
+    ctx.shadowBlur = 8;
+    ctx.shadowColor = '#ff96fa';
+    for (let i=0; i<14; i++) {
+      const r = 4 + d * (105 + i%3*90);
+      ctx.fillRect(293 + r*Math.cos(i*2.4), 288 + r*Math.sin(i*2.4), 4, 4);
+    }
+    ctx.restore();
+  }
   function ease(value) {
     const t = Math.min(1, Math.max(0, value));
     return t*t*(3-2*t);
@@ -108,7 +170,7 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
     canvas.hidden = false;
     const dialogue = time >= warningEnd;
     hud.hidden = controls.hidden = field.hidden = dialogue;
-    if (ace) backdrop.hidden = !dialogue;
+    if (ace || weaver) backdrop.hidden = !dialogue;
     ctx.clearRect(0,0,540,960);
     if (!dialogue) {
       ctx.save();
@@ -140,7 +202,8 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
     ctx.globalAlpha = ease((time-portraitAt-.10)/.85);
     let count = 0;
     while (count < letters.length && letters[count] <= time) count++;
-    if (ace) drawAce(time - portraitAt);
+    if (weaver) drawWeaver(time);
+    else if (ace) drawAce(time - portraitAt);
     else drawVespa(time, count);
     ctx.restore();
     if (time < bandAt) return;
@@ -150,18 +213,21 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
     if (time < nameAt) return;
     ctx.fillStyle = '#fff';
     ctx.font = '28px DotGothic16';
-    ctx.fillText(ace ? 'ドラゴンフライエース' : 'ヴェスパ・クラリス',24,top+59);
+    ctx.fillText(weaver ? 'シルク・ウィーバー' : ace ? 'ドラゴンフライエース' : 'ヴェスパ・クラリス',24,top+59);
     ctx.font = '27px DotGothic16';
-    for (let row = 0; row < lines.length && count > 0; row++) {
-      ctx.fillText(lines[row].slice(0, count), 24, top + (lines.length === 3 ? 100 + row * 38 : 119 + row * 47), 492);
-      count -= lines[row].length;
+    const second = weaver && count > pageBreak;
+    const page = weaver ? silkPages[Number(second)] : lines;
+    if (second) count -= pageBreak;
+    for (let row = 0; row < page.length && count > 0; row++) {
+      ctx.fillText(page[row].slice(0, count), 24, top + (page.length === 3 ? 100 + row * 38 : 119 + row * 47), 492);
+      count -= page[row].length;
     }
   }
   return {
-    end, warningEnd, draw, load,
+    end, warningEnd, draw, load, snapAt: weaver && defeated ? snapAt : null,
     close() {
       canvas.hidden = true;
-      if (ace) backdrop.hidden = true;
+      if (ace || weaver) backdrop.hidden = true;
       backdrop.style.filter = '';
       hud.hidden = controls.hidden = field.hidden = false;
     },

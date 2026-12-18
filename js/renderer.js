@@ -153,6 +153,45 @@ const HoneyBeeRenderer = (() => {
       return { blink, hit };
     }
 
+    let silkwood, silkwoodLoad;
+    function loadSilkwood() {
+      if (!silkwoodLoad) {
+        const names = ['silkwood_bg', 'mist_moth', 'thread_spider', 'arachne_guardian',
+          'silk_weaver_motion_01', 'silk_weaver_motion_02'];
+        silkwoodLoad = Promise.all([...names.map(name => loadImage(art + name + '.avif')), loadBossFaces('weaver')])
+          .then(([map, moth, spider, guard, battle, escape, faces]) => {
+          const specs = HoneyBeeGame.SILKWOOD_ENEMIES;
+          silkwood = createSilkwoodLandscape(map, [moth, spider, guard], specs.map(spec => spec.size));
+          const size = specs[HORNET_QUEEN].size;
+          function sequence(sheet) {
+            const width = sheet.width / 6;
+            const target = Math.round(size * width / sheet.height);
+            return Array.from({length: 6}, (_, i) => {
+              const frame = document.createElement('canvas');
+              frame.width = frame.height = size;
+              const brush = frame.getContext('2d');
+              brush.imageSmoothingQuality = 'high';
+              brush.drawImage(sheet, i * width, 0, width, sheet.height,
+                Math.round((size - target) / 2), 0, target, size);
+              return frame;
+            });
+          }
+          silkwood.weaver = sequence(battle);
+          silkwood.escape = sequence(escape);
+          silkwood.faces = faces;
+          for (const image of [...silkwood.frames.flat(), ...silkwood.weaver, ...silkwood.escape]) {
+            shadowMask(image, enemyShadowMasks, '#1b1028');
+          }
+          return true;
+        }).catch(error => {
+          silkwoodLoad = null;
+          console.warn('Silkwood load failed', error);
+          return false;
+        });
+      }
+      return silkwoodLoad;
+    }
+
     function loadStageTwo() {
       stageTwoLoad ??= Promise.all([
         loadImage(art + 'stage2_forest_stream_loop.webp'),
@@ -318,7 +357,9 @@ const HoneyBeeRenderer = (() => {
       return stream.retreatFrames[frame];
     }
 
-    function enemyImage(enemy, stream) {
+    function enemyImage(enemy, stream, stage) {
+      if (stage === 3) return enemy.kind === HORNET_QUEEN
+        ? silkwood.weaver[Math.floor(enemy.age * 10) % 6] : silkwood.frame(enemy.kind, enemy.age, enemy.phase);
       if (!stream) return enemy.kind === HORNET_QUEEN ? queenImage(enemy) : enemies[enemy.kind];
       return enemy.kind === HORNET_QUEEN
         ? stream.aceFrames[Math.floor(enemy.age * 15) % 6]
@@ -607,13 +648,21 @@ const HoneyBeeRenderer = (() => {
       ctx.restore();
     }
 
+    function retreatImage(game) {
+      if (game.stage !== 3) return queenImage(game.defeatedQueen, game.escapeTime);
+      const t = game.escapeTime || 0;
+      if (t < .08) return silkwood.escape[0];
+      if (t < .21) return silkwood.escape[1];
+      return silkwood.escape[2 + Math.floor((t - .21) * 10) % 4];
+    }
+
     function drawEnemyShadows(game, stream) {
       prepareEnemyShadows(stream);
-      for (const enemy of game.enemies) drawEnemyShadow(enemy, enemyImage(enemy, stream));
+      for (const enemy of game.enemies) drawEnemyShadow(enemy, enemyImage(enemy, stream, game.stage));
       if (game.defeatedQueen) {
         const time = game.escapeTime;
         const opacity = Math.max(0, 1 - Math.max(0, time - QUEEN_RETREAT_START) / .55);
-        drawEnemyShadow(game.defeatedQueen, queenImage(game.defeatedQueen, time), opacity);
+        drawEnemyShadow(game.defeatedQueen, retreatImage(game), opacity);
       }
       if (stream && game.defeatedAce) {
         const time = game.aceRetreatTime || 0;
@@ -624,8 +673,8 @@ const HoneyBeeRenderer = (() => {
 
     function drawEnemies(game, stream) {
       for (const enemy of game.enemies) {
-        const image = enemyImage(enemy, stream);
-        if (!stream && enemy.kind === HORNET_QUEEN) drawQueen(enemy, null, image);
+        const image = enemyImage(enemy, stream, game.stage);
+        if (game.stage === 1 && enemy.kind === HORNET_QUEEN) drawQueen(enemy, null, image);
         else sprite(image, enemy.x, enemy.y, enemy.size);
         if (enemy.kind === 1) {
           ctx.fillStyle = '#36243f';
@@ -640,7 +689,8 @@ const HoneyBeeRenderer = (() => {
       drawBlink(animationTime, game.characterId);
       ctx.clearRect(0, 0, WIDTH, HEIGHT);
       const stream = game.stage === 2 && stageTwo;
-      if (stream) stream.draw(ctx, game.scroll, game.environmentTime);
+      if (game.stage === 3) silkwood.draw(ctx, game);
+      else if (stream) stream.draw(ctx, game.scroll, game.environmentTime);
       else renderBackground(game.scroll);
       const courier = game.powerCourier();
       const { player } = game;
@@ -663,7 +713,11 @@ const HoneyBeeRenderer = (() => {
         bridge.drawBack(ctx, bridgeY, bridgePose.frame);
         if (playerSample) bridgeDrawMs = performance.now() - before;
       } else drawPickups(game, debugRun);
-      if (game.defeatedQueen) drawQueen(game.defeatedQueen, game.escapeTime);
+      if (game.defeatedQueen) {
+        const enemy = game.defeatedQueen;
+        if (game.stage === 3) sprite(retreatImage(game), enemy.x, enemy.y, enemy.size);
+        else drawQueen(enemy, game.escapeTime);
+      }
       if (stream && game.defeatedAce) {
         const time = game.aceRetreatTime || 0;
         sprite(aceRetreatImage(stream, time), game.defeatedAce.x, game.defeatedAce.y, 190);
@@ -771,8 +825,8 @@ const HoneyBeeRenderer = (() => {
       if (game.bossProtection > 0) announcement(game.bossProtection > 1 + 1e-9 ? 'READY!' : 'GO!', HEIGHT / 2, '#d7f4ff');
       if (introText) {
         if (debugRun) announcement('DEBUG MODE', HEIGHT / 2 - 127, '#ffcf56', 22);
-        announcement(stream ? 'STAGE02' : 'STAGE01', HEIGHT / 2 - 94, '#ffdf8b', 22);
-        announcement(stream ? 'FOREST STREAM' : 'FLOWER GARDEN', HEIGHT / 2 - 57, '#fff4d0', 29);
+        announcement(game.stage === 3 ? 'STAGE03' : stream ? 'STAGE02' : 'STAGE01', HEIGHT / 2 - 94, '#ffdf8b', 22);
+        announcement(game.stage === 3 ? 'SILKWOOD FOREST' : stream ? 'FOREST STREAM' : 'FLOWER GARDEN', HEIGHT / 2 - 57, '#fff4d0', 29);
         announcement(introText, HEIGHT / 2, '#fff0a5');
       }
     }
@@ -818,8 +872,8 @@ const HoneyBeeRenderer = (() => {
     function portrait(kind, age, stage = 1, hitAge = null) {
       const stream = stage === 2 && stageTwo;
       const image = kind === HORNET_QUEEN
-        ? bossPortraitFrame(stream ? stream.ace : vespa, age, hitAge)
-        : stream ? stream.streamEnemies[2] : enemies[2];
+        ? bossPortraitFrame(stage === 3 ? silkwood.faces : stream ? stream.ace : vespa, age, hitAge)
+        : stage === 3 ? silkwood.frame(kind, age) : stream ? stream.streamEnemies[2] : enemies[2];
       if (image === lastPortrait) return;
       lastPortrait = image;
       portraitContext.clearRect(0, 0, bossPortrait.width, bossPortrait.height);
@@ -834,7 +888,10 @@ const HoneyBeeRenderer = (() => {
     function renderStreamSnapshot(target, game) {
       stageTwo?.draw(target.getContext("2d"), game.scroll, game.environmentTime);
     }
-    return { battle, title, portrait, drawHoneyGem, loadPowerHoney, flightDemo, renderStreamSnapshot, sisterAvailable: !!sisterFlight, loadSkyPilots, skyFlights, flightCacheBytes, loadStageTwo, hasStreamBridge: () => !!stageTwo?.bridge };
+    function renderSilkwoodSnapshot(target, game) {
+      silkwood.draw(target.getContext('2d'), game);
+    }
+    return { battle, title, portrait, renderSilkwoodSnapshot, drawHoneyGem, loadPowerHoney, flightDemo, renderStreamSnapshot, sisterAvailable: !!sisterFlight, loadSkyPilots, skyFlights, flightCacheBytes, loadSilkwood, loadStageTwo, hasStreamBridge: () => !!stageTwo?.bridge };
   }
 
   return { createRenderer };

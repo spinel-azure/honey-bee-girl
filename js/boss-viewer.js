@@ -1,5 +1,5 @@
 // Share the battle scenes, but keep the preview clock and completion state separate.
-function createBossViewer({ scenes, prepare, clear, exit }) {
+function createBossViewer({ scenes, prepare, clear, exit, snap }) {
   const root = document.getElementById('boss-viewer');
   const library = root.querySelector('#boss-library');
   const player = root.querySelector('#event-player');
@@ -52,7 +52,7 @@ function createBossViewer({ scenes, prepare, clear, exit }) {
     const target = scenes[index];
     const ready = await target.load();
     if (request !== token) return;
-    const staged = ready && await prepare(index >= 2, () => request === token);
+    const staged = ready && await prepare(1 + Math.floor(index / 2), () => request === token);
     if (request !== token) return;
     request = null;
     if (!staged) {
@@ -81,7 +81,7 @@ function createBossViewer({ scenes, prepare, clear, exit }) {
     const i = buttons.indexOf(document.activeElement);
     let next = i + (x || y);
     if (!scene && y) next = i + y * 2;
-    if (!scene && x && (i === 4 || (i % 2 === 0 ? x < 0 : x > 0))) return;
+    if (!scene && x && (i === choices.length || (i % 2 === 0 ? x < 0 : x > 0))) return;
     buttons[Math.min(buttons.length - 1, Math.max(0, next))].focus();
   }
   root.addEventListener('keydown', e => {
@@ -101,7 +101,10 @@ function createBossViewer({ scenes, prepare, clear, exit }) {
       if (pad.secondary) return back();
       if (pad.confirm && root.contains(document.activeElement)) document.activeElement.click();
       else if (stepX || pad.menuStep) move(stepX, pad.menuStep);
-      if (scene && !paused && dt) draw(time + dt);
+      if (scene && !paused && dt) {
+        if (scene.snapAt != null && time < scene.snapAt && time + dt >= scene.snapAt) snap();
+        draw(time + dt);
+      }
     },
   };
 }

@@ -47,6 +47,8 @@ async function mountHoneyBeeGirl() {
   const aceLayers = [eventLayers[0], aceBackdrop, hud, controls, canvas];
   const aceEntrance = createQueenEvent(...aceLayers, false, true);
   const aceDefeat = createQueenEvent(...aceLayers, true, true);
+  const weaverEntrance = createQueenEvent(...aceLayers, false, false, true);
+  const weaverDefeat = createQueenEvent(...aceLayers, true, false, true);
   let queenEvent = queenEntrance;
   let queenEventTime = null;
   let queenEventReplay = false;
@@ -179,7 +181,7 @@ async function mountHoneyBeeGirl() {
       title.hidden = overlay.hidden = hiveTrigger.hidden = true;
       stageSelect.hidden = false;
       stageStatus.textContent = '';
-      stageButtons[params.get('stage') === '2' ? 1 : 0].focus();
+      (stageButtons.find(button => button.dataset.stage === params.get('stage')) || stageButtons[0]).focus();
       debugFps.hidden = !fpsVisible;
     },
   });
@@ -269,7 +271,8 @@ async function mountHoneyBeeGirl() {
       bossHud.setAttribute('aria-hidden', String(!activeBoss));
       if (activeBoss) {
         const names = game.stage === 2 ? ['RIPPLE GUARD', 'DRAGONFLY ACE'] : ['FLOWER GUARD', 'VESPA CLARIS'];
-        bossName.textContent = 'BOSS:' + names[shownBoss === HORNET_QUEEN ? 1 : 0];
+        bossName.classList.toggle('silkwood', game.stage === 3);
+        bossName.textContent = 'BOSS:' + ((game.stage === 3 ? ['ARACHNE GUARDIAN', 'SILK WEAVER'] : names)[shownBoss === HORNET_QUEEN ? 1 : 0]);
       }
       else setHealth(bossHp, 0);
     }
@@ -372,7 +375,8 @@ async function mountHoneyBeeGirl() {
     last = performance.now();
     title.hidden = overlay.hidden = true;
     canvas.hidden = hud.hidden = controls.hidden = false;
-    backdrop.hidden = game.stage === 2;
+    backdrop.hidden = game.stage !== 1;
+    canvas.setAttribute('aria-label', ['花畑', '渓流', '絹糸の森'][game.stage - 1] + 'の戦闘フィールド');
     if (queenEventTime === null) paint(false);
     else queenEvent.draw(queenEventTime);
     if (retry) bossHud.getAnimations().forEach(animation => animation.finish());
@@ -380,13 +384,15 @@ async function mountHoneyBeeGirl() {
 
   // Vespa replaces the Queen's dialogue but shares her combat type.
   function bossSceneId() {
-    return game.stage === 1 ? 'vespa' : HORNET_QUEEN;
+    return game.stage === 3 ? 'weaver' : game.stage === 1 ? 'vespa' : HORNET_QUEEN;
   }
 
   function startBossEvent(defeated) {
-    queenEvent = game.stage === 2 ? (defeated ? aceDefeat : aceEntrance) : (defeated ? queenDefeat : queenEntrance);
+    queenEvent = game.stage === 3 ? (defeated ? weaverDefeat : weaverEntrance)
+      : game.stage === 2 ? (defeated ? aceDefeat : aceEntrance) : (defeated ? queenDefeat : queenEntrance);
     queenEvent.load();
     if (game.stage === 2) render.renderStreamSnapshot(aceBackdrop, game);
+    if (game.stage === 3) render.renderSilkwoodSnapshot(aceBackdrop, game);
     queenEventReplay = eventScenes.shouldPlay(game.stage, bossSceneId(), defeated ? 'after' : 'before');
     game.warning = 0;
     game.sounds.delete('boss-warning');
@@ -402,7 +408,7 @@ async function mountHoneyBeeGirl() {
 
   function finishBossEvent({ skipped }) {
     if (queenEventTime === null) return;
-    const defeated = queenEvent === queenDefeat || queenEvent === aceDefeat;
+    const defeated = queenEvent === queenDefeat || queenEvent === aceDefeat || queenEvent === weaverDefeat;
     queenEvent.close();
     queenEventTime = null;
     accumulator = 0;
@@ -454,7 +460,7 @@ async function mountHoneyBeeGirl() {
       defeatScene.reset();
       defeatScene.draw(0);
       byId('overlay-heading').textContent = 'GAME OVER';
-      byId('defeat-pilot').textContent = game.pilot.name + ' / ' + HbgScoreCode.stageLabel(game.stage)
+      byId('defeat-pilot').textContent = game.pilot.name + ' / ' + (game.stage === 3 ? 'STAGE 3' : HbgScoreCode.stageLabel(game.stage))
         + '\nSCORE ' + padded(game.score);
       shareRun.hidden = debugRun;
       resultArt.hidden = controls.hidden = true;
@@ -501,7 +507,7 @@ async function mountHoneyBeeGirl() {
     const bonus = clear ? 'HP × ' + game.hp + '   +' + game.clearBonus.life.toLocaleString('en-US')
       + '\nBOMB × ' + game.bombs + '   +' + game.clearBonus.bomb.toLocaleString('en-US') + '\n\n' : '';
     const chance = clear && game.bossChanceText ? game.bossChanceText + '\n' : '';
-    let message = (game.stage === 2 ? 'STAGE02 / FOREST STREAM\n' : '') + game.pilot.name + '\n' + chance + bonus + 'SCORE  ' + padded(game.score);
+    let message = (game.stage === 3 ? 'STAGE03 / SILKWOOD FOREST\n' : game.stage === 2 ? 'STAGE02 / FOREST STREAM\n' : '') + game.pilot.name + '\n' + chance + bonus + 'SCORE  ' + padded(game.score);
     if (!debugRun) {
       showPanel('intermission', 'STAGE CLEAR!', message, '');
       nextCue.textContent = game.stage === 1 ? 'NEXT  /  STAGE 2' : game.stage === 4 ? 'NEXT  /  BONUS 2nd' : 'NEXT  /  BONUS STAGE';
@@ -750,9 +756,13 @@ async function mountHoneyBeeGirl() {
 
   const bossEventButton = byId('boss-event');
   const viewer = createBossViewer({
-    scenes: [queenEntrance, queenDefeat, aceEntrance, aceDefeat],
-    async prepare(stream, active) {
-      if (stream) {
+    snap: audio.silkSnap,
+    scenes: [queenEntrance, queenDefeat, aceEntrance, aceDefeat, weaverEntrance, weaverDefeat],
+    async prepare(stage, active) {
+      if (stage === 3) {
+        if (!await render.loadSilkwood() || !active()) return false;
+        render.renderSilkwoodSnapshot(aceBackdrop, { environmentTime: 60, enemies: [] });
+      } else if (stage === 2) {
         if (!await render.loadStageTwo() || !active()) return false;
         render.renderStreamSnapshot(aceBackdrop, { scroll: 0, environmentTime: 0 });
       } else backdrop.hidden = false;
@@ -806,13 +816,15 @@ async function mountHoneyBeeGirl() {
         return;
       }
       const stage = Number(button.dataset.stage);
-      if (stage === 2) {
+      if (stage === 2 || stage === 3) {
         const request = stageRequest = Symbol();
         stageStatus.textContent = 'NOW LOADING';
-        const ready = await render.loadStageTwo();
+        const ready = stage === 3
+          ? (await Promise.all([render.loadSilkwood(), weaverEntrance.load(), weaverDefeat.load()])).every(Boolean)
+          : await render.loadStageTwo();
         if (stageRequest !== request) return;
         stageRequest = null;
-        stageStatus.textContent = ready ? '' : 'ステージ2を読み込めませんでした。';
+        stageStatus.textContent = ready ? '' : 'ステージ' + stage + 'を読み込めませんでした。';
         if (!ready) return;
       }
       if (stage === 2) { aceEntrance.load(); aceDefeat.load(); }
@@ -1153,8 +1165,10 @@ async function mountHoneyBeeGirl() {
         if (queenEventTime !== null) queenEvent.draw(queenEventTime);
       }
     } else if (screen === 'queen-event' && !document.hidden) {
+      const previousTime = queenEventTime;
       queenEventTime += Math.min(delta, .1);
-      if (queenEvent === queenEntrance || queenEvent === aceEntrance) audio.advanceQueenIntro(queenEventTime);
+      if (queenEvent === weaverDefeat && previousTime < queenEvent.snapAt && queenEventTime >= queenEvent.snapAt) audio.silkSnap();
+      if (queenEvent === queenEntrance || queenEvent === aceEntrance || queenEvent === weaverEntrance) audio.advanceQueenIntro(queenEventTime);
       const end = queenEventReplay ? queenEvent.end : queenEvent.warningEnd;
       if (queenEventTime >= end) {
         finishBossEvent({ skipped: !queenEventReplay });
