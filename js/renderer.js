@@ -225,6 +225,45 @@ const HoneyBeeRenderer = (() => {
       });
       return stageTwoLoad;
     }
+    let hive, hiveLoad;
+    function loadHive() {
+      if (hiveLoad) return hiveLoad;
+      const files = ['hall','room','seat','body','wings', ...Array.from({length:12}, (_, i) => 'queen-' + i)];
+      hiveLoad = Promise.all([
+        loadStageTwo(), loadSilkwood(), loadImage(art + 'hornet_queen_02.avif'),
+        loadImage(art + 'hornet_face_01.avif'), loadImage('./assets/stage05/hornet_guard.png'), ...files.map(name => loadImage('./assets/stage05/' + name + '.png'))
+      ]).then(([aceReady, weaverReady, queen, face, guard, ...images]) => {
+        if (!aceReady || !weaverReady) throw new Error('Missing rematch assets');
+        const royal = Array.from({length:6}, (_, i) =>
+          rasterize(queen, [i*362,45,362,650],180,180,[43,6,94,168]));
+        const faces = gridFrames(face,512);
+        hive = {
+          draw: createHiveLandscape(ctx, images),
+          guards: [0,1,2].map(pose => {
+            const frame = document.createElement('canvas');
+            const size = frame.width = frame.height = HIVE_ROUTE.guard.size;
+            const brush = frame.getContext('2d');
+            brush.imageSmoothingQuality = 'high';
+            const w = guard.width / 3;
+            for (const i of [0,1,2].filter(i => i !== pose).concat(pose)) {
+              brush.globalAlpha = i === pose ? 1 : i === 1 ? .24 : pose === 1 ? .15 : .055;
+              brush.drawImage(guard,i*w,0,w,w,0,Math.round(size*.07),size,size);
+            }
+            return frame;
+          }),
+          frames: [queenFrames,stageTwo.aceFrames,silkwood.weaver,royal],
+          queen: { blink:[faces[0]], hit:faces.slice(1,4) },
+          trueQueen: { blink:[rasterize(images[3],[434,45,386,386],512,512)] }
+        };
+        for (const frame of [...hive.guards,...hive.frames.flat()]) shadowMask(frame, enemyShadowMasks, '#190e2a');
+        return true;
+      }).catch(error => {
+        console.warn('Stage 5 assets could not load', error);
+        hiveLoad = null;
+        return false;
+      });
+      return hiveLoad;
+    }
     function vespaFrames(sheet) {
       const w = sheet.width / 3, h = sheet.height / 2;
       return Array.from({length: 6}, (_, i) => rasterize(sheet,
@@ -357,7 +396,14 @@ const HoneyBeeRenderer = (() => {
       return stream.retreatFrames[frame];
     }
 
-    function enemyImage(enemy, stream, stage) {
+    function enemyImage(enemy, stream, stage, slot) {
+      if (enemy.guard) {
+        const beat = Math.cos(enemy.age * 20 * Math.PI + enemy.phase + Math.PI / 6);
+        return hive.guards[beat > .43 ? 0 : beat < -.43 ? 2 : 1];
+      }
+      if (stage === 5 && enemy.kind === HORNET_QUEEN) {
+        return hive.frames[slot][Math.floor(enemy.age * [16,15,10,38][slot]) % 6];
+      }
       if (stage === 3) return enemy.kind === HORNET_QUEEN
         ? silkwood.weaver[Math.floor(enemy.age * 10) % 6] : silkwood.frame(enemy.kind, enemy.age, enemy.phase);
       if (!stream) return enemy.kind === HORNET_QUEEN ? queenImage(enemy) : enemies[enemy.kind];
@@ -657,8 +703,9 @@ const HoneyBeeRenderer = (() => {
     }
 
     function drawEnemyShadows(game, stream) {
+      if (game.stage === 5 && game.slot === 4) return;
       prepareEnemyShadows(stream);
-      for (const enemy of game.enemies) drawEnemyShadow(enemy, enemyImage(enemy, stream, game.stage));
+      for (const enemy of game.enemies) drawEnemyShadow(enemy, enemyImage(enemy, stream, game.stage, game.slot));
       if (game.defeatedQueen) {
         const time = game.escapeTime;
         const opacity = Math.max(0, 1 - Math.max(0, time - QUEEN_RETREAT_START) / .55);
@@ -672,15 +719,28 @@ const HoneyBeeRenderer = (() => {
     }
 
     function drawEnemies(game, stream) {
+      if (game.stage === 5 && game.slot === 4) return;
       for (const enemy of game.enemies) {
-        const image = enemyImage(enemy, stream, game.stage);
+        const image = enemyImage(enemy, stream, game.stage, game.slot);
         if (game.stage === 1 && enemy.kind === HORNET_QUEEN) drawQueen(enemy, null, image);
         else sprite(image, enemy.x, enemy.y, enemy.size);
         if (enemy.kind === 1) {
+          const barY = enemy.y + (enemy.guard ? 36 : 49);
+          if (enemy.charge > 0) {
+            const glow = ctx.createRadialGradient(enemy.x,enemy.y,0,enemy.x,enemy.y,19);
+            glow.addColorStop(0,'white');
+            glow.addColorStop(.35,'#fd79ff');
+            glow.addColorStop(1,'#c335ff00');
+            ctx.save();
+            ctx.globalAlpha = enemy.charge;
+            ctx.fillStyle = glow;
+            ctx.fillRect(enemy.x-19,enemy.y-19,38,38);
+            ctx.restore();
+          }
           ctx.fillStyle = '#36243f';
-          ctx.fillRect(enemy.x - 22, enemy.y + 49, 44, 5);
+          ctx.fillRect(enemy.x - 22, barY, 44, 5);
           ctx.fillStyle = '#ffce58';
-          ctx.fillRect(enemy.x - 22, enemy.y + 49, 44 * enemy.hp / enemy.maxHp, 5);
+          ctx.fillRect(enemy.x - 22, barY, 44 * enemy.hp / enemy.maxHp, 5);
         }
       }
     }
@@ -689,14 +749,18 @@ const HoneyBeeRenderer = (() => {
       drawBlink(animationTime, game.characterId);
       ctx.clearRect(0, 0, WIDTH, HEIGHT);
       const stream = game.stage === 2 && stageTwo;
-      if (game.stage === 3) silkwood.draw(ctx, game);
+      if (game.stage === 5) hive.draw(game);
+      else if (game.stage === 3) silkwood.draw(ctx, game);
       else if (stream) stream.draw(ctx, game.scroll, game.environmentTime);
       else renderBackground(game.scroll);
+      if (game.stage === 5 && bumble) drawHiveRescues(ctx, game, bumble);
       const courier = game.powerCourier();
       const { player } = game;
       const playerVisible = Math.floor(player.invincible * 14) % 2 === 0;
       const flightImage = playerVisible && turnFrame < 0 ? playerImage(game, animationTime, skyPilot) : null;
-      const diveScale = 1 - .26 * game.diveAmount;
+      const diveScale = game.phase === 'won'
+        ? 1 - .52 * Math.sin(Math.PI * game.returnProgress) ** 2
+        : 1 - .26 * game.diveAmount;
       drawEnemyShadows(game, stream);
       drawPickupShadows(game);
       if (flightImage) drawProjectedShadow(flightImage, player.x, player.y, PLAYER_SIZE * diveScale, null, player.lean);
@@ -814,7 +878,7 @@ const HoneyBeeRenderer = (() => {
         announcement('WARNING!', 410, '#ffcf77', 44);
         ctx.globalAlpha = 1;
       }
-      if (game.victory && !game.outcome && game.bossChanceText) {
+      if (((game.victory && (game.phase !== 'won' || !game.returnProgress)) || game.phase === "burst" || (game.phase === "awakening" && game.age < 1.5)) && !game.outcome && game.bossChanceText) {
         announcement(game.bossChanceText, 390, '#ffdf8b', 22);
       }
       if (game.burst > 0) announcement('HONEY BURST!', game.warning > 0 ? 459 : 410, '#fff0a5');
@@ -825,8 +889,8 @@ const HoneyBeeRenderer = (() => {
       if (game.bossProtection > 0) announcement(game.bossProtection > 1 + 1e-9 ? 'READY!' : 'GO!', HEIGHT / 2, '#d7f4ff');
       if (introText) {
         if (debugRun) announcement('DEBUG MODE', HEIGHT / 2 - 127, '#ffcf56', 22);
-        announcement(game.stage === 3 ? 'STAGE03' : stream ? 'STAGE02' : 'STAGE01', HEIGHT / 2 - 94, '#ffdf8b', 22);
-        announcement(game.stage === 3 ? 'SILKWOOD FOREST' : stream ? 'FOREST STREAM' : 'FLOWER GARDEN', HEIGHT / 2 - 57, '#fff4d0', 29);
+        announcement(game.stage === 5 ? 'STAGE05' : game.stage === 3 ? 'STAGE03' : stream ? 'STAGE02' : 'STAGE01', HEIGHT / 2 - 94, '#ffdf8b', 22);
+        announcement(game.stage === 5 ? "QUEEN'S HIVE" : game.stage === 3 ? 'SILKWOOD FOREST' : stream ? 'FOREST STREAM' : 'FLOWER GARDEN', HEIGHT / 2 - 57, '#fff4d0', 29);
         announcement(introText, HEIGHT / 2, '#fff0a5');
       }
     }
@@ -869,10 +933,11 @@ const HoneyBeeRenderer = (() => {
     }
 
     let lastPortrait;
-    function portrait(kind, age, stage = 1, hitAge = null) {
+    function portrait(kind, age, stage = 1, hitAge = null, slot) {
+      if (stage === 5 && slot < 3) stage = slot + 1;
       const stream = stage === 2 && stageTwo;
       const image = kind === HORNET_QUEEN
-        ? bossPortraitFrame(stage === 3 ? silkwood.faces : stream ? stream.ace : vespa, age, hitAge)
+        ? bossPortraitFrame(stage === 5 ? (slot === 4 ? hive.trueQueen : hive.queen) : stage === 3 ? silkwood.faces : stream ? stream.ace : vespa, age, hitAge)
         : stage === 3 ? silkwood.frame(kind, age) : stream ? stream.streamEnemies[2] : enemies[2];
       if (image === lastPortrait) return;
       lastPortrait = image;
@@ -891,7 +956,7 @@ const HoneyBeeRenderer = (() => {
     function renderSilkwoodSnapshot(target, game) {
       silkwood.draw(target.getContext('2d'), game);
     }
-    return { battle, title, portrait, renderSilkwoodSnapshot, drawHoneyGem, loadPowerHoney, flightDemo, renderStreamSnapshot, sisterAvailable: !!sisterFlight, loadSkyPilots, skyFlights, flightCacheBytes, loadSilkwood, loadStageTwo, hasStreamBridge: () => !!stageTwo?.bridge };
+    return { battle, title, portrait, renderSilkwoodSnapshot, drawHoneyGem, loadPowerHoney, flightDemo, renderStreamSnapshot, sisterAvailable: !!sisterFlight, loadSkyPilots, skyFlights, flightCacheBytes, loadHive, loadSilkwood, loadStageTwo, hasStreamBridge: () => !!stageTwo?.bridge };
   }
 
   return { createRenderer };

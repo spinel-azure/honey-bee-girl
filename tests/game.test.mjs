@@ -277,14 +277,15 @@ test('Vespa crosses the middle of her figure eight and stage clear waits for her
   }
   queen.hp = 100;
   game.bomb();
-  assert.equal(game.score, 15200 + 200000);
+  assert.equal(game.score, 15200 + 30 * 500 + 200000);
   assert.equal(game.outcome, null);
   assert.ok(game.victory);
   assert.equal(game.bossBlasts.length, 0);
   game.beginQueenEscape();
   const finalTime = game.elapsed;
   tick(game, releaseTick);
-  const drops = game.gems.length; // Includes uncollected Flower Guard gems.
+  const drops = game.gems.length;
+  assert.equal(drops, 100);
   const beforeCollection = game.score;
   tick(game, 12);
   assert.ok(game.gems.filter(gem => gem.age < .35).every(gem => !gem.attracted));
@@ -340,4 +341,35 @@ test('hit protection expires, game over freezes updates, and retry resets the ru
   assert.equal(game.elapsed, finalTime);
   game.reset();
   assert.deepEqual(game, initial);
+});
+
+test('ordinary gem pickup radius and speed depend on the pilot', () => {
+  for (const [id, radius, speed] of [[0,160,780],[1,80,580]]) {
+    const g = new Game();
+    g.reset(id);
+    const {x,y} = g.player;
+    g.gems = [radius,radius+1].map(d => ({x:x+d,y,age:.24,vx:0,vy:0,attracted:false}));
+    g.advanceGems(STEP);
+    assert.equal(g.gems[0].attracted,true);
+    assert.equal(g.gems[1].attracted,false);
+    assert.ok(Math.abs(g.gems[0].x-(x+radius-speed*STEP)) < 1e-6);
+  }
+});
+
+test('both pilots collect all midboss and stage boss gems even outside normal range', () => {
+  for (const [kind,count] of [[FLOWER_GUARD,30],[HORNET_QUEEN,100]]) for (const id of [0,1]) {
+    const g = new Game();
+    g.reset(id);
+    g.player.x=490;
+    g.player.y=910;
+    g.dropGems({kind,x:270,y:300});
+    for(let n=0;n<48;n++)g.advanceGems(STEP);
+    assert.equal(g.gems.length,count);
+    assert.ok(g.gems.every(gem=>!gem.attracted));
+    const xs=g.gems.map(gem=>gem.x);
+    assert.ok(Math.max(...xs)-Math.min(...xs)>250);
+    for(let n=0;n<45;n++)g.advanceGems(STEP);
+    assert.equal(g.gems.length,0);
+    assert.equal(g.score,count*500);
+  }
 });

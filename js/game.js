@@ -29,7 +29,7 @@ const HoneyBeeGame = (() => {
     return Math.min(rules.maxPoints, Math.floor(remaining * rules.pointsPerSecond / TICKS_PER_SECOND));
   }
 
-  const QUEEN_SCATTER_SECONDS = .82;
+  const BOSS_SCATTER_SECONDS = .82;
   const BOSS_ENRAGE_THRESHOLD = .45;
   const QUEEN_TURN_FRAME_SECONDS = .07;
   const VESPA_PROFILE_SECONDS = .34;
@@ -41,8 +41,8 @@ const HoneyBeeGame = (() => {
   const PLAYER_RADIUS = 4;
   const START_LIFE = 10;
   const PILOTS = [
-    { name: 'HONEY', maxHp: START_LIFE, speed: 330, slowSpeed: 145, drag: 1, slowDrag: .44, interval: .115, slowInterval: .115, stats: [3,3,5,4] },
-    { name: 'SISTER', maxHp: 8, speed: 400, slowSpeed: 160, drag: 1.12, slowDrag: .44, interval: .105, slowInterval: .15, stats: [5,5,2,3] }
+    { name: 'HONEY', gemRadius: 160, gemSpeed: 780, maxHp: START_LIFE, speed: 330, slowSpeed: 145, drag: 1, slowDrag: .44, interval: .115, slowInterval: .115, stats: [3,3,5,4] },
+    { name: 'SISTER', gemRadius: 80, gemSpeed: 580, maxHp: 8, speed: 400, slowSpeed: 160, drag: 1.12, slowDrag: .44, interval: .105, slowInterval: .15, stats: [5,5,2,3] }
   ];
   const SHOT_PATTERNS = [
     {
@@ -134,7 +134,7 @@ const HoneyBeeGame = (() => {
       this.characterId = characterId;
       this.powerLevel = 1;
       this.powerHoneys = [];
-      this.powerDrops = this.bridgeEnabled ? [] : POWER_HONEY_DROPS[this.stage - 1].slice();
+      this.powerDrops = this.bridgeEnabled || this.stage === 5 ? [] : POWER_HONEY_DROPS[this.stage - 1].slice();
       this.nextPowerHoney = 0;
       this.powerNoticeUntil = 0;
       this.powerBonus = false;
@@ -701,6 +701,10 @@ const HoneyBeeGame = (() => {
     advanceEnemies(dt) {
       for (const enemy of this.enemies) {
         enemy.age += dt;
+        if (enemy.guard) {
+          this.advanceGuard(enemy, dt);
+          continue;
+        }
         const speed = this.enemyTypes[enemy.kind].speed;
         if (this.stage === 3) {
           this.moveSilkwoodEnemy(enemy, dt);
@@ -745,12 +749,12 @@ const HoneyBeeGame = (() => {
       }
     }
 
-    advanceLaser() {
+    advanceLaser(targets = this.enemies) {
       const { width, damage } = this.attackProfile(true);
       const origin = this.player.y - 38;
       let target = null;
       this.laserEnd = 0;
-      for (const enemy of this.enemies) {
+      for (const enemy of targets) {
         const dx = Math.max(0, Math.abs(this.player.x - enemy.x) - width / 2);
         if (enemy.hp <= 0 || dx > enemy.radius) continue;
         const half = Math.sqrt(enemy.radius ** 2 - dx ** 2);
@@ -763,11 +767,11 @@ const HoneyBeeGame = (() => {
       this.laserPulse = false;
     }
 
-    advanceShots(dt) {
+    advanceShots(dt, targets = this.enemies) {
       this.shots = this.shots.filter(shot => {
         shot.x += shot.vx * dt;
         shot.y += shot.vy * dt;
-        for (const enemy of this.enemies) {
+        for (const enemy of targets) {
           if (enemy.hp > 0 && overlaps(shot, enemy, enemy.radius)) {
             this.damageByShot(enemy, shot.damage ?? 1);
             return false;
@@ -775,13 +779,13 @@ const HoneyBeeGame = (() => {
         }
         return shot.y > TOP - 20 && shot.x > 0 && shot.x < WIDTH;
       });
-      if (this.laserActive) this.advanceLaser();
+      if (this.laserActive) this.advanceLaser(targets);
     }
 
     resolveKills() {
       this.enemies = this.enemies.filter(enemy => {
         if (enemy.hp > 0) return enemy.y < BOTTOM + 120;
-        this.score += this.enemyTypes[enemy.kind].points;
+        this.score += enemy.points ?? this.enemyTypes[enemy.kind].points;
         if (enemy.kind !== HORNET_QUEEN) this.dropGems(enemy);
         if (enemy.kind >= FLOWER_GUARD) this.defeatBoss(enemy);
         else {
@@ -795,11 +799,13 @@ const HoneyBeeGame = (() => {
 
     dropGems(enemy) {
       const count = [1, 3, 30, 100][enemy.kind];
+      // Midbosses and rematches pay out even while the stage continues.
+      const bossDrop = enemy.kind === FLOWER_GUARD || isStageBoss(enemy.kind);
       const rotation = random(0, TAU);
       for (let i = 0; i < count; i++) {
         const angle = rotation + i * TAU / count;
-        const speed = random(95, 290);
-        this.gems.push({ x: enemy.x, y: enemy.y, vx: Math.cos(angle) * speed,
+        const speed = bossDrop ? random(440, 970) : random(95, 290);
+        this.gems.push({ bossDrop, x: enemy.x, y: enemy.y, vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed, age: 0, rotationPhase: Math.random(), glintPhase: angle / TAU, attracted: false });
       }
     }
@@ -811,10 +817,15 @@ const HoneyBeeGame = (() => {
         gem.age += dt;
         const dx = this.player.x - gem.x, dy = this.player.y - gem.y;
         const distance = Math.hypot(dx, dy);
-        const inRange = this.victory ? gem.age >= QUEEN_SCATTER_SECONDS : gem.age >= .24 && distance < 105;
+        const autoCollect = gem.bossDrop || this.victory;
+        const inRange = autoCollect ? gem.age >= BOSS_SCATTER_SECONDS
+          : gem.age >= .24 && distance <= this.pilot.gemRadius;
         if (!this.gemHold && inRange) gem.attracted = true;
         if (!this.gemHold && gem.attracted) {
-          const step = (this.victory > 0 ? 1800 : 660) * dt;
+          const speed = autoCollect
+            ? Math.min(2500, 840 + 8000 * (gem.age - BOSS_SCATTER_SECONDS))
+            : this.pilot.gemSpeed;
+          const step = speed * dt;
           if (distance <= step + 14) {
             this.score += 500;
             this.sounds.add('gem-pickup');
@@ -825,13 +836,17 @@ const HoneyBeeGame = (() => {
         } else {
           gem.vx *= drag;
           gem.vy = 100 + (gem.vy - 100) * drag;
-          gem.x = clamp(gem.x + gem.vx * dt, 8, WIDTH - 8);
+          gem.x += gem.vx * dt;
           gem.y += gem.vy * dt;
-          if (this.victory) {
+          if (autoCollect) {
+            // Bounce inward rather than leaving a row of gems stuck to the edge.
+            if (gem.x < 9) gem.vx = Math.abs(gem.vx) * .65;
+            if (gem.x > WIDTH - 9) gem.vx = -Math.abs(gem.vx) * .65;
+            if (gem.y < 9) gem.vy = Math.abs(gem.vy) * .65;
+            if (gem.y > HEIGHT - 9) gem.vy = -85;
             gem.x = clamp(gem.x, 9, WIDTH - 9);
-            if (gem.y >= HEIGHT - 9) gem.vy = -85;
             gem.y = clamp(gem.y, 9, HEIGHT - 9);
-          }
+          } else gem.x = clamp(gem.x, 8, WIDTH - 8);
         }
         if (gem.y < HEIGHT + 24 || gem.attracted) this.gems[kept++] = gem;
       }

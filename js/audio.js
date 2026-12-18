@@ -105,6 +105,7 @@ function createHoneyBeeAudio() {
     'boss-defeat': .56,
     'queen-escape': .42,
     'boss-shot': .31,
+    'hive-wing': .55,
     'boss-hit': .36,
     'boss-warning': .52,
     'hp-recovery': .46,
@@ -120,14 +121,14 @@ function createHoneyBeeAudio() {
     'rank-first': .32,
   };
   const effects = new Map(Object.entries(volumes).map(([name, volume]) => {
-    const sound = new Audio('./assets/se/' + name + '.wav');
+    const sound = new Audio(name === 'hive-wing' ? './assets/stage05/wing.wav' : './assets/se/' + name + '.wav');
     sound.preload = 'auto';
     sound.volume = volume;
     return [name, sound];
   }));
 
   const alarm = effects.get('boss-warning');
-  const roadTrack = stage => stage === 3 ? './assets/bgm/silkwood_forest.mp3' : stage === 2 ? streamTrack : stageTrack;
+  const roadTrack = stage => stage === 5 ? bossTrack : stage === 3 ? './assets/bgm/silkwood_forest.mp3' : stage === 2 ? streamTrack : stageTrack;
   function switchBattleTrack(track) {
     if (music.getAttribute("src") !== track) music.src = track;
     setMusicLevel();

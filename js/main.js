@@ -271,8 +271,8 @@ async function mountHoneyBeeGirl() {
       bossHud.setAttribute('aria-hidden', String(!activeBoss));
       if (activeBoss) {
         const names = game.stage === 2 ? ['RIPPLE GUARD', 'DRAGONFLY ACE'] : ['FLOWER GUARD', 'VESPA CLARIS'];
-        bossName.classList.toggle('silkwood', game.stage === 3);
-        bossName.textContent = 'BOSS:' + ((game.stage === 3 ? ['ARACHNE GUARDIAN', 'SILK WEAVER'] : names)[shownBoss === HORNET_QUEEN ? 1 : 0]);
+        bossName.classList.toggle('silkwood', game.stage === 3 || game.stage === 5);
+        bossName.textContent = 'BOSS:' + (game.stage === 5 ? game.bossName : (game.stage === 3 ? ['ARACHNE GUARDIAN', 'SILK WEAVER'] : names)[shownBoss === HORNET_QUEEN ? 1 : 0]);
       }
       else setHealth(bossHp, 0);
     }
@@ -281,7 +281,7 @@ async function mountHoneyBeeGirl() {
     timer.hidden = !activeBoss || game.bossChanceTicks === null;
     if (!timer.hidden) setText(timer, 'TIME BONUS ' + game.bossChanceSecondsLeft.toFixed(1));
     if (activeBoss) {
-      render.portrait(game.boss.kind, game.boss.age, game.stage, game.bossHitAge());
+      render.portrait(game.boss.kind, game.boss.age, game.stage, game.bossHitAge(), game.slot);
       setHealth(bossHp, Math.max(0, game.boss.hp / game.boss.maxHp));
     }
   }
@@ -364,7 +364,7 @@ async function mountHoneyBeeGirl() {
       skyPilot = useSkyFlight ? render.skyFlights[characterId] : null;
       if (debugRun) flightMeter.reset();
       game.powerEnabled = powerArtReady;
-      game.setPowerLevel(carryPower);
+      game.setPowerLevel(game.stage === 5 && !previous ? HIVE_ROUTE.startPower : carryPower);
       honeycomb.setLevel(1);
       if (game.powerLevel > 1) honeycomb.setLevel(game.powerLevel);
       introSteps = characterId === 1 ? SISTER_TURN_STEPS + GO_STEPS : INTRO_STEPS;
@@ -376,7 +376,7 @@ async function mountHoneyBeeGirl() {
     title.hidden = overlay.hidden = true;
     canvas.hidden = hud.hidden = controls.hidden = false;
     backdrop.hidden = game.stage !== 1;
-    canvas.setAttribute('aria-label', ['花畑', '渓流', '絹糸の森'][game.stage - 1] + 'の戦闘フィールド');
+    canvas.setAttribute('aria-label', ['花畑', '渓流', '絹糸の森', '', '女王の巣'][game.stage - 1] + 'の戦闘フィールド');
     if (queenEventTime === null) paint(false);
     else queenEvent.draw(queenEventTime);
     if (retry) bossHud.getAnimations().forEach(animation => animation.finish());
@@ -460,7 +460,7 @@ async function mountHoneyBeeGirl() {
       defeatScene.reset();
       defeatScene.draw(0);
       byId('overlay-heading').textContent = 'GAME OVER';
-      byId('defeat-pilot').textContent = game.pilot.name + ' / ' + (game.stage === 3 ? 'STAGE 3' : HbgScoreCode.stageLabel(game.stage))
+      byId('defeat-pilot').textContent = game.pilot.name + ' / ' + (game.stage >= 3 ? 'STAGE ' + game.stage : HbgScoreCode.stageLabel(game.stage))
         + '\nSCORE ' + padded(game.score);
       shareRun.hidden = debugRun;
       resultArt.hidden = controls.hidden = true;
@@ -507,7 +507,7 @@ async function mountHoneyBeeGirl() {
     const bonus = clear ? 'HP × ' + game.hp + '   +' + game.clearBonus.life.toLocaleString('en-US')
       + '\nBOMB × ' + game.bombs + '   +' + game.clearBonus.bomb.toLocaleString('en-US') + '\n\n' : '';
     const chance = clear && game.bossChanceText ? game.bossChanceText + '\n' : '';
-    let message = (game.stage === 3 ? 'STAGE03 / SILKWOOD FOREST\n' : game.stage === 2 ? 'STAGE02 / FOREST STREAM\n' : '') + game.pilot.name + '\n' + chance + bonus + 'SCORE  ' + padded(game.score);
+    let message = (game.stage === 5 ? "STAGE05 / QUEEN'S HIVE\nTRUE QUEEN DEFEATED\n" : game.stage === 3 ? 'STAGE03 / SILKWOOD FOREST\n' : game.stage === 2 ? 'STAGE02 / FOREST STREAM\n' : '') + game.pilot.name + '\n' + chance + bonus + 'SCORE  ' + padded(game.score);
     if (!debugRun) {
       showPanel('intermission', 'STAGE CLEAR!', message, '');
       nextCue.textContent = game.stage === 1 ? 'NEXT  /  STAGE 2' : game.stage === 4 ? 'NEXT  /  BONUS 2nd' : 'NEXT  /  BONUS STAGE';
@@ -816,10 +816,10 @@ async function mountHoneyBeeGirl() {
         return;
       }
       const stage = Number(button.dataset.stage);
-      if (stage === 2 || stage === 3) {
+      if (stage === 2 || stage === 3 || stage === 5) {
         const request = stageRequest = Symbol();
         stageStatus.textContent = 'NOW LOADING';
-        const ready = stage === 3
+        const ready = stage === 5 ? await render.loadHive() : stage === 3
           ? (await Promise.all([render.loadSilkwood(), weaverEntrance.load(), weaverDefeat.load()])).every(Boolean)
           : await render.loadStageTwo();
         if (stageRequest !== request) return;
@@ -828,7 +828,7 @@ async function mountHoneyBeeGirl() {
         if (!ready) return;
       }
       if (stage === 2) { aceEntrance.load(); aceDefeat.load(); }
-      game = new Game({ stage, measureQueenDrop: benchmarkGems || gemTestMode !== 0, bridgeEnabled: render.hasStreamBridge() });
+      game = stage === 5 ? new HiveGame() : new Game({ stage, measureQueenDrop: benchmarkGems || gemTestMode !== 0, bridgeEnabled: render.hasStreamBridge() });
       stageSelect.hidden = true;
       start.click();
     });
@@ -1147,7 +1147,7 @@ async function mountHoneyBeeGirl() {
           game.update(STEP, movement);
           const defeated = (game.defeatedQueen && game.escapeTime === null) || (game.defeatedAce && game.aceRetreatTime === null);
           const warning = game.sounds.has('boss-warning') && game.boss?.kind === HORNET_QUEEN;
-          if (!game.outcome && (defeated || warning)) {
+          if (game.stage !== 5 && !game.outcome && (defeated || warning)) {
             startBossEvent(defeated);
             break;
           }
@@ -1156,7 +1156,7 @@ async function mountHoneyBeeGirl() {
       }
 
       if (game.sounds.has('boss-warning') && game.boss?.kind !== HORNET_QUEEN) audio.playBossTrack();
-      else if (game.sounds.has('boss-defeat') && !game.victory) audio.playRoadTrack(game.stage);
+      else if (game.stage !== 5 && game.sounds.has('boss-defeat') && !game.victory) audio.playRoadTrack(game.stage);
       audio.play(game.sounds);
       game.sounds.clear();
       if (game.outcome) finish();

@@ -1,0 +1,150 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import HiveGame from '../js/hive-game.js';
+import route from '../js/hive-route.js';
+
+const dt = 1/60;
+
+test('Queen’s Hive can be cleared with both pilots and restarted', () => {
+  for (const pilot of [0,1]) {
+    const game = new HiveGame({powerEnabled:true});
+    game.reset(pilot);
+    game.setPowerLevel(route.startPower);
+    const fights = [];
+    let bonus = 0;
+    for (let i=0; i<60*240 && !game.outcome; i++) {
+      if (game.phase === 'fight' && !game.age) fights.push(game.bossName);
+      if (game.boss && game.age > 7) {
+        assert.ok(game.bullets.length);
+        game.damageByShot(game.boss, game.boss.hp);
+        game.resolveKills();
+        assert.equal(game.bullets.length, 0);
+        assert.equal(game.defeatedQueen, null);
+        assert.equal(game.victory, game.phase === 'won');
+        if (!game.victory) bonus += game.bossChanceBonus;
+        else assert.ok(game.bossChanceBonus > bonus);
+      }
+      game.update(dt);
+    }
+    assert.deepEqual(fights, ['VESPA CLARIS','DRAGONFLY ACE','SILK WEAVER','HORNET QUEEN','TRUE QUEEN']);
+    assert.equal(game.outcome, 'clear');
+    game.reset();
+    assert.equal(game.characterId, pilot);
+    assert.equal(game.phase, 'hall');
+    assert.equal(game.up, false);
+    assert.equal(game.score, 0);
+    assert.equal(game.chanceTotal, 0);
+    assert.equal(game.powerDrops.length, 0);
+  }
+});
+
+test('independent halls, optional formations and reordered rematches', () => {
+  const original = {...route};
+  try {
+    route.opening = {seconds:13,scroll:200,waves:[{at:12,kind:0,lanes:[80,460]}]};
+    route.underground = {seconds:2,scroll:180,waves:[{at:.1,kind:1,lanes:[270]}]};
+    route.descent = ['weaver'];
+    route.ascent = ['ace','claris'];
+    const game = new HiveGame();
+    const advance = seconds => {
+      for(let i=0; i<Math.round(seconds*60); i++) game.update(dt);
+    };
+    advance(11.9);
+    assert.equal(game.enemies.length,0);
+    advance(.3);
+    assert.deepEqual(game.enemies.map(e=>e.base),[80,460]);
+    advance(1);
+    assert.equal(game.phase,'dive');
+    assert.equal(game.enemies.length,0);
+    advance(route.diveSeconds);
+    assert.equal(game.bossName,'SILK WEAVER');
+    game.boss.hp=0;
+    advance(.1);
+    for(let i=0; i<900 && !game.up; i++) game.update(dt);
+    assert.equal(game.phase,'hall');
+    advance(.2);
+    assert.equal(game.enemies[0].kind,1);
+    advance(2);
+    assert.equal(game.phase,'dive');
+    advance(route.diveSeconds);
+    assert.equal(game.bossName,'DRAGONFLY ACE');
+  } finally {
+    Object.assign(route,original);
+  }
+});
+
+test('opening guards enter in a V, telegraph, fire and break formation', () => {
+  const game = new HiveGame({powerEnabled:true});
+  game.setPowerLevel(4);
+  const until = time => { while(game.environmentTime < time) game.update(dt); };
+  until(1.8);
+  const guards = [...game.enemies];
+  assert.equal(guards.length,5);
+  assert.ok(guards.every(e=>e.guard && e.kind===1 && e.hp===route.guard.hp && e.charge>0));
+  assert.deepEqual(guards.map(e=>e.rank),[2,1,0,1,2]);
+  assert.ok(guards[2].y>guards[1].y && guards[1].y>guards[0].y);
+  assert.equal(game.bullets.length,0);
+  until(2.15);
+  assert.equal(game.bullets.length,15);
+  until(5);
+  assert.ok(guards.some(e=>e.targetX!=null));
+  until(route.opening.seconds+.1);
+  assert.equal(game.phase,'dive');
+  assert.equal(game.enemies.length+game.bullets.length,0);
+  game.reset();
+  until(1.8);
+  game.bomb();
+  assert.equal(game.enemies.length,0);
+  assert.equal(game.gems.length,15);
+});
+
+test('both pilots can free both captives in each corridor without scoring enemy kills', () => {
+  for (const pilot of [0,1]) for (const up of [false,true]) {
+    const game = new HiveGame({powerEnabled:true});
+    game.reset(pilot);
+    game.up=up;
+    game.enter('hall');
+    game.setPowerLevel(4);
+    assert.equal(game.cages.length,2);
+    let freed=0;
+    const seen=new Set();
+    while(game.phase==='hall'){
+      const cage=game.cages[0];
+      const distance=(cage?.x??270)-game.player.x;
+      game.update(dt,{dx:Math.sign(distance),slow:Math.abs(distance)<20});
+      for(const bee of game.freedBees) seen.add(bee);
+      if(game.powerHoneys.length>freed) freed++;
+    }
+    assert.equal(seen.size,2);
+    assert.equal(freed,2);
+    assert.equal(game.cages.length,0);
+    assert.equal(game.powerCourier(),null);
+    game.reset(pilot);
+    assert.equal(game.freedBees.length,0);
+    assert.equal(game.powerHoneys.length,0);
+  }
+});
+
+test('cages ignore body contact and each release one normal power honey', () => {
+  const game=new HiveGame({powerEnabled:true});
+  game.up=true;
+  game.enter('hall');
+  for(let i=0;i<2;i++){
+    const cage=game.cages[0];
+    game.age=cage.at+1.7;
+    game.moveCages(dt);
+    game.player.x=cage.x;
+    game.player.y=cage.y;
+    game.advanceHazards(dt);
+    assert.equal(game.hp,game.pilot.maxHp);
+    game.setPowerLevel(i===0?2:4);
+    game.shots=[1,2].map(()=>({x:cage.x,y:cage.y,vx:0,vy:0,damage:10}));
+    game.advanceShots(dt);
+    assert.equal(game.powerHoneys.length,1);
+    assert.equal(game.score,0);
+    game.advancePowerHoneys(dt);
+    assert.equal(game.powerHoneys.length,0);
+    assert.equal(game.powerLevel,i===0?3:4);
+    assert.equal(game.score,i===0?0:10000);
+  }
+});
