@@ -142,9 +142,9 @@ const HoneyBeeRenderer = (() => {
         return null;
       }
     }
-    async function loadBossFaces(name) {
+    async function loadBossFaces(name, suffix = '') {
       async function frames(pose) {
-        const sheet = await loadImage(art + name + '_hud_' + pose + '.avif');
+        const sheet = await loadImage(art + name + '_hud_' + pose + suffix + '.avif');
         const size = sheet.naturalHeight;
         if (sheet.naturalWidth !== size * 3) throw new Error('Invalid boss HUD sheet');
         return Array.from({ length: 3 }, (_, i) => rasterize(sheet, [i * size, 0, size, size], 512, 512));
@@ -158,7 +158,7 @@ const HoneyBeeRenderer = (() => {
       if (!silkwoodLoad) {
         const names = ['silkwood_bg', 'mist_moth', 'thread_spider', 'arachne_guardian',
           'silk_weaver_motion_01', 'silk_weaver_motion_02'];
-        silkwoodLoad = Promise.all([...names.map(name => loadImage(art + name + '.avif')), loadBossFaces('weaver')])
+        silkwoodLoad = Promise.all([...names.map(name => loadImage(art + name + '.avif')), loadBossFaces('weaver', '_02')])
           .then(([map, moth, spider, guard, battle, escape, faces]) => {
           const specs = HoneyBeeGame.SILKWOOD_ENEMIES;
           silkwood = createSilkwoodLandscape(map, [moth, spider, guard], specs.map(spec => spec.size));
