@@ -2,7 +2,9 @@ const HiveGame = (() => {
   const {Game, HORNET_QUEEN, isBossEnraged} = typeof module !== 'undefined' ? require('./game.js') : HoneyBeeGame;
   const route=typeof module !== 'undefined' ? require('./hive-route.js') : HIVE_ROUTE;
   const c=Math.cos,s=Math.sin,mix=(x,y,k)=>x+(y-x)*k;
-  const rematches={claris:0,ace:1,weaver:2};
+  const greenhouse = typeof module !== 'undefined' ? require('./greenhouse.js') : GreenhouseStage;
+  // Slots 3 and 4 belong to the throne and awakening sequences.
+  const rematches={claris:0,ace:1,weaver:2,blume:5};
   const PI=Math.PI, TRUE_HP=1100;
   function queenVolley(duel,b,hard) {
  const n=b.turn++%15, x=b.x,y=b.y+18
@@ -54,7 +56,8 @@ function royalVolley(duel,b){
     { name:'DRAGONFLY ACE', hp:650, size:190, radius:53 },
     { name:'SILK WEAVER', hp:700, size:198, radius:54 },
     { name:'HORNET QUEEN', hp:900, size:180, radius:54 },
-    { name:'TRUE QUEEN', hp:TRUE_HP, size:302, radius:74 }
+    { name:'TRUE QUEEN', hp:TRUE_HP, size:302, radius:74 },
+    { ...greenhouse.specs[HORNET_QUEEN], name:'MANTIS BLUME', hp:750 }
   ];
   const clamp = v => Math.max(0,Math.min(1,v));
   const ease = v => clamp(v)**2*(3-2*clamp(v));
@@ -84,9 +87,15 @@ function royalVolley(duel,b){
     }
     get hall(){return this.up?route.underground:route.opening;}
     get sequence(){return this.up?route.ascent:route.descent;}
+    get blumeRematch(){return this.slot===rematches.blume;}
     get bossName(){ return roster[this.slot].name; }
     engage(slot) {
       this.slot=slot;
+      if(this.blumeRematch){
+        this.tick=0;
+        this.cues=[];
+        this.slashes=[];
+      }
       if(slot===4)this.realmStart=this.environmentTime;
       const spec=roster[slot];
       this.enemyTypes = {...this.enemyTypes,[HORNET_QUEEN]:{...spec,points:10000}};
@@ -191,6 +200,7 @@ function royalVolley(duel,b){
       const b=this.boss;
       if(!b)return super.advanceEnemies(dt);
       b.age+=dt;
+      if(this.blumeRematch)return greenhouse.move(this,b,dt);
       const t=Math.max(0,b.age-2);
       if (this.slot===4) {
         b.x=270+100*Math.sin(t*1.1); b.y=258+24*Math.sin(t*2.2);
@@ -222,6 +232,9 @@ function royalVolley(duel,b){
       this.impact={x:b.x,y:b.y,t:this.environmentTime};
       this.defeatedQueen=null;
       this.dropGems(b);
+      if(this.blumeRematch){
+        this.cues.length=this.slashes.length=0;
+      }
       if(this.slot===4){
         this.bossChanceBonus=this.chanceTotal;
         this.impact.pilot={x:this.player.x,y:this.player.y};
@@ -265,7 +278,7 @@ function royalVolley(duel,b){
           if(a>=route.diveSeconds)this.engage(rematches[this.sequence[0]]);
           break;
         case 'fight':
-          this.speed=this.slot<3?mix(.8,route.battleSpeed,ease(a/.65)):0;
+          this.speed=(this.slot<3||this.blumeRematch)?mix(.8,route.battleSpeed,ease(a/.65)):0;
           this.travel+=this.speed*dt*960;
           break;
         case 'burst':

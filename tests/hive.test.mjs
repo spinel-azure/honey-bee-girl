@@ -26,7 +26,7 @@ test('Queen’s Hive can be cleared with both pilots and restarted', () => {
       }
       game.update(dt);
     }
-    assert.deepEqual(fights, ['VESPA CLARIS','DRAGONFLY ACE','SILK WEAVER','HORNET QUEEN','TRUE QUEEN']);
+    assert.deepEqual(fights, ['VESPA CLARIS','DRAGONFLY ACE','SILK WEAVER','MANTIS BLUME','HORNET QUEEN','TRUE QUEEN']);
     assert.equal(game.outcome, 'clear');
     game.reset();
     assert.equal(game.characterId, pilot);
@@ -36,6 +36,34 @@ test('Queen’s Hive can be cleared with both pilots and restarted', () => {
     assert.equal(game.chanceTotal, 0);
     assert.equal(game.powerDrops.length, 0);
   }
+});
+
+test('Blume fires petals and telegraphed scythes during ascent and leaves no pending attacks', () => {
+  const game = new HiveGame();
+  game.up = true;
+  game.fightIndex = route.ascent.indexOf('weaver');
+  game.enter('burst');
+  game.age = 2;
+  game.update(dt);
+  assert.equal(game.bossName,'MANTIS BLUME');
+  assert.equal(game.boss.maxHp,750);
+  const start = game.travel;
+  const until = check => {
+    for(let i=0;i<420 && !check();i++) game.update(dt);
+    assert.ok(check());
+  };
+  until(()=>game.bullets.some(p=>p.flower===0));
+  assert.ok(game.travel>start);
+  until(()=>game.cues.length);
+  assert.ok(game.sounds.has('Blume_Glint'));
+  until(()=>game.bullets.some(p=>p.flower===2));
+  assert.ok(game.slashes.length && game.sounds.has('Blume_Slash'));
+  game.boss.hp=0;
+  game.resolveKills();
+  assert.equal(game.gems.length,100);
+  assert.equal(game.slashes.length+game.cues.length+game.bullets.length,0);
+  until(()=>game.phase==='exit');
+  assert.equal(game.gems.length,0);
 });
 
 test('independent halls, optional formations and reordered rematches', () => {

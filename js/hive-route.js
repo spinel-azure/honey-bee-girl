@@ -13,9 +13,9 @@ const HIVE_ROUTE = {
   guard: { hp: 30, size: 96, radius: 28, points: 600 },
   underground: { seconds: 8.4, scroll: 175, cages: [{at:0,x:441},{at:1.45,x:99}], waves: [] },
 
-  // 再戦順。各方向に最低1人。4面ボス追加時は ascent の末尾を想定。
+  // 再戦順。各方向に最低1人。上昇区間の最後にブルーメと再戦。
   descent: ['claris', 'ace'],
-  ascent: ['weaver'],
+  ascent: ['weaver', 'blume'],
   diveSeconds: 3,
   // 真クイーン撃破後。ジェム回収、六角形の出口を通過、空の玉座を見せる時間（秒）
   homecoming: { collect: 1.35, fly: 2.65, linger: 1.65 },

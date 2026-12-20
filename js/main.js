@@ -235,7 +235,8 @@ async function mountHoneyBeeGirl() {
     const introMs = introAge * STEP * 1000;
     const waving = introAge < WAVE_STEPS;
     const greenhousePlay = screen === 'play' && game.stage === 4 && !game.outcome;
-    audio.blumeWings(greenhousePlay && game.boss?.kind === HORNET_QUEEN);
+    audio.blumeWings(screen === 'play' && !game.outcome && (game.stage === 4 || game.blumeRematch)
+      && game.boss?.kind === HORNET_QUEEN);
     audio.escapeWings(greenhousePlay && game.defeatedQueen ? game.escapeTime : null);
     render.battle(game, {
       bumble,
@@ -290,7 +291,7 @@ async function mountHoneyBeeGirl() {
     timer.hidden = !activeBoss || game.bossChanceTicks === null;
     if (!timer.hidden) setText(timer, 'TIME BONUS ' + game.bossChanceSecondsLeft.toFixed(1));
     if (activeBoss) {
-      render.portrait(game.boss.kind, game.boss.age, game.stage, game.bossHitAge(), game.slot);
+      render.portrait(game.boss.kind, game.boss.age, game.blumeRematch ? 4 : game.stage, game.bossHitAge(), game.slot);
       setHealth(bossHp, Math.max(0, game.boss.hp / game.boss.maxHp));
     }
   }
@@ -1372,7 +1373,7 @@ function createFlightMeter(element) {
     const { mean, maximum, p95 } = frameStats(times.slice(0, count).sort());
     const fps = 'FPS ' + (1 / delta).toFixed(1) + ' / AVG ' + (1000 / mean).toFixed(1) + ' / MIN ' + (1000 / maximum).toFixed(1);
     // Keep the playfield visible below the boss bar in the greenhouse.
-    if (game?.stage === 4 && game.boss) {
+    if ((game?.stage === 4 || game?.blumeRematch) && game.boss) {
       element.textContent = fps;
       return;
     }

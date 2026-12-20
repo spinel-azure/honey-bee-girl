@@ -153,6 +153,21 @@ const HoneyBeeRenderer = (() => {
       return { blink, hit };
     }
 
+    // Both levels share the flight atlas and portraits. The hive needs no greenhouse scenery.
+    let blumeArt, blumeLoad;
+    function loadBlume() {
+      blumeLoad ??= Promise.all([
+        loadImage('./assets/stage04/blume.webp'), loadBossFaces('mantis', '_01'),
+      ]).then(([flight, faces]) => {
+        blumeArt = { ...createBlumeArt(flight), faces };
+        return true;
+      }).catch(error => {
+        blumeLoad = null;
+        throw error;
+      });
+      return blumeLoad;
+    }
+
     let greenhouse, greenhouseLoad;
     function loadGreenhouse() {
       greenhouseLoad ??= Promise.all([
@@ -162,18 +177,17 @@ const HoneyBeeRenderer = (() => {
         loadImage(art + 'greenhouse_enemy_01.avif'),
         loadImage(art + 'greenhouse_enemy_02.avif'),
         loadImage('./assets/stage04/fleischfresser.webp'),
-        loadImage('./assets/stage04/blume.webp'),
         loadImage(art + 'fleischfresser.avif'),
-        loadBossFaces('mantis', '_01'),
+        loadBlume(),
         loadImage('./assets/stage04/lilies.webp'),
-      ]).then(([map, shadow, steel, small, medium, vines, flight, mid, faces, lilies]) => {
+      ]).then(([map, shadow, steel, small, medium, vines, mid, , lilies]) => {
         const beam = document.createElement('canvas');
         beam.width = WIDTH;
         beam.height = shadow.height;
         if (steel.width !== 7 * WIDTH || steel.height !== 7 * beam.height) throw new Error('Invalid arch atlas');
         const portrait = rasterize(mid, [216, 540, 540, 540], 512, 512);
-        greenhouse = { map, lilies, shadow, steel, beam: beam.getContext('2d'), faces,
-          ...createGreenhouseArt(small, medium, vines, flight, portrait) };
+        greenhouse = { map, lilies, shadow, steel, beam: beam.getContext('2d'),
+          ...createGreenhouseArt(small, medium, vines, portrait, blumeArt.blume) };
         return true;
       }).catch(error => {
         console.warn('Greenhouse load failed', error);
@@ -305,9 +319,9 @@ const HoneyBeeRenderer = (() => {
       if (hiveLoad) return hiveLoad;
       const files = ['hall','room','seat','body','wings', ...Array.from({length:12}, (_, i) => 'queen-' + i)];
       hiveLoad = Promise.all([
-        loadStageTwo(), loadSilkwood(), loadImage(art + 'hornet_queen_02.avif'),
+        loadStageTwo(), loadSilkwood(), loadBlume(), loadImage(art + 'hornet_queen_02.avif'),
         loadImage(art + 'hornet_face_01.avif'), loadImage('./assets/stage05/hornet_guard.png'), ...files.map(name => loadImage('./assets/stage05/' + name + '.png'))
-      ]).then(([aceReady, weaverReady, queen, face, guard, ...images]) => {
+      ]).then(([aceReady, weaverReady, , queen, face, guard, ...images]) => {
         if (!aceReady || !weaverReady) throw new Error('Missing rematch assets');
         const royal = Array.from({length:6}, (_, i) =>
           rasterize(queen, [i*362,45,362,650],180,180,[43,6,94,168]));
@@ -778,7 +792,7 @@ const HoneyBeeRenderer = (() => {
     }
 
     function drawEnemyShadows(game, stream) {
-      if (game.stage === 4) {
+      if (game.stage === 4 || game.blumeRematch) {
         ctx.save();
         ctx.fillStyle = 'rgba(14,4,28,.4)';
         for (const e of game.enemies) {
@@ -807,7 +821,8 @@ const HoneyBeeRenderer = (() => {
     function drawEnemies(game, stream) {
       if (game.stage === 5 && game.slot === 4) return;
       for (const enemy of game.enemies) {
-        if (game.stage === 4) greenhouse.enemy(ctx, game, enemy);
+        if (game.blumeRematch) blumeArt.blume(ctx, game, enemy, null);
+        else if (game.stage === 4) greenhouse.enemy(ctx, game, enemy);
         else {
           const image = enemyImage(enemy, stream, game.stage, game.slot);
           if (game.stage === 1 && enemy.kind === HORNET_QUEEN) drawQueen(enemy, null, image);
@@ -871,7 +886,7 @@ const HoneyBeeRenderer = (() => {
       if (game.defeatedQueen) {
         const enemy = game.defeatedQueen;
         if (game.stage === 3) sprite(retreatImage(game), enemy.x, enemy.y, enemy.size);
-        else if (game.stage === 4) greenhouse.blume(ctx, game, enemy, game.escapeTime ?? 0);
+        else if (game.stage === 4) blumeArt.blume(ctx, game, enemy, game.escapeTime ?? 0);
         else drawQueen(enemy, game.escapeTime);
       }
       if (stream && game.defeatedAce) {
@@ -923,7 +938,7 @@ const HoneyBeeRenderer = (() => {
       }
       for (const bullet of game.bullets) {
         if (bullet.flower != null) {
-          greenhouse.bullet(ctx, bullet);
+          blumeArt.bullet(ctx, bullet);
           continue;
         }
         const image = bulletSprite(bullet);
@@ -1036,7 +1051,7 @@ const HoneyBeeRenderer = (() => {
       if (stage === 5 && slot < 3) stage = slot + 1;
       const stream = stage === 2 && stageTwo;
       const image = kind === HORNET_QUEEN
-        ? bossPortraitFrame(stage === 4 ? greenhouse.faces : stage === 5 ? (slot === 4 ? hive.trueQueen : hive.queen) : stage === 3 ? silkwood.faces : stream ? stream.ace : vespa, age, hitAge)
+        ? bossPortraitFrame(stage === 4 ? blumeArt.faces : stage === 5 ? (slot === 4 ? hive.trueQueen : hive.queen) : stage === 3 ? silkwood.faces : stream ? stream.ace : vespa, age, hitAge)
         : stage === 4 ? greenhouse.portrait : stage === 3 ? silkwood.frame(kind, age) : stream ? stream.streamEnemies[2] : enemies[2];
       if (image === lastPortrait) return;
       lastPortrait = image;
