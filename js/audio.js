@@ -64,6 +64,7 @@ function createHoneyBeeAudio() {
       prime.onended = () => prime.disconnect();
       prime.start();
       for (const [name, sound] of effects) {
+        if (name === 'hover' || name === 'Blume_Escape') continue;
         fetch(sound.src).then(response => {
           if (!response.ok) throw new Error(response.statusText);
           return response.arrayBuffer();
@@ -106,6 +107,11 @@ function createHoneyBeeAudio() {
     'queen-escape': .42,
     'boss-shot': .31,
     'hive-wing': .55,
+    'Blume_Slash': .50,
+    'Blume_Glint': .23,
+    'Mantis_Blume_Shatter': .62,
+    'hover': .42,
+    'Blume_Escape': .48,
     'boss-hit': .36,
     'boss-warning': .52,
     'hp-recovery': .46,
@@ -127,8 +133,18 @@ function createHoneyBeeAudio() {
     return [name, sound];
   }));
 
+  const wings = effects.get('hover');
+  wings.loop = true;
+  let buzzing = false;
+  function blumeWings(active) {
+    active = Boolean(active && musicWanted);
+    if (active === buzzing) return;
+    buzzing = active;
+    if (active) wings.play().catch(() => {});
+    else wings.pause();
+  }
   const alarm = effects.get('boss-warning');
-  const roadTrack = stage => stage === 5 ? bossTrack : stage === 3 ? './assets/bgm/silkwood_forest.mp3' : stage === 2 ? streamTrack : stageTrack;
+  const roadTrack = stage => stage === 4 ? './assets/bgm/midnight_greenhouse.mp3' : stage === 5 ? bossTrack : stage === 3 ? './assets/bgm/silkwood_forest.mp3' : stage === 2 ? streamTrack : stageTrack;
   function switchBattleTrack(track) {
     if (music.getAttribute("src") !== track) music.src = track;
     setMusicLevel();
@@ -408,7 +424,19 @@ function createHoneyBeeAudio() {
       resumeMusic();
       if (queenIntro) playIntroAlarm();
     },
+    blumeWings,
+    escapeWings(time) {
+      const escape = effects.get('Blume_Escape');
+      if (time == null || !musicWanted) {
+        if (!escape.paused) escape.pause();
+      } else if (escape.paused && time < 3.03) {
+        escape.currentTime = time;
+        escape.play().catch(() => {});
+      }
+    },
     pauseMusic() {
+      effects.get('Blume_Escape').pause();
+      blumeWings(false);
       musicWanted = false;
       music.pause();
       if (queenIntro) pauseIntroAlarm();

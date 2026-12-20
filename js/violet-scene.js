@@ -22,7 +22,7 @@ function violetTransfer(source, maxHp, onContinue) {
   };
 }
 
-async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExit, onContinue, preview}) {
+async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExit, onContinue, preview, autoContinue = false}) {
   const canvas = root.querySelector('canvas');
   const panel = root.querySelector('#sky-panel');
   const pauseButton = root.querySelector('#sky-pause');
@@ -34,7 +34,7 @@ async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExi
   const next = root.querySelector('#violet-next');
   const summary = root.querySelector('#violet-summary');
   const jingleEnd = 4.5;
-  let departure = 0;
+  let departure = 0, resultTime = 0;
   const transfer = violetTransfer(source, maxHp, onContinue);
   const abort = new AbortController();
   const on = (node, type, fn) => node.addEventListener(type, fn, {signal:abort.signal});
@@ -186,7 +186,8 @@ async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExi
         next.disabled=guard>0;
         session.step(dt,0,0);
         session.draw();
-        if(pad.confirm) confirm();
+        resultTime += Math.min(dt, .1);
+        if (pad.confirm || (autoContinue && resultTime >= 4)) confirm();
         return;
       }
       if (phase==='paused') {

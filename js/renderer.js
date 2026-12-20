@@ -153,6 +153,81 @@ const HoneyBeeRenderer = (() => {
       return { blink, hit };
     }
 
+    let greenhouse, greenhouseLoad;
+    function loadGreenhouse() {
+      greenhouseLoad ??= Promise.all([
+        loadImage(art + 'greenhouse_bg_01.avif'),
+        loadImage('./assets/stage04/arch_shadow.png'),
+        loadImage('./assets/stage04/arch_views.png'),
+        loadImage(art + 'greenhouse_enemy_01.avif'),
+        loadImage(art + 'greenhouse_enemy_02.avif'),
+        loadImage('./assets/stage04/fleischfresser.webp'),
+        loadImage('./assets/stage04/blume.webp'),
+        loadImage(art + 'fleischfresser.avif'),
+        loadBossFaces('mantis', '_01'),
+        loadImage('./assets/stage04/lilies.webp'),
+      ]).then(([map, shadow, steel, small, medium, vines, flight, mid, faces, lilies]) => {
+        const beam = document.createElement('canvas');
+        beam.width = WIDTH;
+        beam.height = shadow.height;
+        if (steel.width !== 7 * WIDTH || steel.height !== 7 * beam.height) throw new Error('Invalid arch atlas');
+        const portrait = rasterize(mid, [216, 540, 540, 540], 512, 512);
+        greenhouse = { map, lilies, shadow, steel, beam: beam.getContext('2d'), faces,
+          ...createGreenhouseArt(small, medium, vines, flight, portrait) };
+        return true;
+      }).catch(error => {
+        console.warn('Greenhouse load failed', error);
+        greenhouseLoad = null;
+        return false;
+      });
+      return greenhouseLoad;
+    }
+
+    function drawArch(y) {
+      const { steel, beam } = greenhouse;
+      const height = beam.canvas.height;
+      const view = HoneyBeeGame.archFrame(y);
+      const frame = Math.floor(view);
+      const mix = view - frame;
+      // Blend premultiplied colours on a transparent surface, keeping both anchors fixed.
+      beam.clearRect(0, 0, WIDTH, height);
+      beam.globalCompositeOperation = 'lighter';
+      for (let i = frame; i <= frame + 1 && i < 49; i++) {
+        beam.globalAlpha = i === frame ? 1 - mix : mix;
+        beam.drawImage(steel, i % 7 * WIDTH, Math.floor(i / 7) * height, WIDTH, height, 0, 0, WIDTH, height);
+      }
+      ctx.drawImage(beam.canvas, 0, y);
+    }
+
+    // Five patches from the 540 x 863 tile. Each of the 192 frames spans five 80 x 60 cells.
+    const lilyPatches = [[74,58], [398,222], [414,450], [50,517], [465,748]];
+    function drawGreenhouse(game) {
+      const { tile, top } = HoneyBeeGame.GREENHOUSE;
+      const distance = Math.round(game.streamDistance);
+      const frame = Math.floor(game.elapsed * 24) % 192;
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      for (let y = (top + distance) % tile - tile; y < HEIGHT; y += tile) {
+        ctx.drawImage(greenhouse.map, 0, y, WIDTH, tile);
+        if (reducedMotion.matches) continue;
+        for (const [index, [x, offset]] of lilyPatches.entries()) {
+          const dest = y + offset;
+          if (dest >= HEIGHT || dest + 60 <= 0) continue;
+          ctx.drawImage(greenhouse.lilies, (frame % 8 * 5 + index) * 80, Math.floor(frame / 8) * 60,
+            80, 60, x, dest, 80, 60);
+        }
+      }
+      ctx.restore();
+      const arches = [];
+      for (const pass of game.bridgePasses) {
+        const y = pass.origin + distance;
+        if (y >= HEIGHT || y + greenhouse.shadow.height <= 0) continue;
+        ctx.drawImage(greenhouse.shadow, 0, y);
+        arches.push(y);
+      }
+      return arches;
+    }
+
     let silkwood, silkwoodLoad;
     function loadSilkwood() {
       if (!silkwoodLoad) {
@@ -703,6 +778,17 @@ const HoneyBeeRenderer = (() => {
     }
 
     function drawEnemyShadows(game, stream) {
+      if (game.stage === 4) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(14,4,28,.4)';
+        for (const e of game.enemies) {
+          ctx.beginPath();
+          ctx.ellipse(e.x, e.y + e.radius, e.radius, e.radius * .35, 0, 0, Math.PI*2);
+          ctx.fill();
+        }
+        ctx.restore();
+        return;
+      }
       if (game.stage === 5 && game.slot === 4) return;
       prepareEnemyShadows(stream);
       for (const enemy of game.enemies) drawEnemyShadow(enemy, enemyImage(enemy, stream, game.stage, game.slot));
@@ -721,9 +807,12 @@ const HoneyBeeRenderer = (() => {
     function drawEnemies(game, stream) {
       if (game.stage === 5 && game.slot === 4) return;
       for (const enemy of game.enemies) {
-        const image = enemyImage(enemy, stream, game.stage, game.slot);
-        if (game.stage === 1 && enemy.kind === HORNET_QUEEN) drawQueen(enemy, null, image);
-        else sprite(image, enemy.x, enemy.y, enemy.size);
+        if (game.stage === 4) greenhouse.enemy(ctx, game, enemy);
+        else {
+          const image = enemyImage(enemy, stream, game.stage, game.slot);
+          if (game.stage === 1 && enemy.kind === HORNET_QUEEN) drawQueen(enemy, null, image);
+          else sprite(image, enemy.x, enemy.y, enemy.size);
+        }
         if (enemy.kind === 1) {
           const barY = enemy.y + (enemy.guard ? 36 : 49);
           if (enemy.charge > 0) {
@@ -749,7 +838,9 @@ const HoneyBeeRenderer = (() => {
       drawBlink(animationTime, game.characterId);
       ctx.clearRect(0, 0, WIDTH, HEIGHT);
       const stream = game.stage === 2 && stageTwo;
-      if (game.stage === 5) hive.draw(game);
+      let arches;
+      if (game.stage === 4) arches = drawGreenhouse(game);
+      else if (game.stage === 5) hive.draw(game);
       else if (game.stage === 3) silkwood.draw(ctx, game);
       else if (stream) stream.draw(ctx, game.scroll, game.environmentTime);
       else renderBackground(game.scroll);
@@ -780,6 +871,7 @@ const HoneyBeeRenderer = (() => {
       if (game.defeatedQueen) {
         const enemy = game.defeatedQueen;
         if (game.stage === 3) sprite(retreatImage(game), enemy.x, enemy.y, enemy.size);
+        else if (game.stage === 4) greenhouse.blume(ctx, game, enemy, game.escapeTime ?? 0);
         else drawQueen(enemy, game.escapeTime);
       }
       if (stream && game.defeatedAce) {
@@ -822,11 +914,18 @@ const HoneyBeeRenderer = (() => {
         drawEnemies(game, stream);
         if (debugRun && bridgeGuide) bridge.guide(ctx, bridgeY);
       }
+      if (arches) {
+        for (const y of arches) drawArch(y);
+      }
       if (game.bossProtection > 0) {
         drawEventBarrier(player.x, player.y, 49);
         if (game.boss) drawEventBarrier(game.boss.x, game.boss.y, game.boss.radius + 13);
       }
       for (const bullet of game.bullets) {
+        if (bullet.flower != null) {
+          greenhouse.bullet(ctx, bullet);
+          continue;
+        }
         const image = bulletSprite(bullet);
         sprite(image, bullet.x, bullet.y, image.width);
       }
@@ -845,7 +944,7 @@ const HoneyBeeRenderer = (() => {
         ctx.fillStyle = 'rgba(255,229,115,' + game.flash * .9 + ')';
         ctx.fillRect(0, 0, WIDTH, HEIGHT);
       }
-      if (!game.outcome && (slow || (bridgePose && bridge.covers(player.x, player.y, bridgeY, bridgePose.frame)))) {
+      if (!game.outcome && (slow || arches?.some(y => Math.abs(player.y - y - HoneyBeeGame.archY(player.x, y)) < 48) || (bridgePose && bridge.covers(player.x, player.y, bridgeY, bridgePose.frame)))) {
         ctx.beginPath();
         ctx.arc(player.x, player.y, PLAYER_RADIUS, 0, Math.PI * 2);
         ctx.strokeStyle = '#ed3552';
@@ -889,8 +988,8 @@ const HoneyBeeRenderer = (() => {
       if (game.bossProtection > 0) announcement(game.bossProtection > 1 + 1e-9 ? 'READY!' : 'GO!', HEIGHT / 2, '#d7f4ff');
       if (introText) {
         if (debugRun) announcement('DEBUG MODE', HEIGHT / 2 - 127, '#ffcf56', 22);
-        announcement(game.stage === 5 ? 'STAGE05' : game.stage === 3 ? 'STAGE03' : stream ? 'STAGE02' : 'STAGE01', HEIGHT / 2 - 94, '#ffdf8b', 22);
-        announcement(game.stage === 5 ? "QUEEN'S HIVE" : game.stage === 3 ? 'SILKWOOD FOREST' : stream ? 'FOREST STREAM' : 'FLOWER GARDEN', HEIGHT / 2 - 57, '#fff4d0', 29);
+        announcement(game.stage === 4 ? 'STAGE04' : game.stage === 5 ? 'STAGE05' : game.stage === 3 ? 'STAGE03' : stream ? 'STAGE02' : 'STAGE01', HEIGHT / 2 - 94, '#ffdf8b', 22);
+        announcement(game.stage === 4 ? "VIOLET GREENHOUSE" : game.stage === 5 ? "QUEEN'S HIVE" : game.stage === 3 ? 'SILKWOOD FOREST' : stream ? 'FOREST STREAM' : 'FLOWER GARDEN', HEIGHT / 2 - 57, '#fff4d0', 29);
         announcement(introText, HEIGHT / 2, '#fff0a5');
       }
     }
@@ -937,8 +1036,8 @@ const HoneyBeeRenderer = (() => {
       if (stage === 5 && slot < 3) stage = slot + 1;
       const stream = stage === 2 && stageTwo;
       const image = kind === HORNET_QUEEN
-        ? bossPortraitFrame(stage === 5 ? (slot === 4 ? hive.trueQueen : hive.queen) : stage === 3 ? silkwood.faces : stream ? stream.ace : vespa, age, hitAge)
-        : stage === 3 ? silkwood.frame(kind, age) : stream ? stream.streamEnemies[2] : enemies[2];
+        ? bossPortraitFrame(stage === 4 ? greenhouse.faces : stage === 5 ? (slot === 4 ? hive.trueQueen : hive.queen) : stage === 3 ? silkwood.faces : stream ? stream.ace : vespa, age, hitAge)
+        : stage === 4 ? greenhouse.portrait : stage === 3 ? silkwood.frame(kind, age) : stream ? stream.streamEnemies[2] : enemies[2];
       if (image === lastPortrait) return;
       lastPortrait = image;
       portraitContext.clearRect(0, 0, bossPortrait.width, bossPortrait.height);
@@ -956,7 +1055,7 @@ const HoneyBeeRenderer = (() => {
     function renderSilkwoodSnapshot(target, game) {
       silkwood.draw(target.getContext('2d'), game);
     }
-    return { battle, title, portrait, renderSilkwoodSnapshot, drawHoneyGem, loadPowerHoney, flightDemo, renderStreamSnapshot, sisterAvailable: !!sisterFlight, loadSkyPilots, skyFlights, flightCacheBytes, loadHive, loadSilkwood, loadStageTwo, hasStreamBridge: () => !!stageTwo?.bridge };
+    return { battle, title, portrait, renderSilkwoodSnapshot, drawHoneyGem, loadPowerHoney, flightDemo, renderStreamSnapshot, sisterAvailable: !!sisterFlight, loadSkyPilots, skyFlights, flightCacheBytes, loadHive, loadGreenhouse, loadSilkwood, loadStageTwo, hasStreamBridge: () => !!stageTwo?.bridge };
   }
 
   return { createRenderer };

@@ -49,6 +49,8 @@ async function mountHoneyBeeGirl() {
   const aceDefeat = createQueenEvent(...aceLayers, true, true);
   const weaverEntrance = createQueenEvent(...aceLayers, false, false, true);
   const weaverDefeat = createQueenEvent(...aceLayers, true, false, true);
+  const blumeEntrance = createBlumeEvent(eventLayers[0], hud, controls, canvas, false);
+  const blumeDefeat = createBlumeEvent(eventLayers[0], hud, controls, canvas, true);
   let queenEvent = queenEntrance;
   let queenEventTime = null;
   let queenEventReplay = false;
@@ -139,13 +141,21 @@ async function mountHoneyBeeGirl() {
   let highlightedStage, stageRequest;
   const debugFps = byId('debug-fps');
   let debugRun = false;
+  let seamless = false;
+  let pendingStage = null;
+  let checkpoint = null;
+  const debugActions = byId('debug-actions');
+  const stageChoices = byId('stage-choices');
+  const seamlessButton = byId('seamless');
+  const chooseStage = byId('choose-stage');
+  const stageBack = byId('stage-back');
   const fpsCheck = byId('fps-check');
   const gemShadowTest = byId('gem-shadow-test');
   const gemTestLabels = ['GEM TEST: OFF', 'GEM TEST: SHADOW OFF', 'GEM TEST: SHADOW ON'];
   let gemTestMode = 0;
   gemShadowTest.addEventListener('click', () => {
     gemTestMode = (gemTestMode + 1) % gemTestLabels.length;
-    gemShadowTest.textContent = gemTestLabels[gemTestMode];
+    gemShadowTest.querySelector('span').textContent = gemTestLabels[gemTestMode];
   });
   const powerStats = byId('power-stats');
   let powerArtReady = false;
@@ -158,7 +168,7 @@ async function mountHoneyBeeGirl() {
   fpsCheck.addEventListener('click', () => {
     fpsVisible = !fpsVisible;
     fpsCheck.setAttribute('aria-pressed', String(fpsVisible));
-    fpsCheck.firstElementChild.textContent = fpsVisible ? 'ON' : 'OFF';
+    fpsCheck.querySelector('span').textContent = fpsVisible ? 'ON' : 'OFF';
     debugFps.hidden = !fpsVisible;
   });
   function loadHudImages(names) {
@@ -177,12 +187,8 @@ async function mountHoneyBeeGirl() {
     onAccess() {
       debugRun = true;
       canvas.parentElement.classList.add('is-debug-run');
-      screen = 'stage-select';
       title.hidden = overlay.hidden = hiveTrigger.hidden = true;
-      stageSelect.hidden = false;
-      stageStatus.textContent = '';
-      (stageButtons.find(button => button.dataset.stage === params.get('stage')) || stageButtons[0]).focus();
-      debugFps.hidden = !fpsVisible;
+      showDebugMenu(false);
     },
   });
 
@@ -228,6 +234,9 @@ async function mountHoneyBeeGirl() {
     const introAge = (sister ? SISTER_TURN_STEPS + GO_STEPS : INTRO_STEPS) - introSteps;
     const introMs = introAge * STEP * 1000;
     const waving = introAge < WAVE_STEPS;
+    const greenhousePlay = screen === 'play' && game.stage === 4 && !game.outcome;
+    audio.blumeWings(greenhousePlay && game.boss?.kind === HORNET_QUEEN);
+    audio.escapeWings(greenhousePlay && game.defeatedQueen ? game.escapeTime : null);
     render.battle(game, {
       bumble,
       slow, debugRun, gemShadows: !debugRun || gemTestMode !== 1, skyPilot, playerSample: debugRun ? playerSample : null,
@@ -270,8 +279,8 @@ async function mountHoneyBeeGirl() {
       shownBoss = activeBoss?.kind ?? null;
       bossHud.setAttribute('aria-hidden', String(!activeBoss));
       if (activeBoss) {
-        const names = game.stage === 2 ? ['RIPPLE GUARD', 'DRAGONFLY ACE'] : ['FLOWER GUARD', 'VESPA CLARIS'];
-        bossName.classList.toggle('silkwood', game.stage === 3 || game.stage === 5);
+        const names = game.stage === 4 ? ['FLEISCHFRESSER', 'MANTIS BLUME'] : game.stage === 2 ? ['RIPPLE GUARD', 'DRAGONFLY ACE'] : ['FLOWER GUARD', 'VESPA CLARIS'];
+        bossName.classList.toggle('silkwood', game.stage >= 3);
         bossName.textContent = 'BOSS:' + (game.stage === 5 ? game.bossName : (game.stage === 3 ? ['ARACHNE GUARDIAN', 'SILK WEAVER'] : names)[shownBoss === HORNET_QUEEN ? 1 : 0]);
       }
       else setHealth(bossHp, 0);
@@ -315,6 +324,8 @@ async function mountHoneyBeeGirl() {
     nextCue.hidden = true;
     audio.play(['menu-cancel']);
     audio.stopJingle();
+    audio.blumeWings(false);
+    audio.escapeWings(null);
     if (queenEventTime !== null) {
       queenEvent.close();
       audio.cancelQueenIntro();
@@ -329,6 +340,8 @@ async function mountHoneyBeeGirl() {
     shareRun.hidden = true;
     stageOneScore = 0;
     debugRun = false;
+    seamless = false;
+    pendingStage = checkpoint = null;
     canvas.parentElement.classList.remove('is-debug-run');
     powerStats.hidden = true;
     skyPilot = null;
@@ -376,7 +389,7 @@ async function mountHoneyBeeGirl() {
     title.hidden = overlay.hidden = true;
     canvas.hidden = hud.hidden = controls.hidden = false;
     backdrop.hidden = game.stage !== 1;
-    canvas.setAttribute('aria-label', ['花畑', '渓流', '絹糸の森', '', '女王の巣'][game.stage - 1] + 'の戦闘フィールド');
+    canvas.setAttribute('aria-label', ['花畑', '渓流', '絹糸の森', '廃温室', '女王の巣'][game.stage - 1] + 'の戦闘フィールド');
     if (queenEventTime === null) paint(false);
     else queenEvent.draw(queenEventTime);
     if (retry) bossHud.getAnimations().forEach(animation => animation.finish());
@@ -384,11 +397,12 @@ async function mountHoneyBeeGirl() {
 
   // Vespa replaces the Queen's dialogue but shares her combat type.
   function bossSceneId() {
-    return game.stage === 3 ? 'weaver' : game.stage === 1 ? 'vespa' : HORNET_QUEEN;
+    return game.stage === 4 ? 'blume' : game.stage === 3 ? 'weaver' : game.stage === 1 ? 'vespa' : HORNET_QUEEN;
   }
 
   function startBossEvent(defeated) {
-    queenEvent = game.stage === 3 ? (defeated ? weaverDefeat : weaverEntrance)
+    queenEvent = game.stage === 4 ? (defeated ? blumeDefeat : blumeEntrance)
+      : game.stage === 3 ? (defeated ? weaverDefeat : weaverEntrance)
       : game.stage === 2 ? (defeated ? aceDefeat : aceEntrance) : (defeated ? queenDefeat : queenEntrance);
     queenEvent.load();
     if (game.stage === 2) render.renderStreamSnapshot(aceBackdrop, game);
@@ -397,6 +411,7 @@ async function mountHoneyBeeGirl() {
     game.warning = 0;
     game.sounds.delete('boss-warning');
     input.reset();
+    audio.blumeWings(false);
     screen = 'queen-event';
     queenEventTime = 0;
     accumulator = 0;
@@ -408,7 +423,7 @@ async function mountHoneyBeeGirl() {
 
   function finishBossEvent({ skipped }) {
     if (queenEventTime === null) return;
-    const defeated = queenEvent === queenDefeat || queenEvent === aceDefeat || queenEvent === weaverDefeat;
+    const defeated = queenEvent === queenDefeat || queenEvent === aceDefeat || queenEvent === weaverDefeat || queenEvent === blumeDefeat;
     queenEvent.close();
     queenEventTime = null;
     accumulator = 0;
@@ -507,17 +522,21 @@ async function mountHoneyBeeGirl() {
     const bonus = clear ? 'HP × ' + game.hp + '   +' + game.clearBonus.life.toLocaleString('en-US')
       + '\nBOMB × ' + game.bombs + '   +' + game.clearBonus.bomb.toLocaleString('en-US') + '\n\n' : '';
     const chance = clear && game.bossChanceText ? game.bossChanceText + '\n' : '';
-    let message = (game.stage === 5 ? "STAGE05 / QUEEN'S HIVE\nTRUE QUEEN DEFEATED\n" : game.stage === 3 ? 'STAGE03 / SILKWOOD FOREST\n' : game.stage === 2 ? 'STAGE02 / FOREST STREAM\n' : '') + game.pilot.name + '\n' + chance + bonus + 'SCORE  ' + padded(game.score);
-    if (!debugRun) {
+    let message = (game.stage === 4 ? 'STAGE04 / VIOLET GREENHOUSE\nDIVE SUCCESS  ' +
+      game.bridgePasses.filter(p => p.success).length + ' / ' + game.bridgePasses.length + '\n' : game.stage === 5 ? "STAGE05 / QUEEN'S HIVE\nTRUE QUEEN DEFEATED\n" : game.stage === 3 ? 'STAGE03 / SILKWOOD FOREST\n' : game.stage === 2 ? 'STAGE02 / FOREST STREAM\n' : '') + game.pilot.name + '\n' + chance + bonus + 'SCORE  ' + padded(game.score);
+    if (!debugRun || (seamless && game.stage < 5)) {
       showPanel('intermission', 'STAGE CLEAR!', message, '');
-      nextCue.textContent = game.stage === 1 ? 'NEXT  /  STAGE 2' : game.stage === 4 ? 'NEXT  /  BONUS 2nd' : 'NEXT  /  BONUS STAGE';
-      const next = transition = { elapsed: 0, stalled: 0, position: null, ready: false };
-      const assets = game.stage === 1 ? render.loadStageTwo() : prepareBonus(game.characterId);
+      const destination = [null, 2, 'bonus', 4, 'violet'][game.stage];
+      const label = destination === 'bonus' ? 'BONUS STAGE' : destination === 'violet' ? 'BONUS 2nd' : 'STAGE ' + destination;
+      nextCue.textContent = 'NEXT  /  ' + label;
+      const next = transition = { elapsed: 0, stalled: 0, position: null, ready: false, destination };
+      const assets = typeof destination === 'number' ? loadStage(destination) : prepareBonus(game.characterId);
       assets.then(ok => { next.ready = true; next.loaded = ok; }, () => { next.ready = true; });
       return;
     }
     else if (clear) message += '\n\n' + flightMeter.finish(game, pilotArt(), render.flightCacheBytes(game, skyPilot), gemTestMode);
-    showPanel(game.outcome, clear ? 'STAGE CLEAR!' : 'GAME OVER', message, 'RETRY');
+    if (seamless && clear) showPanel('clear', 'ALL CLEAR!', message, 'RESTART');
+    else showPanel(game.outcome, clear ? 'STAGE CLEAR!' : 'GAME OVER', message, 'RETRY');
   }
 
   function advanceIntermission(dt) {
@@ -530,8 +549,8 @@ async function mountHoneyBeeGirl() {
     if (!next.loaded) {
       closeSkyDash();
       showPanel('stage-clear', 'LOAD ERROR', '次のステージを読み込めませんでした。', 'RETRY');
-    } else if (game.stage === 1) {
-      startStageTwo();
+    } else if (typeof next.destination === 'number') {
+      launchStage(next.destination, game);
     } else {
       revealBonus();
     }
@@ -615,7 +634,7 @@ async function mountHoneyBeeGirl() {
   let skyScreen;
   const picker = createCharacterSelect(byId('character-select'), titleHoney, audio,
     id => bonusSelected && debugRun ? openSkyDash(id) : play(true, id),
-    () => bonusSelected && debugRun ? leaveSkyDash() : showTitle(),
+    () => debugRun ? showDebugMenu(!seamless, highlightedStage) : showTitle(),
     (ctx, demo, time) => render.flightDemo(ctx, demo, time), () => render.sisterAvailable);
   function closeSkyDash() {
     skyScreen?.dispose();
@@ -634,7 +653,15 @@ async function mountHoneyBeeGirl() {
     if (screen === 'defeat-ready' && performance.now() >= resultInputsAfter) openScoreEntry();
   });
   function finishSkyDash(result) {
-    if (screen !== 'bonus' || debugRun || bonusTally) return;
+    if (screen !== 'bonus' || bonusTally) return;
+    if (seamless) {
+      // The first bonus returns a delta; Violet already includes the running score.
+      return advanceFromBonus(3, {
+        characterId: game.characterId, powerLevel: game.powerLevel,
+        score: game.score + result.score, hp: result.hp, bombs: result.bombs,
+      });
+    }
+    if (debugRun) return;
     closeSkyDash();
     bonusTally = result;
     game.score += result.score;
@@ -645,14 +672,8 @@ async function mountHoneyBeeGirl() {
   }
   function leaveSkyDash() {
     closeSkyDash();
-    if (!debugRun) return showTitle();
-    overlay.hidden = true;
-    screen = 'stage-select';
-    debugFps.hidden = !fpsVisible;
-    stageSelect.hidden = false;
-    stageStatus.textContent = '';
-    stageButtons.find(button => button.dataset.stage === (violetPreview ? 'violet' : 'bonus')).focus();
-    violetPreview = false;
+    if (!debugRun || seamless) return showTitle();
+    showDebugMenu(true, stageButtons.find(button => button.dataset.stage === (violetPreview ? 'violet' : 'bonus')));
   }
 
   async function loadSkyDash() {
@@ -669,23 +690,64 @@ async function mountHoneyBeeGirl() {
     return window.HBGSkyFile;
   }
 
-  // Called after the regular Stage 4 tally. Stage 5 has no Game implementation yet.
-  // Pass the settled snapshot to its normal initializer once that route exists.
   function continueAfterViolet(carry) {
     if (screen !== 'bonus' || !skyScreen?.violet) return;
-    if (debugRun) {
+    if (debugRun && !seamless) {
       leaveSkyDash();
       stageStatus.textContent = '2nd  /  ' + padded(carry.score) + '   HP ' + carry.hp + '   BOMB ' + carry.bombs;
       return;
     }
+    advanceFromBonus(5, carry);
+  }
+
+  function makeStage(stage) {
+    if (stage === 5) return new HiveGame();
+    return new Game({ stage, measureQueenDrop: benchmarkGems || gemTestMode !== 0, bridgeEnabled: render.hasStreamBridge() });
+  }
+
+  async function loadStage(stage) {
+    try {
+      if (stage === 2) {
+        aceEntrance.load();
+        aceDefeat.load();
+        return await render.loadStageTwo();
+      }
+      if (stage === 3) return (await Promise.all([render.loadSilkwood(), weaverEntrance.load(), weaverDefeat.load()])).every(Boolean);
+      if (stage === 4) return (await Promise.all([render.loadGreenhouse(), blumeEntrance.load(), blumeDefeat.load()])).every(Boolean);
+      if (stage === 5) return await render.loadHive();
+      return stage === 1;
+    } catch (error) {
+      console.warn('Stage load failed', stage, error);
+      return false;
+    }
+  }
+
+  function launchStage(stage, source) {
+    const { characterId, score, hp, bombs, powerLevel } = source;
+    const carry = { characterId, score, hp, bombs, powerLevel };
+    checkpoint = seamless ? carry : null;
+    game = makeStage(stage);
+    debugFps.hidden = !debugRun || !fpsVisible;
+    gamepad.suspend();
+    play(true, characterId, powerLevel, debugRun && !seamless ? null : carry);
+  }
+
+  function advanceFromBonus(stage, carry) {
     closeSkyDash();
-    const next = new Game({stage:5});
-    if (next.stage !== 5) {
-      showPanel('stage-error', 'STAGE 5', 'ステージ5は開発中です。', 'TITLE');
+    pendingStage = { stage, carry };
+    resumePendingStage();
+  }
+  async function resumePendingStage() {
+    const pending = pendingStage;
+    showPanel('bonus-loading', 'STAGE ' + pending.stage, 'NOW LOADING', '');
+    const ready = await loadStage(pending.stage);
+    if (pending !== pendingStage) return;
+    if (!ready) {
+      showPanel('stage-clear', 'LOAD ERROR', 'ステージ' + pending.stage + 'を読み込めませんでした。', 'RETRY');
       return;
     }
-    game = next;
-    play(true, carry.characterId, carry.powerLevel, carry);
+    pendingStage = null;
+    launchStage(pending.stage, pending.carry);
   }
 
   async function prepareViolet(characterId) {
@@ -700,20 +762,21 @@ async function mountHoneyBeeGirl() {
     }
     const maxHp = HoneyBeeGame.PILOTS[characterId].maxHp;
     const sky = location.protocol === 'file:' ? await loadSkyDash() : await import('./sky-dash.mjs?v=20261217-4');
-    const source = debugRun ? {characterId, score:0, hp:maxHp-2, bombs:2, powerLevel:1} : game;
+    const source = debugRun && !seamless ? {characterId, score:0, hp:maxHp-2, bombs:2, powerLevel:1} : game;
     skyScreen = await mountViolet(skyRoot, {source,maxHp,audio,sky,drawHoneyGem:render.drawHoneyGem,
-      preview:debugRun, onExit:leaveSkyDash, onContinue:continueAfterViolet});
+      preview:debugRun && !seamless, autoContinue:seamless, onExit:leaveSkyDash, onContinue:continueAfterViolet});
     return true;
   }
 
   async function prepareBonus(characterId) {
-    if (game.stage === 4 || (debugRun && violetPreview)) return prepareViolet(characterId);
+    const preview = debugRun && !seamless;
+    if (preview ? violetPreview : game.stage === 4) return prepareViolet(characterId);
     const { mountSkyDash } = await loadSkyDash();
     skyScreen = mountSkyDash(skyRoot, { characterId, audio, drawHoneyGem: render.drawHoneyGem, onExit: leaveSkyDash,
-      onFinish: debugRun ? null : finishSkyDash,
-      source: debugRun ? {hp:HoneyBeeGame.PILOTS[characterId].maxHp-2,bombs:2} : game,
+      onFinish: preview ? null : finishSkyDash,
+      source: preview ? {hp:HoneyBeeGame.PILOTS[characterId].maxHp-2,bombs:2} : game,
       playerHp: HoneyBeeGame.PILOTS[characterId].maxHp });
-    return debugRun || skyScreen.prepare();
+    return preview || skyScreen.prepare();
   }
 
   function revealBonus() {
@@ -742,7 +805,7 @@ async function mountHoneyBeeGirl() {
     } catch (error) {
       console.warn('Bonus stage load failed', error);
       if (owner !== game) return closeSkyDash();
-      if (!debugRun) {
+      if (!debugRun || seamless) {
         closeSkyDash();
         showPanel('stage-clear', 'LOAD ERROR', 'ボーナスステージの読み込みに失敗しました。\nファイルを確認して再試行してください。', 'RETRY');
         return;
@@ -787,9 +850,52 @@ async function mountHoneyBeeGirl() {
     gamepad.suspend();
   };
 
+  function showDebugMenu(selecting, focus) {
+    seamless = bonusSelected = violetPreview = false;
+    screen = 'stage-select';
+    title.hidden = overlay.hidden = true;
+    stageStatus.textContent = '';
+    stageSelect.hidden = false;
+    debugFps.hidden = !fpsVisible;
+    byId('stage-select-title').textContent = selecting ? 'SELECT STAGE' : 'DEBUG MODE';
+    debugActions.hidden = selecting;
+    stageChoices.hidden = !selecting;
+    stageBack.textContent = selecting ? 'BACK' : 'TITLE';
+    if (selecting) {
+      for (const button of [fpsCheck, gemShadowTest, bossEventButton, stageBack]) {
+        stageSelect.insertBefore(button, stageStatus);
+      }
+      focus ??= stageButtons.find(button => button.dataset.stage === params.get('stage')) || stageButtons[0];
+    } else {
+      debugActions.append(bossEventButton, fpsCheck, gemShadowTest, stageBack);
+      focus ??= seamlessButton;
+    }
+    focus.focus({preventScroll: true});
+    gamepad.suspend();
+  }
+
+  function backFromDebug() {
+    if (stageRequest) return;
+    if (debugActions.hidden) showDebugMenu(false, chooseStage);
+    else showTitle();
+  }
+  chooseStage.onclick = () => {
+    audio.play(['menu-confirm']);
+    showDebugMenu(true);
+  };
+  seamlessButton.onclick = () => {
+    audio.play(['menu-confirm']);
+    seamless = true;
+    checkpoint = null;
+    bonusSelected = violetPreview = false;
+    game = makeStage(1);
+    stageSelect.hidden = true;
+    start.click();
+  };
+
   function moveStage(step) {
     if (stageRequest) return;
-    const choices = [...stageButtons, fpsCheck, gemShadowTest, bossEventButton, byId('stage-back')];
+    const choices = [...stageSelect.querySelectorAll('button:enabled')].filter(b => !b.closest('[hidden]'));
     const focused = document.activeElement;
     const from = choices.indexOf(choices.includes(focused) ? focused : highlightedStage);
     const next = choices[Math.max(0, Math.min(choices.length - 1, from + step))];
@@ -797,13 +903,15 @@ async function mountHoneyBeeGirl() {
     audio.play(['menu-cursor']);
     next.focus();
   }
-  for (const button of stageButtons) {
+  for (const button of stageSelect.querySelectorAll('button')) {
     button.addEventListener('focus', () => {
       highlightedStage?.removeAttribute('aria-current');
       highlightedStage = button;
       button.setAttribute('aria-current', 'true');
-      button.prepend(stageCursor);
+      button.append(stageCursor);
     });
+  }
+  for (const button of stageButtons) {
     button.addEventListener('click', async () => {
       if (screen !== 'stage-select' || stageRequest) return;
       button.focus();
@@ -816,24 +924,19 @@ async function mountHoneyBeeGirl() {
         return;
       }
       const stage = Number(button.dataset.stage);
-      if (stage === 2 || stage === 3 || stage === 5) {
-        const request = stageRequest = Symbol();
-        stageStatus.textContent = 'NOW LOADING';
-        const ready = stage === 5 ? await render.loadHive() : stage === 3
-          ? (await Promise.all([render.loadSilkwood(), weaverEntrance.load(), weaverDefeat.load()])).every(Boolean)
-          : await render.loadStageTwo();
-        if (stageRequest !== request) return;
-        stageRequest = null;
-        stageStatus.textContent = ready ? '' : 'ステージ' + stage + 'を読み込めませんでした。';
-        if (!ready) return;
-      }
-      if (stage === 2) { aceEntrance.load(); aceDefeat.load(); }
-      game = stage === 5 ? new HiveGame() : new Game({ stage, measureQueenDrop: benchmarkGems || gemTestMode !== 0, bridgeEnabled: render.hasStreamBridge() });
+      const request = stageRequest = Symbol();
+      stageStatus.textContent = 'NOW LOADING';
+      const ready = await loadStage(stage);
+      if (stageRequest !== request) return;
+      stageRequest = null;
+      stageStatus.textContent = ready ? '' : 'ステージ' + stage + 'を読み込めませんでした。';
+      if (!ready) return;
+      game = makeStage(stage);
       stageSelect.hidden = true;
       start.click();
     });
   }
-  byId('stage-back').addEventListener('click', () => showTitle(byId('options')));
+  stageBack.addEventListener('click', backFromDebug);
   stageSelect.addEventListener('keydown', event => {
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
       event.preventDefault();
@@ -841,7 +944,7 @@ async function mountHoneyBeeGirl() {
     } else if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      showTitle(byId('options'));
+      backFromDebug();
     } else if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault();
     }
@@ -868,7 +971,7 @@ async function mountHoneyBeeGirl() {
   }
   byId('help').addEventListener('click', () => showPanel(
     'help', 'HOW TO PLAY',
-    'PC　方向キー / WASD で移動\nShift で低速、X でボム、C でACTION、P / Esc でポーズ\n\nゲームパッド（スマホもUSB・Bluetooth対応）\n接続後、画面をタップしてパッドのボタンを押す\n左スティック / 十字キーで移動\nLB / L1 で低速、B / ○ でボム、X / □ でACTION\nMenu / OPTIONS でポーズ、A / × で決定\n\nスマートフォン　指を動かした分だけ自機が移動します。\n指を止めると自機も停止します。\nSLOW で速度切替、BOMB でボム\n\nショットは自動で発射します。\nDIVE UNDER! が出たら、QTEバーがなくなる前にACTIONで橋の下を潜ろう！',
+    'PC　方向キー / WASD で移動\nShift で低速、X でボム、C でACTION、P / Esc でポーズ\n\nゲームパッド（スマホもUSB・Bluetooth対応）\n接続後、画面をタップしてパッドのボタンを押す\n左スティック / 十字キーで移動\nLB / L1 で低速、B / ○ でボム、X / □ でACTION\nMenu / OPTIONS でポーズ、A / × で決定\n\nスマートフォン　指を動かした分だけ自機が移動します。\n指を止めると自機も停止します。\nSLOW で速度切替、BOMB でボム\n\nショットは自動で発射します。\nDIVE UNDER! が出たら、QTEバーがなくなる前にACTIONで橋や鉄骨の下を潜ろう！',
     'BACK',
   ));
   for (const row of byId('game-options').querySelectorAll('.option-row')) {
@@ -915,30 +1018,23 @@ async function mountHoneyBeeGirl() {
     showPanel('options', 'OPTION', '', 'BACK');
     byId('game-options').querySelector('button').focus();
   });
-  async function enterStageTwo() {
+  async function enterNextStage(stage) {
     const source = game;
-    const button = debugRun ? nextStage : primary;
-    if (game.stage !== 1 || button.disabled) return;
+    const button = screen === 'clear' ? nextStage : primary;
+    if (button.disabled) return;
     button.disabled = true;
-    const loaded = await render.loadStageTwo();
+    const loaded = await loadStage(stage);
     button.disabled = false;
-    if (source !== game || screen !== (debugRun ? 'clear' : 'stage-clear')) return;
+    if (source !== game || !['clear','stage-clear'].includes(screen)) return;
     if (!loaded) {
-      byId('overlay-text').textContent = 'STAGE 2 LOAD ERROR';
+      byId('overlay-text').textContent = 'STAGE ' + stage + ' LOAD ERROR';
       button.focus();
       return;
     }
-    startStageTwo();
-  }
-  function startStageTwo() {
-    const source = game;
-    const { characterId, powerLevel } = source;
-    aceEntrance.load(); aceDefeat.load();
-    game = new Game({ stage: 2, measureQueenDrop: benchmarkGems || gemTestMode !== 0, bridgeEnabled: render.hasStreamBridge() });
-    play(true, characterId, powerLevel, debugRun ? null : source);
+    launchStage(stage, source);
   }
   nextStage.addEventListener('click', () => {
-    if (debugRun && screen === 'clear') enterStageTwo();
+    if (debugRun && !seamless && screen === 'clear' && game.stage === 1) enterNextStage(2);
   });
   backTitle.addEventListener('click', () => {
     if (performance.now() >= resultInputsAfter) showTitle();
@@ -948,11 +1044,19 @@ async function mountHoneyBeeGirl() {
     if (screen === 'help') showTitle(byId('help'));
     else if (screen === 'options' || screen === 'stage-error') showTitle(byId('options'));
     else if (screen === 'stage-clear') {
-      if (game.stage === 1) enterStageTwo();
+      if (pendingStage) resumePendingStage();
+      else if (game.stage === 1 || game.stage === 3) enterNextStage(game.stage + 1);
       else openSkyDash(game.characterId);
     }
     else if (screen === 'clear' && !debugRun) showEnding();
-    else play(screen !== 'pause');
+    else if (seamless && screen === 'clear') {
+      const id = game.characterId;
+      checkpoint = null;
+      game = makeStage(1);
+      play(true, id);
+    } else if (seamless && checkpoint && screen === 'defeat-ready') {
+      launchStage(game.stage, checkpoint);
+    } else play(screen !== 'pause');
   });
 
   function selectMenuButton(step = 0) {
@@ -982,7 +1086,7 @@ async function mountHoneyBeeGirl() {
       return;
     }
     if (screen === 'stage-select') {
-      if (pad.secondary) showTitle(byId('options'));
+      if (pad.secondary) backFromDebug();
       else if (pad.confirm) (stageSelect.contains(document.activeElement) ? document.activeElement : highlightedStage)?.click();
       else if (pad.menuStep) moveStage(pad.menuStep);
       return;
@@ -1168,7 +1272,13 @@ async function mountHoneyBeeGirl() {
       const previousTime = queenEventTime;
       queenEventTime += Math.min(delta, .1);
       if (queenEvent === weaverDefeat && previousTime < queenEvent.snapAt && queenEventTime >= queenEvent.snapAt) audio.silkSnap();
-      if (queenEvent === queenEntrance || queenEvent === aceEntrance || queenEvent === weaverEntrance) audio.advanceQueenIntro(queenEventTime);
+      if (queenEventReplay && queenEvent.cues) {
+        for (const [offset, sound] of queenEvent.cues) {
+          const at = queenEvent.warningEnd + offset;
+          if (previousTime < at && queenEventTime >= at) audio.play([sound]);
+        }
+      }
+      if (queenEvent === blumeEntrance || queenEvent === queenEntrance || queenEvent === aceEntrance || queenEvent === weaverEntrance) audio.advanceQueenIntro(queenEventTime);
       const end = queenEventReplay ? queenEvent.end : queenEvent.warningEnd;
       if (queenEventTime >= end) {
         finishBossEvent({ skipped: !queenEventReplay });
@@ -1261,6 +1371,11 @@ function createFlightMeter(element) {
     shownAt = now;
     const { mean, maximum, p95 } = frameStats(times.slice(0, count).sort());
     const fps = 'FPS ' + (1 / delta).toFixed(1) + ' / AVG ' + (1000 / mean).toFixed(1) + ' / MIN ' + (1000 / maximum).toFixed(1);
+    // Keep the playfield visible below the boss bar in the greenhouse.
+    if (game?.stage === 4 && game.boss) {
+      element.textContent = fps;
+      return;
+    }
     element.textContent = game ? [
       'DEBUG / ' + game.pilot.name + ' / ' + art,
       fps,

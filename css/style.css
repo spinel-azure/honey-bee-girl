@@ -633,3 +633,19 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 #stage-select #stage-status {bottom:1%; font-size:3cqw;}
 #stage-select {gap:1.4cqw;}
 #stage-select .stage-list button {min-height:9cqw;}
+
+/* HIVE ACCESS: reuse the settings controls and their state in both menus. */
+#stage-select:has(#debug-actions:not([hidden])) { gap: 6cqw; }
+#debug-actions.stage-list { width: 78cqw; gap: 2.6cqw; }
+#stage-select #debug-actions button {
+  width: 100%; min-height: 11.5cqw; padding: 0 8.5cqw;
+  font-size: 4.25cqw; white-space: nowrap;
+}
+#stage-select #debug-actions #gem-shadow-test { font-size: 3.1cqw; }
+#stage-select > #fps-check { font-size: 4.25cqw; }
+#stage-select > #gem-shadow-test { font-size: 3.05cqw; white-space: nowrap; }
+#stage-select > button #stage-cursor { inset-inline-start: -9cqw; }
+#debug-actions #seamless { background: #432052; border-color: #c391dc; color: #aaffef; }
+#debug-actions #stage-back { margin-top: 2cqw; width: 46cqw; justify-self: center; }
+#stage-select button[aria-current="true"] { border-color: #ffca5b; color: #ffdc83; }
+#stage-select > #stage-back[aria-current="true"] { padding-inline: 10cqw; }

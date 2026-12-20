@@ -59,7 +59,7 @@ function royalVolley(duel,b){
   const clamp = v => Math.max(0,Math.min(1,v));
   const ease = v => clamp(v)**2*(3-2*clamp(v));
 
-  // Only the debug stage selector constructs this route. Keep its score local.
+  // Stage select and seamless debug runs share the same hive route.
   return class HiveGame extends Game {
     reset(id) {
       super.reset(id);

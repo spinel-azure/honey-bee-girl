@@ -10,19 +10,22 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <title>HONEY★BEE★GIRL</title>
   <link rel="preload" as="image" href="./assets/splash/spinel_logo.avif">
-  <link rel="stylesheet" href="./css/style.css?v=20261218-2">
-  <script defer src="./js/game.js?v=20261219-11"></script>
+  <link rel="stylesheet" href="./css/style.css?v=20261220-3">
+  <script defer src="./js/greenhouse.js?v=20261220-3"></script>
+  <script defer src="./js/greenhouse-art.js?v=20261220-2"></script>
+  <script defer src="./js/blume-event.js?v=20261220-2"></script>
+  <script defer src="./js/game.js?v=20261220-2"></script>
   <script defer src="./js/hive-route.js?v=20261219-9"></script>
   <script defer src="./js/hive-game.js?v=20261219-10"></script>
   <script defer src="./js/hive-landscape.js?v=20261219-9"></script>
   <script defer src="./js/input.js?v=20261216"></script>
   <script defer src="./js/gamepad.js?v=20261217-2"></script>
-  <script defer src="./js/audio.js?v=20261219-1"></script>
+  <script defer src="./js/audio.js?v=20261220-2"></script>
   <script defer src="./js/honey-gem.js"></script>
   <script defer src="./js/stage-two-landscape.js"></script>
   <script defer src="./js/stage-terrain.js"></script>
   <script defer src="./js/silkwood.js?v=20261218-1"></script>
-  <script defer src="./js/renderer.js?v=20261219-12"></script>
+  <script defer src="./js/renderer.js?v=20261220-4"></script>
   <script defer src="./js/score-code.js?v=20261216-2"></script>
   <script defer src="./js/name-entry.js"></script>
   <script defer src="./js/attract.js?v=20261216-2"></script>
@@ -37,8 +40,8 @@
   <script defer src="./js/hive-access.js"></script>
   <script defer src="./js/honeycomb-indicator.js"></script>
   <script defer src="./js/sky-rewards.js?v=20261217-2"></script>
-  <script defer src="./js/violet-scene.js?v=20261217-5"></script>
-  <script defer src="./js/main.js?v=20261219-1"></script>
+  <script defer src="./js/violet-scene.js?v=20261220-1"></script>
+  <script defer src="./js/main.js?v=20261220-4"></script>
 </head>
 <body>
   <div id="studio-splash"><canvas width="540" height="960" role="img" aria-label="Spinel Game Studio"></canvas></div>
@@ -112,18 +115,22 @@
 
     <section id="stage-select" aria-labelledby="stage-select-title" hidden>
       <h2 id="stage-select-title">SELECT STAGE</h2>
-      <div class="stage-list">
+      <div id="debug-actions" class="stage-list" hidden>
+        <button type="button" id="seamless">SEAMLESS MODE</button>
+        <button type="button" id="choose-stage">STAGE SELECT</button>
+      </div>
+      <div id="stage-choices" class="stage-list">
         <button type="button" data-stage="1">STAGE 1</button>
         <button type="button" data-stage="2">STAGE 2</button>
         <button type="button" data-stage="bonus">BONUS STAGE</button>
         <button type="button" data-stage="3">STAGE 3</button>
-        <button type="button" disabled>STAGE 4</button>
+        <button type="button" data-stage="4">STAGE 4</button>
         <button type="button" data-stage="violet">BONUS 2nd</button>
         <button type="button" data-stage="5">STAGE 5</button>
       </div>
       <canvas id="stage-cursor" width="64" height="64" aria-hidden="true"></canvas>
-      <button id="fps-check" type="button" aria-pressed="true">FPS CHECK <span>ON</span></button>
-      <button id="gem-shadow-test" type="button">GEM TEST: OFF</button>
+      <button id="fps-check" type="button" aria-pressed="true">FPS CHECK: <span>ON</span></button>
+      <button id="gem-shadow-test" type="button"><span>GEM TEST: OFF</span></button>
       <button id="boss-event" type="button">BOSS EVENT</button>
       <button id="stage-back" type="button">BACK</button>
       <p id="stage-status" role="status"></p>

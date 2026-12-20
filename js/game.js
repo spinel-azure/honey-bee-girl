@@ -1,4 +1,5 @@
 const HoneyBeeGame = (() => {
+  const greenhouse = typeof module !== 'undefined' ? require('./greenhouse.js') : GreenhouseStage;
   const WIDTH = 540;
   const HEIGHT = 960;
   const TOP = 0;
@@ -8,6 +9,17 @@ const HoneyBeeGame = (() => {
   const STREAM_TILE_HEIGHT = 959;
   const STREAM_PATTERN_HEIGHT = STREAM_TILE_HEIGHT * 3;
   const STREAM_SPEED = 76;
+  // v02: 540x192 sprite, support centres (65,96) and (475,96).
+  const GREENHOUSE = { tile: 863, joint: 393, top: 314, speed: greenhouse.speed, archTiles: [1, 3, 6, 8] };
+  // Atlas frames 0..48 follow the orthographic camera from +48° to -48°.
+  function archFrame(y) {
+    return clamp((y + 96) * 48 / HEIGHT, 0, 48);
+  }
+  function archY(x, y) {
+    const t = clamp((x - WIDTH / 2) / 205, -1, 1);
+    const pitch = (48 - 2 * archFrame(y)) * Math.PI / 180;
+    return 96 - 75 * Math.sin(pitch) * (1 - t * t);
+  }
   const STREAM_BRIDGE_ORIGINS = [-300, -1600];
   const DIVE_WINDOW = 1.65;
   const ACE_STREAM_SPEED = 300;
@@ -122,10 +134,10 @@ const HoneyBeeGame = (() => {
 
   class Game {
     constructor({ stage = 1, measureQueenDrop = false, bridgeEnabled = true, powerEnabled = false } = {}) {
-      this.stage = stage === 2 || stage === 3 ? stage : 1;
+      this.stage = stage === 2 || stage === 3 || stage === 4 ? stage : 1;
       this.powerEnabled = powerEnabled;
       this.bridgeEnabled = this.stage === 2 && bridgeEnabled;
-      this.enemyTypes = this.stage === 3 ? SILKWOOD_ENEMIES : this.stage === 2 ? STREAM_ENEMIES : ENEMIES;
+      this.enemyTypes = this.stage === 4 ? greenhouse.specs : this.stage === 3 ? SILKWOOD_ENEMIES : this.stage === 2 ? STREAM_ENEMIES : ENEMIES;
       this.bossClearDelayMs = measureQueenDrop ? BOSS_CLEAR_DELAY_MS : 0;
       this.reset();
     }
@@ -134,7 +146,7 @@ const HoneyBeeGame = (() => {
       this.characterId = characterId;
       this.powerLevel = 1;
       this.powerHoneys = [];
-      this.powerDrops = this.bridgeEnabled || this.stage === 5 ? [] : POWER_HONEY_DROPS[this.stage - 1].slice();
+      this.powerDrops = this.bridgeEnabled || this.stage === 4 || this.stage === 5 ? [] : POWER_HONEY_DROPS[this.stage - 1].slice();
       this.nextPowerHoney = 0;
       this.powerNoticeUntil = 0;
       this.powerBonus = false;
@@ -150,6 +162,16 @@ const HoneyBeeGame = (() => {
       this.streamDistance = 0;
       this.bridgePasses = this.bridgeEnabled ? STREAM_BRIDGE_ORIGINS.map(origin => ({ origin, state: "waiting",
         remaining: 0, diveTime: 0, farStart: null })) : [];
+      if (this.stage === 4) {
+        this.tick = 0;
+        this.cues = [];
+        this.slashes = [];
+        this.powerDrops = [[3.8, 145], [16.5, 395]];
+        this.bridgePasses = GREENHOUSE.archTiles.map(tile => ({
+          origin: GREENHOUSE.top + GREENHOUSE.joint - 96 - tile * GREENHOUSE.tile,
+          state: 'waiting', remaining: 0, diveTime: 0, success: false,
+        }));
+      }
       this.diveAmount = 0;
       this.defeatedAce = null;
       this.aceRetreatTime = null;
@@ -399,6 +421,33 @@ const HoneyBeeGame = (() => {
       if (!bridge) return;
       bridge.state = "dived";
       this.sounds.add('menu-confirm');
+    }
+
+    advanceArches(dt) {
+      let diving = false;
+      for (const pass of this.bridgePasses) {
+        if (pass.state === 'done') continue;
+        const y = pass.origin + this.streamDistance;
+        const gap = this.player.y - (y + archY(this.player.x, y));
+        if (pass.state === 'waiting' && gap <= GREENHOUSE.speed * DIVE_WINDOW * 1.15 + 32) {
+          pass.state = 'warning';
+          pass.remaining = DIVE_WINDOW;
+        } else if (pass.state === 'warning') {
+          pass.remaining = Math.max(0, pass.remaining - dt);
+          if (pass.remaining < 1e-9 || gap <= 0) pass.state = 'missed';
+        }
+        if (pass.state === 'missed' && gap <= 0) {
+          pass.state = 'done';
+          this.hit();
+        } else if (pass.state === 'dived') {
+          pass.diveTime += dt;
+          if (gap < -64 && pass.diveTime >= .38) {
+            pass.state = 'done';
+            pass.success = true;
+          } else diving = true;
+        }
+      }
+      this.diveAmount = clamp(this.diveAmount + (diving ? dt * 4.5 : -dt * 3.2), 0, 1);
     }
 
     advanceBridges(dt) {
@@ -654,6 +703,7 @@ const HoneyBeeGame = (() => {
     }
 
     updateStage(dt) {
+      if (this.stage === 4) return greenhouse.update(this);
       const midbossAt = this.stage === 3 ? 40 : this.stage === 2 ? 42 : 33;
       if (this.elapsed >= midbossAt) {
         if (this.boss || this.nextBoss === null) return;
@@ -701,6 +751,10 @@ const HoneyBeeGame = (() => {
     advanceEnemies(dt) {
       for (const enemy of this.enemies) {
         enemy.age += dt;
+        if (this.stage === 4) {
+          greenhouse.move(this, enemy, dt);
+          continue;
+        }
         if (enemy.guard) {
           this.advanceGuard(enemy, dt);
           continue;
@@ -972,7 +1026,15 @@ const HoneyBeeGame = (() => {
           if (time >= .42) this.defeatedAce.y -= (130 + 1100 * (time - .42)) * dt;
           if (this.defeatedAce.y < -this.defeatedAce.size) this.defeatedAce = null;
         }
-        if (this.escapeTime !== null) {
+        if (this.stage === 4 && this.escapeTime !== null) {
+          this.escapeTime += dt;
+          if (!this.queenGemsReleased && this.escapeTime >= 2.31) this.releaseQueenGems();
+          if (this.defeatedQueen && this.escapeTime >= 2.31) {
+            const u = Math.min(1,(this.escapeTime-2.31)/.72);
+            this.defeatedQueen.y = this.escapeStartY - (this.escapeStartY + 195) * (.3*u+.7*u*u);
+            if (u === 1) this.defeatedQueen = null;
+          }
+        } else if (this.escapeTime !== null) {
           const previous = this.escapeTime;
           this.escapeTime += dt;
           if (previous < QUEEN_RETREAT_START && this.escapeTime >= QUEEN_RETREAT_START) this.sounds.add('queen-escape');
@@ -1004,7 +1066,10 @@ const HoneyBeeGame = (() => {
       if (this.stage === 2) this.streamDistance += speed * dt;
       this.player.invincible = Math.max(0, this.player.invincible - dt);
       this.moveWithInput(dt, input);
-      if (this.bridgePasses.length) this.advanceBridges(dt);
+      if (this.stage === 4) {
+        if (!this.boss) this.streamDistance += GREENHOUSE.speed * dt;
+        this.advanceArches(dt);
+      } else if (this.bridgePasses.length) this.advanceBridges(dt);
       if (this.gems.length) this.advanceGems(dt);
       const item = this.recovery;
       if (item) {
@@ -1037,7 +1102,7 @@ const HoneyBeeGame = (() => {
   }
 
   return {
-    HONEY_CHANCE, honeyChanceScore, TICKS_PER_SECOND, isStageBoss,
+    GREENHOUSE, archFrame, archY, HONEY_CHANCE, honeyChanceScore, TICKS_PER_SECOND, isStageBoss,
     Game, PILOTS, WIDTH, HEIGHT, TOP, BOTTOM, TILE_HEIGHT, PLAYER_SIZE, PLAYER_RADIUS, START_LIFE, BULLET_LIMIT, POWER_HONEY_SIZE, POWER_NOTICE_SECONDS,
     SILKWOOD_ENEMIES, FLOWER_GUARD, HORNET_QUEEN, BOSS_BLAST_DURATION, BOSS_EVENT_PROTECTION_SECONDS, STREAM_TILE_HEIGHT, STREAM_PATTERN_HEIGHT, STREAM_BRIDGE_ORIGINS, DIVE_WINDOW, QUEEN_TURN_FRAME_SECONDS, VESPA_PROFILE_SECONDS, QUEEN_RETREAT_START, isBossEnraged,
   };

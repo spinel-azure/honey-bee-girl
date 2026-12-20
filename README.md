@@ -79,3 +79,123 @@ node --test
 ゲーム本体はビルド不要です。GitHub Pagesでは公開元を `main` の `/(root)` に設定します。リポジトリ名のサブパスからも参照できるよう、素材とコードのURLは相対パスです。[GitHub Pagesの公開元設定](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 THS VRAMはWeb表示にWOFF2版を参照しています。フォントの文書は `assets/fonts/` にあります。
+
+## 著作権とゲーム素材の利用について
+
+© 2026 Spinel azure
+
+『HONEY★BEE★GIRL』に含まれるキャラクター、イラスト、背景画像、アニメーション、音楽、効果音、ロゴなどの権利は、それぞれの権利者に帰属します。
+
+ゲームの一般公開に伴って、ゲーム素材を自由に利用できるようになるわけではありません。通常のゲームプレイ、法令上認められる利用、以下のガイドラインで認める利用、または別途許可された利用を除き、ゲーム素材の転載、複製、改変、二次利用、再配布および商用利用を許諾していません。
+
+別途明記がない限り、ソースコードのライセンスはゲーム素材には適用されません。
+
+## 実況プレイ・動画配信ガイドライン
+
+SPINEL GAME STUDIO では、『HONEY★BEE★GIRL』の実況プレイ、動画投稿、ライブ配信、SNS での紹介を歓迎しています！
+
+以下の範囲であれば、事前のご連絡や個別の許可申請は不要です。
+
+### 歓迎する活動
+
+- 実況あり・実況なしのプレイ動画の投稿とライブ配信
+- 攻略動画、解説動画、レビュー動画の制作と投稿
+- タイムアタックやスコアアタックの動画投稿と配信
+- 自分のプレイ映像の編集、切り抜き、字幕の追加
+- SNS へのスクリーンショットやプレイ動画の投稿
+- ゲーム画面を使った動画サムネイルの制作
+- 動画投稿・配信サービスの公式機能による収益化（広告収益、投げ銭、メンバーシップなど）
+
+通常のプレイ中に流れる BGM や効果音は、プレイ映像の一部としてそのまま動画や配信に含めていただけます。ラスボス戦やエンディングを含め、ゲームの進行度による配信範囲の制限はありません。
+
+### このガイドラインで許可していないこと
+
+- BGM や効果音を単体で取り出して公開、配布すること
+- ゲーム内の楽曲を聴くことが主な目的となる動画の投稿や配信
+- キャラクター画像、背景、アニメーションなどを取り出し、単体または素材集として配布すること
+- ゲーム素材を無断で他のゲームやアプリなどに流用すること
+- ゲーム素材を使った商品を無断で販売すること
+- 本作品やゲーム素材を自分が制作したと偽ること
+- 公式の作品、動画、配信、アカウントであるかのように誤認させること
+- 第三者が本作品の楽曲やゲーム映像を Content ID などの権利管理システムに登録すること
+
+### クレジット表記のお願い
+
+動画の概要欄や配信ページなどで、以下の情報をご紹介いただけると嬉しいです。クレジット表記とリンクの掲載は任意です。
+
+- ゲームタイトル　HONEY★BEE★GIRL
+- 制作　SPINEL GAME STUDIO
+- © 2026 Spinel azure
+- [公式ゲームページ](https://spinel-azure.github.io/honey-bee-girl/)
+
+### ご注意
+
+- 本ガイドラインは、SPINEL GAME STUDIO が許諾できる権利の範囲内で適用されます。
+- 第三者が権利を持つ素材については、各権利者の利用条件が優先されます。
+- ご利用の動画投稿・配信サービスの規約を守ってください。
+- 本ガイドラインは、法令上認められた利用を制限しません。
+- 本ガイドラインは、必要に応じて更新することがあります。
+
+皆さまのプレイ動画や実況配信を楽しみにしています！
+
+SPINEL GAME STUDIO
+
+## Copyright and Game Asset Usage
+
+© 2026 Spinel azure
+
+The rights to the characters, illustrations, backgrounds, animations, music, sound effects, logos, and other assets in HONEY★BEE★GIRL belong to their respective rights holders.
+
+Making the game publicly available does not grant unrestricted permission to use its assets. Except for ordinary gameplay, uses permitted by law, uses covered by the guidelines below, or uses separately authorized, we do not grant permission to republish, copy, modify, reuse, redistribute, or commercially exploit game assets.
+
+Unless otherwise stated, the source code license does not apply to game assets.
+
+## Gameplay Video and Streaming Guidelines
+
+SPINEL GAME STUDIO welcomes gameplay videos, live streams, and social media posts featuring HONEY★BEE★GIRL!
+
+You do not need to contact us in advance or request individual permission for activities covered by these guidelines.
+
+### Activities we welcome
+
+- Posting gameplay videos and live streaming gameplay with or without commentary
+- Creating and posting walkthroughs, tutorials, and reviews
+- Posting videos and live streaming speedruns and score attacks
+- Editing, clipping, and adding subtitles to your own gameplay footage
+- Sharing screenshots and gameplay clips on social media
+- Creating video thumbnails using in-game screenshots
+- Monetizing videos and streams through official platform features such as advertising, tips, and memberships
+
+You may include in-game music and sound effects as they occur during normal gameplay in your videos and streams. You may show any part of the game, including the final boss and ending.
+
+### Activities not authorized by these guidelines
+
+- Extracting music or sound effects for standalone publication or distribution
+- Posting or streaming content primarily intended for listening to the game's music
+- Extracting and distributing artwork, backgrounds, animations, or other game assets individually or in collections
+- Reusing game assets in other games or applications without permission
+- Selling merchandise featuring game assets without permission
+- Falsely claiming that you created the game or its assets
+- Misleading viewers into thinking your work, video, stream, or account is official
+- Registering the game's music or footage with Content ID or similar rights management systems as a third party
+
+### Credits
+
+We would appreciate a mention in your video description or on your streaming page. Credits and links are optional.
+
+- Game title: HONEY★BEE★GIRL
+- Developed by SPINEL GAME STUDIO
+- © 2026 Spinel azure
+- [Official game page](https://spinel-azure.github.io/honey-bee-girl/)
+
+### Additional notes
+
+- These guidelines apply only to rights that SPINEL GAME STUDIO is authorized to license.
+- For third-party assets, the terms set by their respective rights holders take precedence.
+- Please follow the terms of the video or streaming platform you use.
+- These guidelines do not restrict uses permitted by law.
+- We may update these guidelines as needed.
+
+We look forward to watching your gameplay videos and live streams!
+
+SPINEL GAME STUDIO
