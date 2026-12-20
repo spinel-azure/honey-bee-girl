@@ -320,12 +320,11 @@ const HoneyBeeRenderer = (() => {
       const files = ['hall','room','seat','body','wings', ...Array.from({length:12}, (_, i) => 'queen-' + i)];
       hiveLoad = Promise.all([
         loadStageTwo(), loadSilkwood(), loadBlume(), loadImage(art + 'hornet_queen_02.avif'),
-        loadImage(art + 'hornet_face_01.avif'), loadImage('./assets/stage05/hornet_guard.png'), ...files.map(name => loadImage('./assets/stage05/' + name + '.png'))
-      ]).then(([aceReady, weaverReady, , queen, face, guard, ...images]) => {
+        loadBossFaces('queen', '_01'), loadImage('./assets/stage05/hornet_guard.png'), ...files.map(name => loadImage('./assets/stage05/' + name + '.png'))
+      ]).then(([aceReady, weaverReady, , queen, queenFaces, guard, ...images]) => {
         if (!aceReady || !weaverReady) throw new Error('Missing rematch assets');
         const royal = Array.from({length:6}, (_, i) =>
           rasterize(queen, [i*362,45,362,650],180,180,[43,6,94,168]));
-        const faces = gridFrames(face,512);
         hive = {
           draw: createHiveLandscape(ctx, images),
           guards: [0,1,2].map(pose => {
@@ -341,7 +340,7 @@ const HoneyBeeRenderer = (() => {
             return frame;
           }),
           frames: [queenFrames,stageTwo.aceFrames,silkwood.weaver,royal],
-          queen: { blink:[faces[0]], hit:faces.slice(1,4) },
+          queen: queenFaces,
           trueQueen: { blink:[rasterize(images[3],[434,45,386,386],512,512)] }
         };
         for (const frame of [...hive.guards,...hive.frames.flat()]) shadowMask(frame, enemyShadowMasks, '#190e2a');

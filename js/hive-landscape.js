@@ -76,7 +76,13 @@ function mine(t,a,up){
  const sway=lean*(15+24*s(travel/820)),dy=lean*94-approach/(up?1:rimScale)-drift
  const vx=-sway*.75,vy=-lean*144+drift
  const light=up?'#ffcb58':'#64eeff',trim=up?'#b86935':'#775191',wall=up?'#54303c':'#38264f'
- function project(x,y,z){let f=F/Math.max(34,z-depth);return [vx+(x-sway-vx)*f,vy+(y-dy-vy)*f]}
+ // Keep the rim on the scrolling floor. Tilt the sightline down the shaft
+ // with depth, stopping short of the near wall so it never turns inside out.
+ const lookDown=landing?150*Math.tanh(drift/320):0
+ function project(x,y,z){
+  const distance=Math.max(34,z-depth),f=F/distance
+  return [vx+(x-sway-vx)*f,vy+(y-dy-vy)*f+lookDown*z/distance]
+ }
  function opening(z,w=202,h=307){return [[-w,-h],[w,-h],[w,h],[-w,h]].map(([x,y])=>project(x,y,z))}
  rect(-270,-480,540,960,'#09051a')
  // Floor at bottom of shaft
