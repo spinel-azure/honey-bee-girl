@@ -187,10 +187,10 @@ function createHoneyBeeAudio() {
       alarm.play().catch(() => { silentAlarm = true; });
     }
   }
-  let defeatFade = 1;
+  let defeatFade = 1, throneLevel = 1;
   function setMusicLevel() {
     const fade = queenIntro ? Math.max(0, 1 - introTime / 1.9) : 1;
-    const level = settings.bgm.level / 10 * fade * defeatFade;
+    const level = settings.bgm.level / 10 * fade * defeatFade * throneLevel;
     if (musicGain) musicGain.gain.value = level;
     music.volume = musicGain ? 1 : level;
   }
@@ -315,6 +315,11 @@ function createHoneyBeeAudio() {
       else option.level = Math.max(0, Math.min(10, option.level + delta));
       applyVolumes();
       try { localStorage.setItem('honey-audio', JSON.stringify(settings)); } catch { /* Session only. */ }
+    },
+    throneVolume(level) {
+      if (level === throneLevel) return;
+      throneLevel = level;
+      setMusicLevel();
     },
     fadeDefeat(level) {
       defeatFade = level;

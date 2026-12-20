@@ -1,3 +1,26 @@
+// All boss portraits share the same 540 x 960 dialogue layout.
+function drawBossDialogue(ctx, elapsed, speaker, lines, count) {
+  if (elapsed < 0) return;
+  const u = Math.min(1, elapsed / .38);
+  const top = 960 - 230 * u * u * (3 - 2 * u);
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,.75)';
+  ctx.fillRect(0, top, 540, 230);
+  if (u === 1) {
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#fff';
+    ctx.font = '28px DotGothic16';
+    ctx.fillText(speaker, 24, top + 59);
+    ctx.font = '27px DotGothic16';
+    for (let i = 0; i < lines.length && count > 0; i++) {
+      ctx.fillText(lines[i].slice(0, count), 24, top + (lines.length === 3 ? 100 + i*38 : 119 + i*47), 492);
+      count -= lines[i].length;
+    }
+  }
+  ctx.restore();
+}
+
 function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = false, ace = false, weaver = false) {
   const ctx = canvas.getContext('2d');
   const warningEnd = defeated ? 0 : 2.19;
@@ -206,22 +229,11 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
     else if (ace) drawAce(time - portraitAt);
     else drawVespa(time, count);
     ctx.restore();
-    if (time < bandAt) return;
-    const top = 960-230*ease((time-bandAt)/.38);
-    ctx.fillStyle = 'rgba(0,0,0,.75)';
-    ctx.fillRect(0,top,540,230);
-    if (time < nameAt) return;
-    ctx.fillStyle = '#fff';
-    ctx.font = '28px DotGothic16';
-    ctx.fillText(weaver ? 'シルク・ウィーバー' : ace ? 'ドラゴンフライエース' : 'ヴェスパ・クラリス',24,top+59);
-    ctx.font = '27px DotGothic16';
     const second = weaver && count > pageBreak;
     const page = weaver ? silkPages[Number(second)] : lines;
     if (second) count -= pageBreak;
-    for (let row = 0; row < page.length && count > 0; row++) {
-      ctx.fillText(page[row].slice(0, count), 24, top + (page.length === 3 ? 100 + row * 38 : 119 + row * 47), 492);
-      count -= page[row].length;
-    }
+    const speaker = weaver ? 'シルク・ウィーバー' : ace ? 'ドラゴンフライエース' : 'ヴェスパ・クラリス';
+    drawBossDialogue(ctx, time-bandAt, speaker, page, count);
   }
   return {
     end, warningEnd, draw, load, snapAt: weaver && defeated ? snapAt : null,

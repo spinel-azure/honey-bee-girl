@@ -579,16 +579,18 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 #boss-event { color: #ffdd87; border-color: #e1ac59; }
 #boss-viewer, #boss-library { position: absolute; inset: 0; }
 #boss-library {
-  display: grid; grid-template-columns: repeat(2, 35cqw); place-content: center; gap: 2cqw;
+  display: grid; grid-template-columns: repeat(2, 35cqw); place-content: safe center; gap: 1cqw; overflow-y: auto;
   background: radial-gradient(ellipse at 50% 42%, #40242e, #160a18 70%);
 }
 #boss-library :is(h2,h3,p,#library-back) { grid-column: 1 / -1; text-align: center; margin: 0; }
-#boss-library h2 { font-size: 7cqw; color: #ffdc83; }
-#boss-library h3 { margin-top: 5cqw; color: #ffdc83; font-size: 4cqw; }
-#boss-library span, #boss-library p { display: block; color: #fff0c4; font: 4cqw/1.8 "DotGothic16", sans-serif; }
+#boss-library p:empty { display: none; }
+#boss-library h2 { font-size: 5.7cqw; white-space: nowrap; color: #ffdc83; }
+#boss-library h3 { margin-top: 1.6cqw; line-height: 1.25; color: #ffdc83; font-size: 4cqw; }
+#boss-library span, #boss-library p { display: block; color: #fff0c4; font: 4cqw/1.5 "DotGothic16", sans-serif; }
 #boss-library p { height: 8cqw; }
 #boss-viewer button { color: #fff0c4; background: #302031; border: 1px solid #bb8559; border-radius: 1cqw; }
-#boss-library button { min-height: max(44px, 11cqw); font: bold 4cqw "DotGothic16", sans-serif; }
+#boss-library button { min-height: 11cqw; font: bold 4cqw "DotGothic16", sans-serif; }
+#boss-library [data-scene="8"] { grid-column: 1 / -1; }
 #boss-library #library-back { justify-self: center; width: 32cqw; font: 4cqw "THS VRAM", monospace; }
 #boss-viewer button:focus { color: #35172d; background: #ffce61; }
 #event-player { position: absolute; inset: auto 1cqw .5cqw; display: flex; gap: 1cqw; height: 8cqw; }

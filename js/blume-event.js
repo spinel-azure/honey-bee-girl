@@ -51,23 +51,8 @@ function createBlumeEvent(canvas, hud, controls, field, defeated) {
     }
     scene(t);
     c.restore();
-    c.save();
-    const u = Math.min(1, Math.max(0, (t - (defeated ? .50 : .56)) / .38)),
-      y = 960 - 230 * u * u * (3 - 2 * u);
-    c.fillStyle = 'rgba(0,0,0,.75)';
-    c.fillRect(0, y, 540, 230);
-    if (u === 1) {
-      c.fillStyle = 'white';
-      c.font = '28px DotGothic16';
-      c.fillText('マンティス・ブルーメ', 24, y + 59);
-      c.font = '27px DotGothic16';
-      let count = letters.filter(a => a <= t).length;
-      for (let j = 0; j < rows.length && count > 0; j++) {
-        c.fillText(rows[j].slice(0, count), 24, y + (defeated ? 119 + j * 47 : 100 + j * 38), 492);
-        count -= rows[j].length
-      }
-    }
-    c.restore()
+    drawBossDialogue(c, t - (defeated ? .50 : .56), 'マンティス・ブルーメ', rows,
+      letters.filter(a => a <= t).length);
   }
 
   function close() {

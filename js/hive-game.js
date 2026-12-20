@@ -6,6 +6,7 @@ const HiveGame = (() => {
   // Slots 3 and 4 belong to the throne and awakening sequences.
   const rematches={claris:0,ace:1,weaver:2,blume:5};
   const PI=Math.PI, TRUE_HP=1100;
+  const seatedAt=5.5, speechDuration=7.6;
   function queenVolley(duel,b,hard) {
  const n=b.turn++%15, x=b.x,y=b.y+18
  const shot=(a,v,color,r=6)=>duel.enemyBullet(x,y,a,v,r,color)
@@ -64,6 +65,8 @@ function royalVolley(duel,b){
 
   // Stage select and seamless debug runs share the same hive route.
   return class HiveGame extends Game {
+    static get audienceEnd(){return 8.1+speechDuration;}
+    static get wingAt(){return 6.14+speechDuration;}
     reset(id) {
       super.reset(id);
       this.stage=5;
@@ -75,6 +78,8 @@ function royalVolley(duel,b){
       this.travel=this.offset=this.speed=0;
       this.chanceTotal=0;
       this.freedBees=[];
+      this.showAudience=true;
+      this.audienceComplete=false;
       this.impact=null;
       this.enter('hall');
     }
@@ -260,6 +265,20 @@ function royalVolley(duel,b){
       this.duration=(this.goal-this.startDist)/960+.42;
       this.enter('exit');
     }
+    // Hold only the queen's pose while the room and ambient motes keep moving.
+    get audienceTime(){
+      if(this.phase!=='throne'||!this.showAudience)return null;
+      const t=this.age-seatedAt;
+      return t>=0&&t<speechDuration?t:null;
+    }
+    get audienceRemaining(){return seatedAt+speechDuration-this.age;}
+    get throneTime(){
+      return this.age-(this.showAudience?Math.min(speechDuration,Math.max(0,this.age-seatedAt)):0);
+    }
+    get throneVolume(){
+      if(this.phase!=='throne'||!this.showAudience)return 1;
+      return 1-.58*ease((this.age-5.35)/.54)*(1-ease((this.throneTime-5.52)/.62));
+    }
     advanceRoute(dt) {
       const a=this.age;
       switch(this.phase){
@@ -305,8 +324,9 @@ function royalVolley(duel,b){
           break;
         }
         case 'throne':
-          if(a>=6.14&&a-dt<6.14)this.sounds.add('hive-wing');
-          if(a>=8.1)this.engage(3);
+          if(this.showAudience&&a>=seatedAt+speechDuration)this.audienceComplete=true;
+          if(this.throneTime>=6.14&&this.throneTime-dt<6.14)this.sounds.add('hive-wing');
+          if(this.throneTime>=8.1)this.engage(3);
           break;
         case 'awakening':
           if(a>=5.4){this.supply(route.awakening);this.engage(4);}

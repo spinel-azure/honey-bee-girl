@@ -176,3 +176,36 @@ test('cages ignore body contact and each release one normal power honey', () => 
     assert.equal(game.score,i===0?0:10000);
   }
 });
+
+test('Queen waits on the throne through dialogue, then launches once with music restored', () => {
+  for (const enabled of [true,false]) {
+    const g = new HiveGame();
+    g.up = true;
+    g.enter('throne');
+    g.showAudience = enabled;
+    let wings=0, speechFrames=0, quietest=1;
+    for(let i=0;i<1000 && !g.boss;i++){
+      g.update(dt);
+      quietest=Math.min(quietest,g.throneVolume);
+      if(g.audienceTime!==null){
+        speechFrames++;
+        assert.equal(g.boss,null);
+        assert.ok(Math.abs(g.throneTime-5.5)<1e-6);
+      }
+      if(g.sounds.has('hive-wing')){
+        wings++;
+        assert.equal(g.throneVolume,1);
+        assert.equal(g.audienceTime,null);
+      }
+      g.sounds.clear();
+    }
+    assert.equal(wings,1);
+    assert.equal(g.bossName,'HORNET QUEEN');
+    assert.equal(g.audienceComplete,enabled);
+    assert.ok(Math.abs(speechFrames-(enabled?456:0))<=1);
+    assert.ok(Math.abs(quietest-(enabled ? .42 : 1))<1e-6);
+    assert.ok(Math.abs(g.elapsed-(enabled?15.7:8.1))<dt+.00001);
+    assert.equal(g.bossChanceTicks,0);
+    assert.ok(g.bossProtection>0);
+  }
+});

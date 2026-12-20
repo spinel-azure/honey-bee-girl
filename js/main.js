@@ -228,12 +228,17 @@ async function mountHoneyBeeGirl() {
     }
   }
 
+  const touchButtons = controls.querySelector('.touch-controls');
   function paint(slow) {
     const ready = introSteps > GO_STEPS;
     const sister = game.characterId === 1;
     const introAge = (sister ? SISTER_TURN_STEPS + GO_STEPS : INTRO_STEPS) - introSteps;
     const introMs = introAge * STEP * 1000;
     const waving = introAge < WAVE_STEPS;
+    const audience = game.audienceTime != null;
+    if (hud.hidden !== audience) hud.hidden = audience;
+    touchButtons.style.visibility = audience ? 'hidden' : '';
+    audio.throneVolume(game.throneVolume ?? 1);
     const greenhousePlay = screen === 'play' && game.stage === 4 && !game.outcome;
     audio.blumeWings(screen === 'play' && !game.outcome && (game.stage === 4 || game.blumeRematch)
       && game.boss?.kind === HORNET_QUEEN);
@@ -320,6 +325,7 @@ async function mountHoneyBeeGirl() {
   }
 
   function showTitle(focus = start) {
+    audio.throneVolume(1);
     transition = null;
     primary.hidden = false;
     nextCue.hidden = true;
@@ -369,6 +375,7 @@ async function mountHoneyBeeGirl() {
       queenEventTime = null;
       if (!debugRun && !previous && game.stage !== 1) game = new Game();
       game.reset(characterId);
+      if (game.stage === 5) game.showAudience = eventScenes.shouldPlay(5, 'hornet-queen', 'before');
       if (previous) {
         game.score = previous.score;
         if (game.stage === 2) stageOneScore = game.score;
@@ -818,10 +825,65 @@ async function mountHoneyBeeGirl() {
     }
   }
 
+  // Preview owns its clock and media. Seeking never affects the current run or FIRST ONLY.
+  function createThronePreview() {
+    let preview, bgm, wing;
+    function pause() {
+      bgm?.pause();
+      wing?.pause();
+    }
+    function sync(track, t, volume, paused) {
+      if (paused || t < 0 || t >= track.duration || !volume) {
+        track.pause();
+        return;
+      }
+      track.volume = volume;
+      if (Math.abs(track.currentTime - t) > .2) track.currentTime = t;
+      if (track.paused) track.play().catch(() => {});
+    }
+    return {
+      warningEnd: 0, end: HiveGame.audienceEnd + HoneyBeeGame.BOSS_EVENT_PROTECTION_SECONDS,
+      async load() {
+        preview = new HiveGame();
+        preview.up = true;
+        preview.travel = 7110;
+        preview.enter('throne');
+        bgm ??= new Audio('./assets/bgm/hornet_queen.mp3');
+        wing ??= new Audio('./assets/stage05/wing.wav');
+        return render.loadHive();
+      },
+      draw(t, paused) {
+        canvas.hidden = false;
+        const fight = t - HiveGame.audienceEnd;
+        if (fight >= 0) {
+          if (!preview.boss) preview.engage(3);
+          preview.boss.age = preview.age = fight;
+          preview.bossProtection = Math.max(0, HoneyBeeGame.BOSS_EVENT_PROTECTION_SECONDS - fight);
+        } else {
+          if (preview.boss) {
+            preview.boss = null;
+            preview.enemies.length = 0;
+            preview.slot = 0;
+            preview.enter('throne');
+          }
+          preview.age = t;
+        }
+        preview.environmentTime = t;
+        render.drawThronePreview(preview);
+        const {bgm: music, se} = audio.settings;
+        sync(bgm, t, music.enabled ? music.level/10 * preview.throneVolume : 0, paused);
+        sync(wing, t - HiveGame.wingAt, se.enabled ? .55*Math.sqrt(se.level/10) : 0, paused);
+      },
+      pause,
+      close() { pause(); canvas.hidden = true; }
+    };
+  }
+
   const bossEventButton = byId('boss-event');
   const viewer = createBossViewer({
-    snap: audio.silkSnap,
-    scenes: [queenEntrance, queenDefeat, aceEntrance, aceDefeat, weaverEntrance, weaverDefeat],
+    snap: audio.silkSnap, playSound: audio.play,
+    scenes: [queenEntrance, queenDefeat, aceEntrance, aceDefeat, weaverEntrance, weaverDefeat,
+      blumeEntrance, blumeDefeat, createThronePreview()],
     async prepare(stage, active) {
       if (stage === 3) {
         if (!await render.loadSilkwood() || !active()) return false;
@@ -829,7 +891,7 @@ async function mountHoneyBeeGirl() {
       } else if (stage === 2) {
         if (!await render.loadStageTwo() || !active()) return false;
         render.renderStreamSnapshot(aceBackdrop, { scroll: 0, environmentTime: 0 });
-      } else backdrop.hidden = false;
+      } else if (stage === 1) backdrop.hidden = false;
       return true;
     },
     clear() {
@@ -1249,7 +1311,9 @@ async function mountHoneyBeeGirl() {
           introSteps--;
           game.moveWithInput(STEP, movement);
         } else {
+          const speaking = game.audienceTime != null;
           game.update(STEP, movement);
+          if (speaking && game.audienceComplete) eventScenes.complete(5, 'hornet-queen', 'before');
           const defeated = (game.defeatedQueen && game.escapeTime === null) || (game.defeatedAce && game.aceRetreatTime === null);
           const warning = game.sounds.has('boss-warning') && game.boss?.kind === HORNET_QUEEN;
           if (game.stage !== 5 && !game.outcome && (defeated || warning)) {

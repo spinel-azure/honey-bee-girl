@@ -320,8 +320,10 @@ const HoneyBeeRenderer = (() => {
       const files = ['hall','room','seat','body','wings', ...Array.from({length:12}, (_, i) => 'queen-' + i)];
       hiveLoad = Promise.all([
         loadStageTwo(), loadSilkwood(), loadBlume(), loadImage(art + 'hornet_queen_02.avif'),
-        loadBossFaces('queen', '_01'), loadImage('./assets/stage05/hornet_guard.png'), ...files.map(name => loadImage('./assets/stage05/' + name + '.png'))
-      ]).then(([aceReady, weaverReady, , queen, queenFaces, guard, ...images]) => {
+        loadBossFaces('queen', '_01'),
+        Promise.all(['01','02'].map(id => loadImage(art + 'queen_portrait_' + id + '.avif'))),
+        loadImage('./assets/stage05/hornet_guard.png'), ...files.map(name => loadImage('./assets/stage05/' + name + '.png'))
+      ]).then(([aceReady, weaverReady, , queen, queenFaces, portraits, guard, ...images]) => {
         if (!aceReady || !weaverReady) throw new Error('Missing rematch assets');
         const royal = Array.from({length:6}, (_, i) =>
           rasterize(queen, [i*362,45,362,650],180,180,[43,6,94,168]));
@@ -340,7 +342,7 @@ const HoneyBeeRenderer = (() => {
             return frame;
           }),
           frames: [queenFrames,stageTwo.aceFrames,silkwood.weaver,royal],
-          queen: queenFaces,
+          portraits, queen: queenFaces,
           trueQueen: { blink:[rasterize(images[3],[434,45,386,386],512,512)] }
         };
         for (const frame of [...hive.guards,...hive.frames.flat()]) shadowMask(frame, enemyShadowMasks, '#190e2a');
@@ -848,6 +850,56 @@ const HoneyBeeRenderer = (() => {
       }
     }
 
+    const royalLines = ['ついにここまで来たか…。','妾自ら手をくださねばならぬとは…。','小娘よ、覚悟せよ…！'];
+    const royalLetters = [];
+    let nextLetter = 1.14;
+    royalLines.forEach((line, row) => {
+      if (row === 2) nextLetter = 4.32;
+      for (const ch of line) {
+        royalLetters.push(nextLetter);
+        nextLetter += ch === '、' ? .16 : ch === '。' ? .27 : .072;
+      }
+    });
+    function drawQueenAudience(t, remaining) {
+      const smooth = v => { const u = Math.max(0,Math.min(1,v)); return u*u*(3-2*u); };
+      const alpha = smooth(t/.38)*smooth(remaining/.4);
+      const challenge = t >= 4.12;
+      const sheet = hive.portraits[Number(challenge)];
+      const width = sheet.naturalWidth/3;
+      let frame = 0;
+      if (!reducedMotion.matches) {
+        for (const at of [1.42,3.88,6.68]) {
+          const dt = t-at;
+          if (dt>=0 && dt<.19) frame = dt<.05 || dt>=.14 ? 1 : 2;
+        }
+      }
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = 'rgba(18,3,26,.70)';
+      ctx.fillRect(0,0,540,960);
+      const lift = reducedMotion.matches ? 0 : 16*(1-smooth(t/.48)) + 2*Math.sin(t*2.6);
+      ctx.drawImage(sheet,frame*width,0,width,sheet.height,0,Math.round(lift),540,960);
+      drawBossDialogue(ctx, t - .56, 'ホーネット・クイーン', royalLines,
+        royalLetters.filter(at => at <= t).length);
+      ctx.restore();
+    }
+
+    function drawBattleCue(game) {
+      const final = game.stage === 5 && game.slot === 3 && game.bossProtection > 1 + 1e-9;
+      if (final) announcement('FINAL BATTLE', HEIGHT / 2, '#ffdc81', 33);
+      else announcement(game.bossProtection > 1 + 1e-9 ? 'READY!' : 'GO!', HEIGHT / 2, '#d7f4ff');
+    }
+
+    function drawThronePreview(preview) {
+      ctx.clearRect(0,0,WIDTH,HEIGHT);
+      hive.draw(preview);
+      if (preview.audienceTime != null) drawQueenAudience(preview.audienceTime, preview.audienceRemaining);
+      if (preview.boss) {
+        drawEnemies(preview, null);
+        drawBattleCue(preview);
+      }
+    }
+
     function battle(game, { slow, animationTime, introText, turnFrame, turnRemaining, debugRun = false, gemShadows = true, skyPilot = null, playerSample, bumble }) {
       drawBlink(animationTime, game.characterId);
       ctx.clearRect(0, 0, WIDTH, HEIGHT);
@@ -999,7 +1051,8 @@ const HoneyBeeRenderer = (() => {
         announcement('SPECIAL BONUS', HEIGHT / 2 + 30, '#ffdf8b', 28);
         announcement('50,000pts', HEIGHT / 2 + 68, '#fff4d0', 25);
       }
-      if (game.bossProtection > 0) announcement(game.bossProtection > 1 + 1e-9 ? 'READY!' : 'GO!', HEIGHT / 2, '#d7f4ff');
+      if (game.bossProtection > 0) drawBattleCue(game);
+      if (game.audienceTime != null) drawQueenAudience(game.audienceTime, game.audienceRemaining);
       if (introText) {
         if (debugRun) announcement('DEBUG MODE', HEIGHT / 2 - 127, '#ffcf56', 22);
         announcement(game.stage === 4 ? 'STAGE04' : game.stage === 5 ? 'STAGE05' : game.stage === 3 ? 'STAGE03' : stream ? 'STAGE02' : 'STAGE01', HEIGHT / 2 - 94, '#ffdf8b', 22);
@@ -1069,7 +1122,7 @@ const HoneyBeeRenderer = (() => {
     function renderSilkwoodSnapshot(target, game) {
       silkwood.draw(target.getContext('2d'), game);
     }
-    return { battle, title, portrait, renderSilkwoodSnapshot, drawHoneyGem, loadPowerHoney, flightDemo, renderStreamSnapshot, sisterAvailable: !!sisterFlight, loadSkyPilots, skyFlights, flightCacheBytes, loadHive, loadGreenhouse, loadSilkwood, loadStageTwo, hasStreamBridge: () => !!stageTwo?.bridge };
+    return { battle, drawThronePreview, title, portrait, renderSilkwoodSnapshot, drawHoneyGem, loadPowerHoney, flightDemo, renderStreamSnapshot, sisterAvailable: !!sisterFlight, loadSkyPilots, skyFlights, flightCacheBytes, loadHive, loadGreenhouse, loadSilkwood, loadStageTwo, hasStreamBridge: () => !!stageTwo?.bridge };
   }
 
   return { createRenderer };

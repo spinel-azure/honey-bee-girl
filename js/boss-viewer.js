@@ -1,5 +1,5 @@
 // Share the battle scenes, but keep the preview clock and completion state separate.
-function createBossViewer({ scenes, prepare, clear, exit, snap }) {
+function createBossViewer({ scenes, prepare, clear, exit, snap, playSound }) {
   const root = document.getElementById('boss-viewer');
   const library = root.querySelector('#boss-library');
   const player = root.querySelector('#event-player');
@@ -27,6 +27,7 @@ function createBossViewer({ scenes, prepare, clear, exit, snap }) {
   }
   function setPaused(value) {
     paused = value;
+    if (value) scene?.pause?.();
     pause.textContent = paused ? 'PLAY' : 'PAUSE';
   }
   function draw(position) {
@@ -34,7 +35,7 @@ function createBossViewer({ scenes, prepare, clear, exit, snap }) {
     if (time === duration) setPaused(true);
     seek.value = time;
     // The battle-only warning precedes the dialogue and requires a live field.
-    scene.draw(scene.warningEnd + time);
+    scene.draw(scene.warningEnd + time, paused);
   }
   function restart() {
     setPaused(false);
@@ -80,8 +81,11 @@ function createBossViewer({ scenes, prepare, clear, exit, snap }) {
     const buttons = [...(scene ? player : library).querySelectorAll('button')];
     const i = buttons.indexOf(document.activeElement);
     let next = i + (x || y);
-    if (!scene && y) next = i + y * 2;
-    if (!scene && x && (i === choices.length || (i % 2 === 0 ? x < 0 : x > 0))) return;
+    if (!scene && y) {
+      next = i + y * 2;
+      if (i === choices.length && y < 0) next = i - 1;
+    }
+    if (!scene && x && (i >= choices.length - 1 || (i % 2 === 0 ? x < 0 : x > 0))) return;
     buttons[Math.min(buttons.length - 1, Math.max(0, next))].focus();
   }
   root.addEventListener('keydown', e => {
@@ -101,7 +105,11 @@ function createBossViewer({ scenes, prepare, clear, exit, snap }) {
       if (pad.secondary) return back();
       if (pad.confirm && root.contains(document.activeElement)) document.activeElement.click();
       else if (stepX || pad.menuStep) move(stepX, pad.menuStep);
+      if (scene && document.hidden) scene.pause?.();
       if (scene && !paused && dt) {
+        for (const [at, name] of scene.cues || []) {
+          if (time < at && time + dt >= at) playSound([name]);
+        }
         if (scene.snapAt != null && time < scene.snapAt && time + dt >= scene.snapAt) snap();
         draw(time + dt);
       }

@@ -35,14 +35,14 @@ function halo(x,y,r,col){
 let h=g.createRadialGradient(x,y,0,x,y,r);h.addColorStop(0,col);h.addColorStop(1,'#ffad5100');g.fillStyle=h;g.fillRect(x-r,y-r,r*2,r*2)}
 // Ease out of the vertical stop, then meet the original scroll at 2 seconds.
 function panTime(t){return t>=2?t:t*t*(1-t/4)}
-function throne(age){g.save();g.translate(-270,-480);let i=age*60,bg=art;
+function throne(age,ambient=age){g.save();g.translate(-270,-480);let i=age*60,bg=art;
 let t=i/60-4.5,q=t-1.94,l=ease(q/.66),hover=ease((q-.26)/.6),x=270+hover*9*Math.sin(q*2.6),y=430-113*l-9*Math.exp(-(((q-.63)/.24)**2))+hover*5*Math.sin(5*q)
 g.save();let d=4.5-panTime(age);g.translate(0,-Math.round(d<=0?0:d<1.5?100*d*d:300*(d-.75)));g.drawImage(room,0,0);g.drawImage(room,0,820,540,140,0,960,540,140);g.drawImage(bg,0,1100);g.drawImage(bg,0,2060);for(let sign of [-1,1]){g.save();if(sign===1){g.translate(540,0);g.scale(-1,1)}for(let j=0;j<5;j++){let w=32+j*22;g.drawImage(bg,0,148,119,26,0,970+j*26,w,26);g.fillStyle="#fec654";g.fillRect(0,970+j*26,w,2);g.fillRect(w-2,970+j*26,2,26)}g.restore()}
 for(let a of [61,123,417,479])for(let b of [202])halo(a,b,40+6*Math.sin(18*t+a+b),'#ffad5080')
 for(let a of [36,504])halo(a,430,71+9*Math.sin(17*t+a),"#ffae378a");g.drawImage(seat,213,268,114,171)
 halo(270,289,22,'rgba(240,102,255,'+(.23+.45*Math.exp(-(((q+.27)/.25)**2)))+')')
 for(let n=1;n<=65;n++){
- let j=(1+t*.13+n*.618)%1,X=270+190*Math.sin(n*344+2*j),Y=920-920*j
+ let j=(1+(ambient-4.5)*.13+n*.618)%1,X=270+190*Math.sin(n*344+2*j),Y=920-920*j
  g.fillStyle='rgba(255,218,108,'+(.6*Math.sin(j*Math.PI)**2)+')';g.fillRect(X,Y,2,3)
 }
 if(!engaged){let k=[1.18,1.42,1.56,1.69,1.83,1.94].filter(z=>t>=z).length
@@ -333,7 +333,8 @@ return function draw(game){
   g.translate(270,480)
   if(phase==='throne'||game.slot===3){
    if(!engaged&&age<2.75)mine(T,6,true)
-   else throne(engaged?8.1+age:age)
+   else if(engaged)throne(8.1+age)
+   else throne(game.throneTime,age)
   }else if(phase==='hall'){
    const {seconds,scroll}=game.hall
    const lead=seconds-hallRun(game.hall)
