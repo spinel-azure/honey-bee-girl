@@ -47,6 +47,30 @@ function createHoneyBeeAudio() {
   let gemStep = 0;
   const clips = new Map();
   const voices = new Map();
+  function vineSound(name) {
+    if (context?.state !== 'running') return;
+    const tap = Number(name.split('-')[2]);
+    const [start, end, duration, type, volume] = tap
+      ? [370+68*tap, 460+75*tap, .12, 'triangle', .15]
+      : {
+          'vine-lock': [1050, 720, .17, 'sine', .16],
+          'vine-launch': [160, 730, .36, 'sawtooth', .13],
+          'vine-bite': [380, 40, .21, 'sawtooth', .24],
+          'vine-chew': [110, 210, .16, 'triangle', .36],
+          'vine-spit': [890, 98, .39, 'triangle', .19],
+          'vine-escape': [510, 1800, .32, 'triangle', .28],
+        }[name];
+    const osc = context.createOscillator(), gain = context.createGain(), t = context.currentTime;
+    osc.type = type;
+    osc.frequency.setValueAtTime(start, t);
+    osc.frequency.exponentialRampToValueAtTime(end, t+duration);
+    gain.gain.setValueAtTime(volume * Math.sqrt(settings.se.level/10), t);
+    gain.gain.exponentialRampToValueAtTime(.0001, t+duration);
+    osc.connect(gain).connect(context.destination);
+    osc.start(t);
+    osc.stop(t+duration);
+  }
+
   function prepareSounds() {
     if (location.protocol === 'file:' || !window.AudioContext) return;
     if (!context) {
@@ -450,6 +474,10 @@ function createHoneyBeeAudio() {
     play(events) {
       if (!settings.se.enabled || settings.se.level === 0) return;
       for (const name of events) {
+        if (name.startsWith('vine-')) {
+          vineSound(name);
+          continue;
+        }
         if (queenIntro && name === 'boss-warning') continue;
         const power = name === 'full-power' || name === 'power-up';
         const voiceKey = power ? 'power-up' : name;

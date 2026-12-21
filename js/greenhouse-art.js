@@ -86,16 +86,10 @@ function createBlumeArt(flight) {
   return { blume, bullet };
 }
 
-function createGreenhouseArt(small, medium, vines, portrait, blume) {
+function createGreenhouseArt(small, medium, vines, blume) {
   function enemy(c, g, e) {
     if (e.kind === 3) return blume(c, g, e, null);
-    if (e.kind === 2) {
-      const f = Math.floor(e.age * 20) % 80;
-      const h = e.size * 246 / 344;
-      c.drawImage(vines, f % 10 * 344, Math.floor(f / 10) * 246, 344, 246, e.x - e.size / 2, e.y - h / 2, e
-        .size, h);
-      return
-    }
+    if (e.kind === 2) return vines.body(c, e);
     const f = e.kind === 0 ? [0, 1, 2, 1][Math.floor(e.age * 16) % 4] : e.fire < .16 || e.fire > 1.71 ? 2 : e
       .fire < .34 || e.fire > 1.55 ? 1 : 0;
     const sheet = e.kind === 0 ? small : medium,
@@ -103,5 +97,5 @@ function createGreenhouseArt(small, medium, vines, portrait, blume) {
     c.drawImage(sheet, f * cell, 0, cell, cell, e.x - e.size / 2, e.y - e.size / 2, e.size, e.size)
   }
 
-  return { enemy, portrait };
+  return { enemy, ...vines };
 }

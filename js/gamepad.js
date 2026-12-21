@@ -52,6 +52,7 @@ function createHoneyBeeGamepad(getGamepads = () => navigator.getGamepads?.()) {
     const dpadX = Number(pressed(RIGHT)) - Number(pressed(LEFT));
     const dpadY = Number(pressed(DOWN)) - Number(pressed(UP));
     const state = {
+      horizontal: dpadX || (Math.abs(stickX) >= .55 ? Math.sign(stickX) : 0),
       action: pressed(ACTION),
       dx: dpadX || (dpadY ? 0 : stickX * strength),
       dy: dpadY || (dpadX ? 0 : stickY * strength),
@@ -76,6 +77,7 @@ function createHoneyBeeGamepad(getGamepads = () => navigator.getGamepads?.()) {
     }
     return {
       ...state,
+      ...(state.horizontal && state.horizontal !== last.horizontal ? { horizontalPress: state.horizontal } : {}),
       ...(violet ? {sound:state.sound && !last.sound} : {}),
       action: state.action && !last.action,
       pause: state.pause && !last.pause,

@@ -172,18 +172,18 @@ const HoneyBeeRenderer = (() => {
         loadImage('./assets/stage04/arch_views.png'),
         loadImage(art + 'greenhouse_enemy_01.avif'),
         loadImage(art + 'greenhouse_enemy_02.avif'),
-        loadImage('./assets/stage04/fleischfresser.webp'),
-        loadImage(art + 'fleischfresser.avif'),
+        loadImage('./assets/stage04/fleischfresser.avif'),
+        loadImage('./assets/stage04/fleischfresser_02.avif'),
         loadBlume(),
         loadImage('./assets/stage04/lilies.webp'),
-      ]).then(([map, shadow, steel, small, medium, vines, mid, , lilies]) => {
+      ]).then(([map, shadow, steel, small, medium, core, buds, , lilies]) => {
         const beam = document.createElement('canvas');
         beam.width = WIDTH;
         beam.height = shadow.height;
         if (steel.width !== 7 * WIDTH || steel.height !== 7 * beam.height) throw new Error('Invalid arch atlas');
-        const portrait = rasterize(mid, [216, 540, 540, 540], 512, 512);
+        const vines = createVineArt(core, buds);
         greenhouse = { map, lilies, shadow, steel, beam: beam.getContext('2d'),
-          ...createGreenhouseArt(small, medium, vines, portrait, blumeArt.blume) };
+          ...createGreenhouseArt(small, medium, vines, blumeArt.blume) };
         return true;
       }).catch(error => {
         console.warn('Greenhouse load failed', error);
@@ -788,6 +788,10 @@ const HoneyBeeRenderer = (() => {
         ctx.save();
         ctx.fillStyle = 'rgba(14,4,28,.4)';
         for (const e of game.enemies) {
+          if (game.stage === 4 && !game.blumeRematch && e.kind === 2) {
+            greenhouse.vineShadow(ctx, e);
+            continue;
+          }
           ctx.beginPath();
           ctx.ellipse(e.x, e.y + e.radius, e.radius, e.radius * .35, 0, 0, Math.PI*2);
           ctx.fill();
@@ -904,7 +908,8 @@ const HoneyBeeRenderer = (() => {
       if (game.stage === 5 && bumble) drawHiveRescues(ctx, game, bumble);
       const courier = game.powerCourier();
       const { player } = game;
-      const playerVisible = Math.floor(player.invincible * 14) % 2 === 0;
+      const vineState = game.stage === 4 && game.boss?.vines;
+      const playerVisible = !game.capture && (Boolean(vineState?.result) || Math.floor(player.invincible * 14) % 2 === 0);
       const flightImage = playerVisible && turnFrame < 0 ? playerImage(game, animationTime, skyPilot) : null;
       const diveScale = game.phase === 'won'
         ? 1 - .52 * Math.sin(Math.PI * game.returnProgress) ** 2
@@ -938,7 +943,9 @@ const HoneyBeeRenderer = (() => {
       drawShots(ctx, game);
       if (!bridgePose) drawEnemies(game, stream);
       if (playerSample) playerSample.drawMs = null;
-      if (playerVisible) {
+      if (game.capture) {
+        greenhouse.captive(ctx, playerImage(game, animationTime, skyPilot), game);
+      } else if (playerVisible) {
         if (turnFrame >= 0) {
           const ease = turnRemaining * turnRemaining * (3 - 2 * turnRemaining);
           // Draw from the full sheet so the large greeting keeps its facial detail.
@@ -1042,6 +1049,7 @@ const HoneyBeeRenderer = (() => {
         announcement('SPECIAL BONUS', HEIGHT / 2 + 30, '#ffdf8b', 28);
         announcement('50,000pts', HEIGHT / 2 + 68, '#fff4d0', 25);
       }
+      if (vineState) greenhouse.overlay(ctx, game, announcement);
       if (game.bossProtection > 0) drawBattleCue(game);
       if (game.audienceTime != null) drawQueenAudience(game.audienceTime, game.audienceRemaining);
       if (introText) {

@@ -13,7 +13,7 @@ const GreenhouseStage = (() => {
     speed: 121,
     points: 550
   }, {
-    hp: 590,
+    hp: 710,
     radius: 69,
     size: 370,
     points: 6800
@@ -95,6 +95,7 @@ const GreenhouseStage = (() => {
       e.x = e.base + Math.sin(t * (e.kind ? 1.38 : 2.4) + e.phase) * (e.kind ? 61 : 46);
       e.y += specs[e.kind].speed * dt;
     }
+    if (e.vines?.grab) return;
     if (e.y < 93 || e.y > 660) return;
     e.fire -= dt;
     if (e.fire > 0) return;

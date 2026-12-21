@@ -17,7 +17,7 @@ const bindHoneyBeeInput = (() => {
     });
   }
 
-  return function bindInput({ canvas, field, slowButton, bombButton, actionButton, pauseButton, canPlay, getPilot = () => HoneyBeeGame.PILOTS[0], onMove, onPauseKey, onAutoPause, onBomb, onAction }) {
+  return function bindInput({ canvas, field, slowButton, bombButton, actionButton, pauseButton, canPlay, getPilot = () => HoneyBeeGame.PILOTS[0], onMove, onHorizontal, getCapture, onPauseKey, onAutoPause, onBomb, onAction }) {
     const keys = new Set();
     let drag = null;
     let touchSlow = false;
@@ -50,7 +50,11 @@ const bindHoneyBeeInput = (() => {
       if (!canPlay()) return;
       if (directions.has(key)) {
         event.preventDefault();
-        if (!event.repeat) keys.add(key);
+        if (!event.repeat) {
+          keys.add(key);
+          if (key === 'arrowleft' || key === 'a') onHorizontal?.(-1);
+          if (key === 'arrowright' || key === 'd') onHorizontal?.(1);
+        }
       }
       if (key === 'x' && !event.repeat) onBomb();
       if (key === 'c' && !event.repeat) onAction?.();
@@ -84,6 +88,24 @@ const bindHoneyBeeInput = (() => {
     canvas.addEventListener('pointermove', event => {
       if (drag?.id !== event.pointerId || !canPlay()) return;
       const current = point(event);
+      const grab = getCapture?.();
+      if (grab) {
+        // Keep tracking the same finger through capture and release. Measure
+        // each reversal from the last extreme, independent of slow mode.
+        if (drag.grab !== grab) {
+          drag.grab = grab;
+          drag.anchor = drag.x;
+        }
+        const delta = current.x - drag.anchor;
+        if (grab.last * delta > 0) drag.anchor = current.x;
+        else if (Math.abs(delta) >= WIDTH * .045) {
+          onHorizontal(Math.sign(delta));
+          drag.anchor = current.x;
+        }
+        drag.x = current.x;
+        drag.y = current.y;
+        return;
+      }
       const scale = drag.touch
         ? getPilot()[isSlow() ? 'slowDrag' : 'drag']
         : (isSlow() ? .48 : 1);

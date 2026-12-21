@@ -1,5 +1,6 @@
 const HoneyBeeGame = (() => {
   const greenhouse = typeof module !== 'undefined' ? require('./greenhouse.js') : GreenhouseStage;
+  const vines = typeof module !== 'undefined' ? require('./vines.js') : FleischVines;
   const WIDTH = 540;
   const HEIGHT = 960;
   const TOP = 0;
@@ -209,7 +210,12 @@ const HoneyBeeGame = (() => {
       this.flash = 0;
     }
 
+    get capture() { return this.boss?.vines?.grab; }
+
+    escapeInput(dir) { vines.press(this, dir); }
+
     move(dx, dy) {
+      if (this.capture) return;
       const margin = PLAYER_SIZE / 2;
       const previousX = this.player.x;
       this.player.x = clamp(previousX + dx, margin, WIDTH - margin);
@@ -237,6 +243,7 @@ const HoneyBeeGame = (() => {
       const lengthSquared = travelX * travelX + travelY * travelY;
       if (this.victory || !lengthSquared || this.player.invincible > 0 || this.bossProtection > 0) return;
 
+      if (this.boss?.vines && vines.contact(this, PLAYER_RADIUS, { x, y })) return;
       // Check the closest point along the clamped drag, even between simulation ticks.
       const crosses = hazard => {
         const t = clamp(((hazard.x - x) * travelX + (hazard.y - y) * travelY) / lengthSquared, 0, 1);
@@ -286,6 +293,7 @@ const HoneyBeeGame = (() => {
     }
 
     bomb() {
+      if (this.capture) return;
       if (this.outcome || this.victory || this.bombs === 0 || this.bossProtection > 0) return;
       this.bombs--;
       this.burst = 1.1;
@@ -754,6 +762,7 @@ const HoneyBeeGame = (() => {
         enemy.age += dt;
         if (this.stage === 4) {
           greenhouse.move(this, enemy, dt);
+          if (enemy.kind === 2 && enemy === this.boss) vines.update(this, enemy, dt);
           continue;
         }
         if (enemy.guard) {
@@ -909,6 +918,10 @@ const HoneyBeeGame = (() => {
     }
 
     defeatBoss(enemy) {
+      if (enemy.vines) {
+        if (this.capture) this.player.invincible = 1.5;
+        delete enemy.vines;
+      }
       this.sounds.add(enemy.kind === HORNET_QUEEN && this.stage === 1 ? 'boss-hit' : 'boss-defeat');
       this.bullets.length = 0;
       this.warning = 0;
@@ -1000,7 +1013,8 @@ const HoneyBeeGame = (() => {
         bullet.y += bullet.vy * dt;
         return bullet.x > -30 && bullet.x < WIDTH + 30 && bullet.y > TOP - 100 && bullet.y < BOTTOM + 30;
       });
-      if (player.invincible > 0 || this.bossProtection > 0) return;
+      if (this.capture || player.invincible > 0 || this.bossProtection > 0) return;
+      if (this.boss?.vines && vines.contact(this, PLAYER_RADIUS)) return;
       const touchingEnemy = this.enemies.some(enemy => overlaps(enemy, player, enemy.radius + PLAYER_RADIUS));
       if (touchingEnemy || this.bullets.some(bullet => overlaps(bullet, player, bullet.radius + PLAYER_RADIUS))) {
         this.hit();
@@ -1091,7 +1105,7 @@ const HoneyBeeGame = (() => {
       }
 
       this.advancePowerHoneys(dt);
-      this.advanceAutoFire(dt, input.slow);
+      if (!this.capture) this.advanceAutoFire(dt, input.slow);
       this.updateStage(dt);
       this.advanceEnemies(dt);
       this.advanceShots(dt);

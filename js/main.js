@@ -240,7 +240,7 @@ async function mountHoneyBeeGirl() {
     const waving = introAge < WAVE_STEPS;
     const audience = game.audienceTime != null;
     if (hud.hidden !== audience) hud.hidden = audience;
-    touchButtons.style.visibility = audience ? 'hidden' : '';
+    touchButtons.style.visibility = audience || game.capture ? 'hidden' : '';
     audio.throneVolume(game.throneVolume ?? 1);
     const greenhousePlay = screen === 'play' && game.stage === 4 && !game.outcome;
     audio.blumeWings(screen === 'play' && !game.outcome && (game.stage === 4 || game.blumeRematch)
@@ -258,7 +258,7 @@ async function mountHoneyBeeGirl() {
     showCombo(killCombo, game.killChain, 'KILL');
     showCombo(hitCombo, game.hitChain, 'HIT');
     setText(bombCount, game.bombs);
-    byId('bomb').disabled = game.bossProtection > 0;
+    byId('bomb').disabled = game.bossProtection > 0 || Boolean(game.capture);
     actionButton.hidden = !game.bridgePasses.some(pass => pass.state === 'warning');
     if (!actionButton.hidden) setText(actionKey, gamepad.connected ? 'X / □' : 'C KEY');
     setText(speedValue, slow ? 'MOVE:SLOW' : 'MOVE:FAST');
@@ -632,6 +632,8 @@ async function mountHoneyBeeGirl() {
     pauseButton: byId('pause'),
     canPlay: () => screen === 'play',
     getPilot: () => game.pilot,
+    onHorizontal: dir => game.escapeInput(dir),
+    getCapture: () => game.capture,
     onMove: (dx, dy, touch) => {
       if (game.outcome) return;
       if (touch && introSteps === 0) game.dragMove(dx, dy);
@@ -1320,6 +1322,7 @@ async function mountHoneyBeeGirl() {
       return;
     }
     handleGamepad(pad, delta);
+    if (screen === 'play' && pad.horizontalPress) game.escapeInput(pad.horizontalPress);
     attract.tick(Math.min(delta,.25),screen === 'title',title);
     if (screen === 'title') title.inert = attract.active;
     if (screen === 'play') {

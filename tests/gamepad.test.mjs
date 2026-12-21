@@ -75,3 +75,22 @@ test('only fires single-press actions on button edges and waits for neutral cont
   pad.buttons[9].pressed = true;
   assert.equal(controller.poll().pause, true);
 });
+
+test('escape input fires on horizontal edges after the pad returns to neutral', () => {
+  const { pad, controller } = fixture();
+  controller.suspend();
+  pad.axes[0] = 1;
+  assert.equal(controller.poll().horizontalPress, undefined);
+  pad.axes[0] = 0;
+  controller.poll();
+  pad.axes[0] = -.54;
+  assert.equal(controller.poll().horizontalPress, undefined);
+  pad.axes[0] = -.55;
+  assert.equal(controller.poll().horizontalPress, -1);
+  assert.equal(controller.poll().horizontalPress, undefined);
+  pad.axes[0] = .7;
+  assert.equal(controller.poll().horizontalPress, 1);
+  pad.buttons[14].pressed = true;
+  assert.equal(controller.poll().horizontalPress, -1);
+  assert.equal(controller.poll().horizontalPress, undefined);
+});
