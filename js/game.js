@@ -339,13 +339,14 @@ const HoneyBeeGame = (() => {
         this.sounds.add('boss-shot');
         const hard = isBossEnraged(enemy);
         if (enemy.kind === HORNET_QUEEN) return this.shootVespa(enemy, hard);
-        const count = hard ? 24 : 18;
+        const count = hard ? 20 : 18;
         for (let i = 0; i < count; i++) {
-          this.enemyBullet(x, y + 20, i * TAU / count + enemy.turn, hard ? 170 : 135, 7, hard ? '#f4589c' : '#bd72f4');
+          this.enemyBullet(x, y + 20, i * TAU / count + enemy.turn, hard ? 155 : 135, 7, hard ? '#f4589c' : '#bd72f4');
         }
         enemy.turn += .27;
-        for (let i = -2; i <= 2; i++) this.enemyBullet(x, y + 55, aim + i * .14, 220, 5, '#ff9957');
-        enemy.fire += hard ? .46 : .76;
+        const spread = hard ? 2 : 1;
+        for (let i = -spread; i <= spread; i++) this.enemyBullet(x, y + 55, aim + i * .14, 200, 5, '#ff9957');
+        enemy.fire += hard ? .60 : .85;
       }
     }
 

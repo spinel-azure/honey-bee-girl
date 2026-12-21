@@ -211,14 +211,35 @@ test('Vespa alternates flowers, mirrored spirals and aimed fans with a recovery 
   }
 });
 
-test('retains the prototype midboss bullet patterns and enemy bullet limit', () => {
+test('Flower Guard switches from 3-way to 5-way below 45% HP', () => {
   const game = new Game();
-  const boss = game.spawn(2, 270, 235);
-  game.shootEnemy(boss);
-  assert.equal(game.bullets.length, 23);
-  boss.hp = 200;
-  game.shootEnemy(boss);
-  assert.equal(game.bullets.length, 52);
+  const boss = game.spawn(FLOWER_GUARD, 270, 235);
+  assert.equal(boss.maxHp, 550);
+  for (const [hp, count, speed, spread, interval] of [
+    [550, 18, 135, 1, .85], [247.5, 18, 135, 1, .85], [247, 20, 155, 2, .60],
+  ]) {
+    game.bullets.length = 0;
+    boss.hp = hp;
+    boss.fire = 0;
+    const turn = boss.turn;
+    game.shootEnemy(boss);
+    assert.equal(boss.fire, interval);
+    assert.equal(boss.turn, turn + .27);
+    assert.equal(game.bullets.length, count + 2 * spread + 1);
+    const aim = Math.atan2(game.player.y - boss.y, game.player.x - boss.x);
+    game.bullets.forEach(({vx, vy, radius}, i) => {
+      const ring = i < count;
+      const angle = ring ? i * 2 * Math.PI / count + turn : aim + (i - count - spread) * .14;
+      assert.equal(radius, ring ? 7 : 5);
+      assert.ok(Math.abs(vx - Math.cos(angle) * (ring ? speed : 200)) < 1e-8);
+      assert.ok(Math.abs(vy - Math.sin(angle) * (ring ? speed : 200)) < 1e-8);
+    });
+  }
+});
+
+test('enemy bullet limit still applies during Flower Guard volleys', () => {
+  const game = new Game();
+  game.shootEnemy(game.spawn(FLOWER_GUARD, 270, 235));
   for (let i = 0; i < BULLET_LIMIT; i++) game.enemyBullet(0, 0, 0, 1, 1, 'red');
   assert.equal(game.bullets.length, BULLET_LIMIT);
 });
