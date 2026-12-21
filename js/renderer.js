@@ -12,11 +12,6 @@ const HoneyBeeRenderer = (() => {
     { source: [626, 528, 285, 453], target: [22, 5, 57, 90] },
     { source: [1155, 528, 220, 454], target: [27, 5, 44, 91] },
   ];
-  const ENEMIES = [
-    { size: 64, source: [33, 242, 321, 283], target: [2, 5, 60, 53] },
-    { size: 90, source: [418, 141, 389, 443], target: [7, 2, 76, 86] },
-    { size: 180, source: [875, 47, 617, 603], target: [2, 4, 176, 172] },
-  ];
   const TURN = [
     [126, 13, 286, 452], [615, 15, 288, 455], [1128, 14, 253, 455],
     [151, 526, 241, 455], [636, 528, 257, 453], [1119, 528, 289, 453],
@@ -65,7 +60,7 @@ const HoneyBeeRenderer = (() => {
     const [pilotSheet, turnSheet, enemySheet, queenSheet, queenRetreatSheet, effectSheet, garden, blinkSheet, titleSheet, vespa, itemSheet, gemArt, hpHoneyImage] = await Promise.all([
       load('honey_bee_girl.avif'),
       load('honey_bee_girl_02.avif'),
-      load('enemy_prototype.avif'),
+      loadImage('./assets/images/stage01-flight.webp').finally(onAsset),
       load('vespa_motion_01.avif'),
       load('vespa_motion_02.avif'),
       load('effects_01.avif'),
@@ -126,7 +121,8 @@ const HoneyBeeRenderer = (() => {
       return ((frames || (game.characterId === 1 ? sisterFlight : playerFrames))?.length || 0) * PLAYER_SIZE ** 2 * 4;
     }
     const playerFrames = FLIGHT.map(({ source, target }) => rasterize(pilotSheet, source, PLAYER_SIZE, PLAYER_SIZE, target));
-    const enemies = ENEMIES.map(({ source, target, size }) => rasterize(enemySheet, source, size, size, target));
+    const enemyShadowMasks = new WeakMap();
+    const enemies = createEnemyFlight(enemySheet, 1, enemyShadowMasks);
     let stageTwo, stageTwoLoad;
     async function loadStreamBridge() {
       if (!bridgeEnabled) return null;
@@ -285,17 +281,13 @@ const HoneyBeeRenderer = (() => {
       stageTwoLoad ??= Promise.all([
         loadImage(art + 'stage2_forest_stream_loop.webp'),
         loadImage(art + 'stage2_forest_trees_overlay.avif'),
-        loadImage(art + 'stage2_enemy_01.avif'),
+        loadImage('./assets/images/stage02-flight.webp'),
         loadImage(art + 'dragonfly_ace.avif'),
         loadStreamBridge(),
         loadImage(art + 'dragonfly_ace_02.avif').catch(() => null),
         loadBossFaces('ace').catch(() => null),
       ]).then(([tile, trees, streamSheet, aceSheet, bridge, aceRetreatSheet, ace]) => {
-        const streamEnemies = [[39, 377, 313, 295], [389, 270, 459, 429], [864, 150, 796, 595]]
-          .map((rect, i) => {
-            const size = ENEMIES[i].size;
-            return rasterize(streamSheet, rect, size, size, centered(rect, size, size * .98 / Math.max(rect[2], rect[3])));
-          });
+        const streamEnemies = createEnemyFlight(streamSheet, 2, enemyShadowMasks);
         const aceFrames = Array.from({ length: 6 }, (_, i) => {
           const rect = [362 * i, 84, 362, 572];
           return rasterize(aceSheet, rect, 190, 190, centered(rect, 190, 184 / rect[3]));
@@ -496,10 +488,10 @@ const HoneyBeeRenderer = (() => {
       }
       if (stage === 3) return enemy.kind === HORNET_QUEEN
         ? silkwood.weaver[Math.floor(enemy.age * 10) % 6] : silkwood.frame(enemy.kind, enemy.age, enemy.phase);
-      if (!stream) return enemy.kind === HORNET_QUEEN ? queenImage(enemy) : enemies[enemy.kind];
+      if (!stream) return enemy.kind === HORNET_QUEEN ? queenImage(enemy) : enemies.frame(enemy);
       return enemy.kind === HORNET_QUEEN
         ? stream.aceFrames[Math.floor(enemy.age * 15) % 6]
-        : stream.streamEnemies[enemy.kind];
+        : stream.streamEnemies.frame(enemy);
     }
 
     function drawQueen(enemy, retreatTime = null, image = queenImage(enemy, retreatTime)) {
@@ -690,7 +682,6 @@ const HoneyBeeRenderer = (() => {
       if (game.recovery) drawRecovery(game.recovery);
     }
 
-    const enemyShadowMasks = new WeakMap();
     const pickupAndPilotShadowMasks = new WeakMap();
 
     function shadowMask(image, cache, color) {
@@ -760,8 +751,8 @@ const HoneyBeeRenderer = (() => {
     function prepareEnemyShadows(stream) {
       if (stream ? streamShadowsReady : gardenShadowsReady) return;
       const frames = stream
-        ? [...stream.streamEnemies, ...stream.aceFrames, ...stream.retreatFrames]
-        : [...enemies, ...queenFrames, ...queenRetreatFrames];
+        ? [...stream.aceFrames, ...stream.retreatFrames]
+        : [...queenFrames, ...queenRetreatFrames];
       for (const image of frames) {
         shadowMask(image, enemyShadowMasks, stream ? '#102a35' : '#23351d');
       }
@@ -1104,7 +1095,7 @@ const HoneyBeeRenderer = (() => {
       const stream = stage === 2 && stageTwo;
       const image = kind === HORNET_QUEEN
         ? bossPortraitFrame(stage === 4 ? blumeArt.faces : stage === 5 ? (slot === 4 ? hive.trueQueen : hive.queen) : stage === 3 ? silkwood.faces : stream ? stream.ace : vespa, age, hitAge)
-        : stage === 4 ? greenhouse.portrait : stage === 3 ? silkwood.frame(kind, age) : stream ? stream.streamEnemies[2] : enemies[2];
+        : stage === 4 ? greenhouse.portrait : stage === 3 ? silkwood.frame(kind, age) : stream ? stream.streamEnemies.portrait : enemies.portrait;
       if (image === lastPortrait) return;
       lastPortrait = image;
       portraitContext.clearRect(0, 0, bossPortrait.width, bossPortrait.height);
