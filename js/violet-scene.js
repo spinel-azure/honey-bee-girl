@@ -22,7 +22,7 @@ function violetTransfer(source, maxHp, onContinue) {
   };
 }
 
-async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExit, onContinue, preview, autoContinue = false}) {
+async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExit, onContinue, onTally, preview, autoContinue = false}) {
   const canvas = root.querySelector('canvas');
   const panel = root.querySelector('#sky-panel');
   const pauseButton = root.querySelector('#sky-pause');
@@ -45,6 +45,7 @@ async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExi
     phase = 'result';
     clearInput();
     const carry = transfer.settle(result);
+    onTally?.(carry.score - source.score);
     guard = .4;
     next.hidden = false;
     next.disabled = true;
@@ -215,6 +216,7 @@ async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExi
       session.dispose();
       panel.hidden=pauseButton.hidden=next.hidden=summary.hidden=true;
       summary.style.opacity='';
+      root.querySelector('#violet-best').hidden = true;
       next.disabled=false;
     },
   };

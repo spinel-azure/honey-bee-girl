@@ -1,6 +1,6 @@
 import { courses, createSkyDash } from './sky-dash.mjs?v=20261217-4';
 
-export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, playerHp, source, onFinish}) {
+export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, playerHp, source, onFinish, onTally}) {
   const canvas = root.querySelector('canvas');
   const panel = root.querySelector('#sky-panel');
   const title = root.querySelector('#sky-heading');
@@ -66,6 +66,7 @@ export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, pl
     const total=document.createElement('b');
     total.textContent='BONUS STAGE   +'+pts(reward.score)+' PTS';
     details.append(label,result.maxChain+' × 5,000 = '+pts(result.chainBonus)+' PTS',total);
+    onTally?.(details, reward.score);
   }
 
   function launch() {

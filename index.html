@@ -10,7 +10,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <title>HONEY★BEE★GIRL</title>
   <link rel="preload" as="image" href="./assets/splash/spinel_logo.avif">
-  <link rel="stylesheet" href="./css/style.css?v=20261220-8">
+  <link rel="stylesheet" href="./css/style.css?v=20261221-2">
   <script defer src="./js/greenhouse.js?v=20261220-3"></script>
   <script defer src="./js/greenhouse-art.js?v=20261220-5"></script>
   <script defer src="./js/blume-event.js?v=20261220-8"></script>
@@ -40,8 +40,9 @@
   <script defer src="./js/hive-access.js"></script>
   <script defer src="./js/honeycomb-indicator.js"></script>
   <script defer src="./js/sky-rewards.js?v=20261217-2"></script>
-  <script defer src="./js/violet-scene.js?v=20261220-1"></script>
-  <script defer src="./js/main.js?v=20261220-8"></script>
+  <script defer src="./js/violet-scene.js?v=20261221-2"></script>
+  <script defer src="./js/stage-best.js?v=20261221-2"></script>
+  <script defer src="./js/main.js?v=20261221-2"></script>
 </head>
 <body>
   <div id="studio-splash"><canvas width="540" height="960" role="img" aria-label="Spinel Game Studio"></canvas></div>
@@ -162,6 +163,7 @@
       <canvas width="540" height="960" aria-label="ボーナスステージ"></canvas>
       <button id="sky-pause" type="button" aria-label="ポーズ">Ⅱ</button>
       <div id="violet-summary" hidden>
+        <div class="stage-best" id="violet-best" hidden></div>
         <div id="violet-carry"></div>
         <button id="violet-next" type="button" hidden></button>
       </div>
@@ -207,6 +209,9 @@
         <h2 id="overlay-heading"></h2>
         <span id="defeat-pilot"></span>
         <p id="overlay-text"></p>
+        <div class="stage-best" id="stage-best" hidden></div>
+        <div class="stage-best" id="seamless-best" hidden></div>
+        <details id="result-debug" hidden><summary>DEBUG REPORT</summary><div></div></details>
         <div id="next-cue" hidden></div>
         <div id="game-options" hidden>
           <div class="option-row" data-channel="bgm"><button class="toggle">BGM ON</button><button data-delta="-1" aria-label="BGM音量を下げる">−</button><output></output><button data-delta="1" aria-label="BGM音量を上げる">＋</button></div>

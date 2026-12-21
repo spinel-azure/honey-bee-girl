@@ -394,7 +394,7 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 #share-form { color: #bcaebb; text-align: center; font: max(11px, 2.2cqw)/1.4 "DotGothic16", sans-serif; }
 #share-output { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 1.2cqw; }
 #share-code { width: 14ch; max-width: 100%; padding: 0; border: 0; background: transparent; color: #fff; font: bold 4.2cqw/1.6 monospace; }
-#game:not(.is-debug-run) #overlay[data-screen="clear"] #primary-action { order: 1; }
+#game:not(.is-debug-run) #overlay[data-screen="clear"] .panel:has(#share-form:not([hidden])) #primary-action { order: 1; }
 #share-form { background: #180e21; padding: 1.5cqw; border-radius: 1cqw; }
 #share-output label { width: 100%; color: #ffda85; }
 #share-copy { min-height: 24px; padding: .15em .65em; border: 1px solid #946145; border-radius: 4px; background: #39283b; color: #fff3d0; font: inherit; letter-spacing: normal; }
@@ -651,3 +651,37 @@ button.primary { color: #291526; background: #ffcf63; border-color: #fff0b3; }
 #debug-actions #stage-back { margin-top: 2cqw; width: 46cqw; justify-self: center; }
 #stage-select button[aria-current="true"] { border-color: #ffca5b; color: #ffdc83; }
 #stage-select > #stage-back[aria-current="true"] { padding-inline: 10cqw; }
+
+/* Stage results use separate columns so a record marker never shifts a score. */
+.stage-best {
+  width: 100%; min-width: 0; padding: 1.6cqw 0;
+  background: #1e102ce6; border-block: 1px solid #b68250;
+  font: 2.55cqw/1.85 "THS VRAM", monospace;
+  color: #fff4dc; text-shadow: 0 .35cqw #15091c; -webkit-text-stroke: 0;
+}
+.stage-best:not([hidden]) { display: grid; justify-content: center; }
+.best-line { display: grid; grid-template-columns: 4cqw 29cqw 29cqw 13cqw; text-align: left; white-space: nowrap; }
+.best-line:not(.best-status) > :first-child { font-family: sans-serif; text-align: center; }
+.best-line > :nth-child(3) { text-align: right; }
+.best-line > :nth-child(4) { text-align: center; }
+.best-status { display: block; text-align: center; color: #ffcb99; }
+.best-score { color: #b8faff; border-bottom: 1px solid #76546b; margin-bottom: .6cqw; }
+.best-0.fresh { color: #ffdb53; }
+.best-1:is(.fresh, .best-gain) { color: #ffab56; }
+.best-2:is(.fresh, .best-gain) { color: #ff89ad; }
+.best-gain { font-size: 2.25cqw; line-height: 1.45; padding-bottom: .6cqw; }
+#overlay[data-screen="clear"] .panel:has(.stage-best:not([hidden])) { width: 94%; padding: 3cqw; grid-template-columns: minmax(0,1fr); }
+#overlay[data-screen="clear"] .panel:has(.stage-best:not([hidden])) #overlay-text { line-height: 1.5; margin: 0; }
+#result-debug { font: 2.45cqw/1.55 "THS VRAM", monospace; color: #ffdf91; }
+#result-debug summary { cursor: pointer; padding: 1cqw; }
+#result-debug div { white-space: pre-line; max-height: 23cqw; overflow-y: auto; color: white; touch-action: pan-y; }
+
+.best-mode { display: block; text-align: center; color: #d9b6ff; font-size: 2.2cqw; }
+#violet-best { position: absolute; bottom: calc(100% + 42cqw); left: 0; }
+#overlay[data-screen="clear"] .panel:has(#seamless-best:not([hidden])) {
+  gap: 1cqw; padding: 2cqw 3cqw;
+}
+#overlay[data-screen="clear"] .panel:has(#seamless-best:not([hidden])) .stage-best {
+  padding: .6cqw 0; line-height: 1.62;
+}
+#seamless-best { border-color: #ffdb53; background: #321834f5; }

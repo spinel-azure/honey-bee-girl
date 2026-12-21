@@ -614,7 +614,7 @@ function race(list){
 }
 
 
-function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, playerHp, source, onFinish}) {
+function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, playerHp, source, onFinish, onTally}) {
   const canvas = root.querySelector('canvas');
   const panel = root.querySelector('#sky-panel');
   const title = root.querySelector('#sky-heading');
@@ -680,6 +680,7 @@ function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, playerHp,
     const total=document.createElement('b');
     total.textContent='BONUS STAGE   +'+pts(reward.score)+' PTS';
     details.append(label,result.maxChain+' × 5,000 = '+pts(result.chainBonus)+' PTS',total);
+    onTally?.(details, reward.score);
   }
 
   function launch() {
