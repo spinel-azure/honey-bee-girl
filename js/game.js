@@ -1,6 +1,7 @@
 const HoneyBeeGame = (() => {
   const greenhouse = typeof module !== 'undefined' ? require('./greenhouse.js') : GreenhouseStage;
   const vines = typeof module !== 'undefined' ? require('./vines.js') : FleischVines;
+  const lurker = typeof module !== 'undefined' ? require('./pot-lurker.js') : PotLurker;
   const WIDTH = 540;
   const HEIGHT = 960;
   const TOP = 0;
@@ -161,6 +162,7 @@ const HoneyBeeGame = (() => {
       this.elapsed = 0;
       this.scroll = 0;
       this.streamDistance = 0;
+      this.pot = null;
       this.bridgePasses = this.bridgeEnabled ? STREAM_BRIDGE_ORIGINS.map(origin => ({ origin, state: "waiting",
         remaining: 0, diveTime: 0, farStart: null })) : [];
       if (this.stage === 4) {
@@ -244,6 +246,7 @@ const HoneyBeeGame = (() => {
       if (this.victory || !lengthSquared || this.player.invincible > 0 || this.bossProtection > 0) return;
 
       if (this.boss?.vines && vines.contact(this, PLAYER_RADIUS, { x, y })) return;
+      if (this.pot && lurker.contact(this, PLAYER_RADIUS, { x, y })) return;
       // Check the closest point along the clamped drag, even between simulation ticks.
       const crosses = hazard => {
         const t = clamp(((hazard.x - x) * travelX + (hazard.y - y) * travelY) / lengthSquared, 0, 1);
@@ -1016,6 +1019,7 @@ const HoneyBeeGame = (() => {
       });
       if (this.capture || player.invincible > 0 || this.bossProtection > 0) return;
       if (this.boss?.vines && vines.contact(this, PLAYER_RADIUS)) return;
+      if (this.pot && lurker.contact(this, PLAYER_RADIUS)) return;
       const touchingEnemy = this.enemies.some(enemy => overlaps(enemy, player, enemy.radius + PLAYER_RADIUS));
       if (touchingEnemy || this.bullets.some(bullet => overlaps(bullet, player, bullet.radius + PLAYER_RADIUS))) {
         this.hit();
@@ -1087,6 +1091,7 @@ const HoneyBeeGame = (() => {
       if (this.stage === 4) {
         if (!this.boss) this.streamDistance += GREENHOUSE.speed * dt;
         this.advanceArches(dt);
+        lurker.update(this, GREENHOUSE);
       } else if (this.bridgePasses.length) this.advanceBridges(dt);
       if (this.gems.length) this.advanceGems(dt);
       const item = this.recovery;

@@ -177,13 +177,15 @@ const HoneyBeeRenderer = (() => {
         loadImage('./assets/stage04/fleischfresser_03.avif'),
         loadBlume(),
         loadImage('./assets/stage04/lilies.webp'),
-      ]).then(([map, shadow, steel, small, medium, core, buds, grip, , lilies]) => {
+        loadImage('./assets/stage04/pot_lurker.png'),
+        loadImage('./assets/stage04/pot_lurker_vine.png'),
+      ]).then(([map, shadow, steel, small, medium, core, buds, grip, , lilies, potEyes, potVine]) => {
         const beam = document.createElement('canvas');
         beam.width = WIDTH;
         beam.height = shadow.height;
         if (steel.width !== 7 * WIDTH || steel.height !== 7 * beam.height) throw new Error('Invalid arch atlas');
         const vines = createVineArt(core, buds, grip);
-        greenhouse = { map, lilies, shadow, steel, beam: beam.getContext('2d'),
+        greenhouse = { map, lilies, potEyes, potVine, shadow, steel, beam: beam.getContext('2d'),
           ...createGreenhouseArt(small, medium, vines, blumeArt.blume) };
         return true;
       }).catch(error => {
@@ -229,6 +231,7 @@ const HoneyBeeRenderer = (() => {
         }
       }
       ctx.restore();
+      if (game.pot) PotLurker.draw(ctx, game.pot, greenhouse.potEyes, greenhouse.potVine);
       const arches = [];
       for (const pass of game.bridgePasses) {
         const y = pass.origin + distance;

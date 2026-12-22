@@ -47,6 +47,30 @@ function createHoneyBeeAudio() {
   let gemStep = 0;
   const clips = new Map();
   const voices = new Map();
+  const potCues = {
+    'pot-peek': [[0,205,79,.60,.24], [.11,414,158,.46,.13,'triangle'], [.22,188,440,.28,.14]],
+    'pot-lock': [[0,590,1150,.14,.17], [.12,790,1530,.17,.14]],
+    'pot-launch': [[0,123,767,.4,.145,'sawtooth'], [.12,440,95,.33,.19,'triangle']],
+    'pot-return': [[0,620,103,.47,.15,'triangle'], [.19,216,65,.24,.13]],
+  };
+
+  function potSound(name) {
+    if (context?.state !== 'running') return;
+    const now = context.currentTime;
+    for (const [delay, start, end, duration, volume, type = 'sine'] of potCues[name]) {
+      const osc = context.createOscillator(), gain = context.createGain(), t = now + delay;
+      osc.type = type;
+      osc.frequency.setValueAtTime(start, t);
+      osc.frequency.exponentialRampToValueAtTime(end, t + duration);
+      gain.gain.setValueAtTime(.0001, t);
+      gain.gain.exponentialRampToValueAtTime(volume * Math.sqrt(settings.se.level / 10), t + .016);
+      gain.gain.exponentialRampToValueAtTime(.0001, t + duration);
+      osc.connect(gain).connect(context.destination);
+      osc.start(t);
+      osc.stop(t + duration);
+    }
+  }
+
   function vineSound(name) {
     if (context?.state !== 'running') return;
     const tap = Number(name.split('-')[2]);
@@ -474,6 +498,10 @@ function createHoneyBeeAudio() {
     play(events) {
       if (!settings.se.enabled || settings.se.level === 0) return;
       for (const name of events) {
+        if (name.startsWith('pot-')) {
+          potSound(name);
+          continue;
+        }
         if (name.startsWith('vine-')) {
           vineSound(name);
           continue;
