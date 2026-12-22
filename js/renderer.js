@@ -174,14 +174,15 @@ const HoneyBeeRenderer = (() => {
         loadImage(art + 'greenhouse_enemy_02.avif'),
         loadImage('./assets/stage04/fleischfresser.avif'),
         loadImage('./assets/stage04/fleischfresser_02.avif'),
+        loadImage('./assets/stage04/fleischfresser_03.avif'),
         loadBlume(),
         loadImage('./assets/stage04/lilies.webp'),
-      ]).then(([map, shadow, steel, small, medium, core, buds, , lilies]) => {
+      ]).then(([map, shadow, steel, small, medium, core, buds, grip, , lilies]) => {
         const beam = document.createElement('canvas');
         beam.width = WIDTH;
         beam.height = shadow.height;
         if (steel.width !== 7 * WIDTH || steel.height !== 7 * beam.height) throw new Error('Invalid arch atlas');
-        const vines = createVineArt(core, buds);
+        const vines = createVineArt(core, buds, grip);
         greenhouse = { map, lilies, shadow, steel, beam: beam.getContext('2d'),
           ...createGreenhouseArt(small, medium, vines, blumeArt.blume) };
         return true;

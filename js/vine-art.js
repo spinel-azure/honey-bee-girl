@@ -1,5 +1,5 @@
 // Stage 04. Draw the plant once per frame so its moving shadow has the same silhouette.
-function createVineArt(core, buds) {
+function createVineArt(core, buds, grip) {
   const pi = Math.PI, gold = '#ffcf66', ice = '#74ffdb', pink = '#ff668c', ink = '#100b21';
   const clamp = n => Math.max(0, Math.min(1, n));
   const smooth = n => clamp(n)**2 * (3 - 2*clamp(n));
@@ -140,7 +140,7 @@ function createVineArt(core, buds) {
     c.rotate(spit ? 2*pi*smooth((t-3.73)/.57) : .22*Math.sin(39*t));
     c.scale(z,z);
     c.drawImage(image,-50,-50);
-    if (!spit) drawGrip(c);
+    if (!spit) drawGrip(c, t);
     c.restore();
   }
 
@@ -225,7 +225,7 @@ function createVineArt(core, buds) {
     }
   }
 
-  // These two functions can switch to sprites without changing escape timing or input.
+  // The escape panel is independent of the grip animation.
   function drawEscapePanel(c,age,n,y) {
     const tilt = -Math.cos(age/.25*pi);
     panel(c,65,y-66,410,158,24,'#150f29ed','#462449',6);
@@ -263,16 +263,14 @@ function createVineArt(core, buds) {
     panel(c,111,y+65,Math.max(1,316*(1-age/2.5)),8,4,age>1.8 ? '#ff486d' : gold);
   }
 
-  function drawGrip(c) {
-    for (let j=-1; j<=1; j++) {
-      c.save();
-      c.rotate(j*.38);
-      line(c,-24,6+j*7,24,6+j*7,ink,10);
-      line(c,-24,6+j*7,24,6+j*7,'#629026',7);
-      line(c,-22,4+j*7,22,4+j*7,'#c0de48');
-      circle(c,14*j,6+j*7,3,'#ed2153',true);
-      c.restore();
-    }
+  function drawGrip(c, age) {
+    // Tighten in three steps, pulse while pulling, then hold the last pose.
+    let frame = 2;
+    if (age < .13) frame = 0;
+    else if (age < .27) frame = 1;
+    else if (age <= 2.1 && (age - .27) % .64 >= .42) frame = 1;
+    const cell = grip.naturalHeight;
+    c.drawImage(grip, frame * cell, 0, cell, cell, -37, -31, 74, 74);
   }
 
   return { portrait: portrait.canvas, vineShadow, body, captive, overlay };
