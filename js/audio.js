@@ -145,6 +145,25 @@ function createHoneyBeeAudio() {
     window.addEventListener(event, activateAudio, { capture: true, passive: true });
   }
   const volumes = {
+    'web-wind': 1, 'web-dive': 1, 'web-bonus': 1,
+    'web-bite': .72,
+    'web-descend': .72,
+    'web-escape': .72,
+    'web-fang': .72,
+    'web-glint': .72,
+    'web-lunge': .72,
+    'web-return': .72,
+    'web-snare': .72,
+    'web-tap1': .72,
+    'web-tap2': .72,
+    'web-tap3': .72,
+    'web-tap4': .72,
+    'web-tap5': .72,
+    'web-tap6': .72,
+    'web-tap7': .72,
+    'web-tap8': .72,
+    'web-tick': .27,
+    'web-timeout': .72,
     'menu-cursor': .55,
     'menu-confirm': .62,
     'menu-cancel': .54,
@@ -500,7 +519,14 @@ function createHoneyBeeAudio() {
       if (queenIntro) pauseIntroAlarm();
     },
     resetGemPitch() { lastGem = -Infinity; },
-    play(events) {
+    stopWebEffects() {
+      for (const [name, sound] of effects) {
+        if (!name.startsWith('web-')) continue;
+        voices.get(name)?.source.stop();
+        sound.pause();
+      }
+    },
+    play(events, windOffset = 0) {
       if (!settings.se.enabled || settings.se.level === 0) return;
       for (const name of events) {
         if (name.startsWith('pot-')) {
@@ -537,7 +563,7 @@ function createHoneyBeeAudio() {
             source.disconnect();
             if (voices.get(voiceKey)?.source === source) voices.delete(voiceKey);
           };
-          source.start();
+          source.start(0, name === 'web-wind' ? windOffset : 0);
           continue;
         }
         const effect = effects.get(name);
@@ -546,7 +572,7 @@ function createHoneyBeeAudio() {
           effect.playbackRate = pitch;
         }
         if (name === 'boss-hit' && !effect.paused && effect.currentTime < .075) continue;
-        effect.currentTime = 0;
+        effect.currentTime = name === 'web-wind' ? windOffset : 0;
         effect.play().catch(() => {
           // The browser can block audio until a user gesture.
         });

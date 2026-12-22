@@ -249,7 +249,7 @@ async function mountHoneyBeeGirl() {
     render.battle(game, {
       bumble,
       slow, debugRun, gemShadows: !debugRun || gemTestMode !== 1, skyPilot, playerSample: debugRun ? playerSample : null,
-      animationTime: game.elapsed + (sister ? Math.max(0, introAge - SISTER_TURN_STEPS) : introAge) * STEP,
+      animationTime: (game.web?.time ?? game.elapsed) + (sister ? Math.max(0, introAge - SISTER_TURN_STEPS) : introAge) * STEP,
       introText: ready ? 'READY' : introSteps > 0 ? 'GO!' : '',
       turnFrame: ready ? (sister ? SISTER_POSE_END_MS.findIndex(end => introMs < end) : waving ? Number(introAge >= FRONT_STEPS) : 2 + Math.floor((introAge - WAVE_STEPS) / (TURN_STEPS / 4))) : -1,
       turnRemaining: ready ? Math.min(1, sister ? (980 - introMs) / 600 : (introSteps - GO_STEPS) / (HAND_OUT_STEPS + TURN_STEPS)) : 0,
@@ -402,6 +402,9 @@ async function mountHoneyBeeGirl() {
     }
     screen = queenEventTime === null ? 'play' : 'queen-event';
     audio.startMusic(retry, game.stage);
+    if (game.web?.wind && game.web.time < 13.53) {
+      audio.play(['web-wind'], Math.max(0, game.web.time - 2.83));
+    }
     accumulator = 0;
     last = performance.now();
     title.hidden = overlay.hidden = true;
@@ -462,6 +465,7 @@ async function mountHoneyBeeGirl() {
   function pause() {
     if (screen !== 'play' && screen !== 'queen-event') return;
     audio.pauseMusic();
+    if (game.web) audio.stopWebEffects();
     input.reset();
     if (queenEventTime === null) paint(false);
     showPanel('pause', 'PAUSE', 'P / Esc または RESUME で再開', 'RESUME');
@@ -484,6 +488,7 @@ async function mountHoneyBeeGirl() {
     powerStats.hidden = true;
     runRecord = null;
     resetCode();
+    if (game.web) audio.stopWebEffects();
     if (game.outcome === 'clear') audio.pauseMusic();
     input.reset();
     paint(false);

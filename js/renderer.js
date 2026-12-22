@@ -248,7 +248,7 @@ const HoneyBeeRenderer = (() => {
         const names = ['silkwood_bg', 'mist_moth', 'thread_spider', 'arachne_guardian',
           'silk_weaver_motion_01', 'silk_weaver_motion_02'];
         silkwoodLoad = Promise.all([...names.map(name => loadImage(art + name + '.avif')), loadBossFaces('weaver', '_02')])
-          .then(([map, moth, spider, guard, battle, escape, faces]) => {
+          .then(async ([map, moth, spider, guard, battle, escape, faces]) => {
           const specs = HoneyBeeGame.SILKWOOD_ENEMIES;
           silkwood = createSilkwoodLandscape(map, [moth, spider, guard], specs.map(spec => spec.size));
           const size = specs[HORNET_QUEEN].size;
@@ -265,6 +265,7 @@ const HoneyBeeRenderer = (() => {
               return frame;
             });
           }
+          silkwood.web = await createSilkWebArt(loadImage, spider, field, reducedMotion);
           silkwood.weaver = sequence(battle);
           silkwood.escape = sequence(escape);
           silkwood.faces = faces;
@@ -946,6 +947,8 @@ const HoneyBeeRenderer = (() => {
       const diveScale = game.phase === 'won'
         ? 1 - .52 * Math.sin(Math.PI * game.returnProgress) ** 2
         : 1 - .26 * game.diveAmount;
+      const forest = game.stage === 3 && game.web && !game.boss && game.environmentTime < 24 ? silkwood.web : null;
+      if (forest) forest.ground(game);
       drawEnemyShadows(game, stream);
       if (slam) GlassRainArt.impact(ctx, slam);
       drawPickupShadows(game);
@@ -977,7 +980,7 @@ const HoneyBeeRenderer = (() => {
       if (!bridgePose) drawEnemies(game, stream);
       if (slam) GlassRainArt.rain(ctx, slam);
       if (playerSample) playerSample.drawMs = null;
-      if (game.capture) {
+      if (game.capture && vineState) {
         greenhouse.captive(ctx, playerImage(game, animationTime, skyPilot), game);
       } else if (playerVisible) {
         if (turnFrame >= 0) {
@@ -1012,6 +1015,7 @@ const HoneyBeeRenderer = (() => {
         drawEnemies(game, stream);
         if (debugRun && bridgeGuide) bridge.guide(ctx, bridgeY);
       }
+      const underTree = forest && forest.foreground();
       if (arches) {
         for (const y of arches) drawArch(y);
       }
@@ -1042,7 +1046,7 @@ const HoneyBeeRenderer = (() => {
         ctx.fillStyle = 'rgba(255,229,115,' + game.flash * .9 + ')';
         ctx.fillRect(0, 0, WIDTH, HEIGHT);
       }
-      if (!game.outcome && (slow || arches?.some(y => Math.abs(player.y - y - HoneyBeeGame.archY(player.x, y)) < 48) || (bridgePose && bridge.covers(player.x, player.y, bridgeY, bridgePose.frame)))) {
+      if (!game.outcome && (slow || underTree || arches?.some(y => Math.abs(player.y - y - HoneyBeeGame.archY(player.x, y)) < 48) || (bridgePose && bridge.covers(player.x, player.y, bridgeY, bridgePose.frame)))) {
         ctx.beginPath();
         ctx.arc(player.x, player.y, PLAYER_RADIUS, 0, Math.PI * 2);
         ctx.strokeStyle = '#ed3552';
@@ -1087,6 +1091,7 @@ const HoneyBeeRenderer = (() => {
         ctx.restore();
         GlassRainArt.flash(ctx, slam);
       }
+      if (forest) forest.overlay(() => drawPlayer(ctx, playerImage(game, animationTime, skyPilot), player, player.lean));
       if (vineState) greenhouse.overlay(ctx, game, announcement);
       if (game.bossProtection > 0) drawBattleCue(game);
       if (game.audienceTime != null) drawQueenAudience(game.audienceTime, game.audienceRemaining);

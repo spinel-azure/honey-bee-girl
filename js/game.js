@@ -3,6 +3,7 @@ const HoneyBeeGame = (() => {
   const vines = typeof module !== 'undefined' ? require('./vines.js') : FleischVines;
   const lurker = typeof module !== 'undefined' ? require('./pot-lurker.js') : PotLurker;
   const rain = typeof module !== 'undefined' ? require('./glass-rain.js') : GlassRain;
+  const web = typeof module !== 'undefined' ? require('./silk-web.js') : SilkWeb;
   const WIDTH = 540;
   const HEIGHT = 960;
   const TOP = 0;
@@ -176,6 +177,8 @@ const HoneyBeeGame = (() => {
           state: 'waiting', remaining: 0, diveTime: 0, success: false,
         }));
       }
+      this.web = this.stage === 3 ? web.create() : null;
+      if (this.web) this.bridgePasses = [this.web];
       this.diveAmount = 0;
       this.defeatedAce = null;
       this.aceRetreatTime = null;
@@ -213,9 +216,9 @@ const HoneyBeeGame = (() => {
       this.flash = 0;
     }
 
-    get capture() { return this.boss?.vines?.grab; }
+    get capture() { return this.web?.struggle || this.boss?.vines?.grab; }
 
-    escapeInput(dir) { vines.press(this, dir); }
+    escapeInput(dir) { if (this.web) web.press(this, dir); else vines.press(this, dir); }
 
     move(dx, dy) {
       if (this.capture) return;
@@ -246,6 +249,7 @@ const HoneyBeeGame = (() => {
       const lengthSquared = travelX * travelX + travelY * travelY;
       if (this.victory || !lengthSquared || this.player.invincible > 0 || this.bossProtection > 0) return;
 
+      if (this.web && web.contact(this, x, y)) return;
       if (this.boss?.vines && vines.contact(this, PLAYER_RADIUS, { x, y })) return;
       if (this.boss?.slam && rain.contact(this, { x, y })) return;
       if (this.pot && lurker.contact(this, PLAYER_RADIUS, { x, y })) return;
@@ -431,6 +435,7 @@ const HoneyBeeGame = (() => {
 
     dive() {
       if (this.outcome || this.victory) return;
+      if (this.web) return web.dive(this);
       const bridge = this.bridgePasses.find(pass => pass.state === "warning");
       if (!bridge) return;
       bridge.state = "dived";
@@ -1037,6 +1042,7 @@ const HoneyBeeGame = (() => {
     update(dt, input = {}) {
       if (this.outcome || (this.defeatedQueen && this.escapeTime === null) || (this.defeatedAce && this.aceRetreatTime === null)) return;
       this.advanceEffects(dt);
+      if (this.web?.struggle) return web.struggle(this, dt);
       this.specialBonusTimer = Math.max(0, this.specialBonusTimer - dt);
       this.warning = Math.max(0, this.warning - dt);
       this.burst = Math.max(0, this.burst - dt);
@@ -1095,11 +1101,14 @@ const HoneyBeeGame = (() => {
       this.scroll = (this.scroll + speed * dt) % tileHeight;
       if (this.stage === 2) this.streamDistance += speed * dt;
       this.player.invincible = Math.max(0, this.player.invincible - dt);
+      const { x: fromX, y: fromY } = this.player;
       this.moveWithInput(dt, input);
       if (this.stage === 4) {
         if (!this.boss) this.streamDistance += GREENHOUSE.speed * dt;
         this.advanceArches(dt);
         lurker.update(this, GREENHOUSE);
+      } else if (this.web) {
+        if (web.update(this, dt, fromX, fromY)) return;
       } else if (this.bridgePasses.length) this.advanceBridges(dt);
       if (this.gems.length) this.advanceGems(dt);
       const item = this.recovery;
