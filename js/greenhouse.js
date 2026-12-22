@@ -1,5 +1,7 @@
 const GreenhouseStage = (() => {
   const speed = 112;
+  // Keep the shot and telegraph origins aligned with the flight sprite.
+  const blumeScale = .7;
   const specs = [{
     hp: 7,
     radius: 23,
@@ -139,13 +141,13 @@ const GreenhouseStage = (() => {
       const count = hard ? 25 : 20;
       for (let j = 0; j < count; j++) {
         const a = 2 * Math.PI * j / count + k * .008;
-        petal(g, b.x, b.y + 25, a, (hard ? 185 : 158) + 38 * Math.cos(5 * a + k * .008), j % 2)
+        petal(g, b.x, b.y + 25 * blumeScale, a, (hard ? 185 : 158) + 38 * Math.cos(5 * a + k * .008), j % 2)
       }
       g.sounds.add('boss-shot')
     }
     if (k >= 240 && k < 480 && k % 60 === 0) {
-      const x = b.x + (k % 120 === 0 ? -57 : 57),
-        y = b.y + 40;
+      const x = b.x + (k % 120 === 0 ? -57 : 57) * blumeScale,
+        y = b.y + 40 * blumeScale;
       const a = Math.atan2(g.player.y - y, g.player.x - x);
       g.cues.push({
         x,
@@ -170,13 +172,14 @@ const GreenhouseStage = (() => {
     });
     g.slashes = g.slashes.filter(p => p.end > g.tick);
     if (k >= 480 && k < 692 && (k - 480) % (hard ? 7 : 10) === 0) {
-      for (const s of [-1, 1]) petal(g, b.x + s * 54, b.y + 32, Math.PI / 2 + s * (.65 * Math.sin((k -
+      for (const s of [-1, 1]) petal(g, b.x + s * 54 * blumeScale, b.y + 32 * blumeScale, Math.PI / 2 + s * (.65 * Math.sin((k -
         480) * .043) - .21), hard ? 282 : 245, s < 0 ? 0 : 1);
       if ((k - 480) % 20 === 0) g.sounds.add('boss-shot')
     }
   }
   return {
     speed,
+    blumeScale,
     specs,
     update,
     move

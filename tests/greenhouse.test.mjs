@@ -9,6 +9,25 @@ const {
 } = engine;
 const dt = 1 / 60;
 
+test('Blume shatters once during escape only when the defeat scene is cut', () => {
+  for (const shatter of [false, true]) {
+    const g = new Game({ stage: 4 });
+    g.defeatedQueen = g.spawn(3, 270, 220);
+    g.enemies.length = 0;
+    g.victory = true;
+    g.beginQueenEscape({ shatter });
+    const impacts = [];
+    for (let frame = 1; frame <= 185; frame++) {
+      g.update(dt);
+      if (g.sounds.delete('Mantis_Blume_Shatter')) impacts.push(frame);
+      if (frame === 138) assert.ok(!g.queenGemsReleased);
+      if (frame === 139) assert.ok(g.queenGemsReleased);
+    }
+    assert.deepEqual(impacts, shatter ? [14] : []);
+    assert.equal(g.defeatedQueen, null);
+  }
+});
+
 for (const pilot of [0, 1]) {
   test('greenhouse: dive, miss and retry for pilot ' + pilot, () => {
     const g = new Game({

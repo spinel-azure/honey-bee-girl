@@ -761,8 +761,14 @@ const HoneyBeeRenderer = (() => {
       else gardenShadowsReady = true;
     }
 
-    function drawEnemyShadow(enemy, image, opacity = 1) {
-      const { x, y, size } = enemy;
+    // Compensate for the padding in the garden animation sheets without changing collisions.
+    const gardenScales = [1.15, 1.2, 1.15];
+    function enemyDrawSize(game, enemy) {
+      return game.stage === 1 ? enemy.size * (gardenScales[enemy.kind] ?? 1) : enemy.size;
+    }
+
+    function drawEnemyShadow(enemy, image, opacity = 1, size = enemy.size) {
+      const { x, y } = enemy;
       const width = Math.round(size * .94);
       const height = Math.round(size * .44);
       const projectedY = Math.round(y + size * .48);
@@ -794,7 +800,8 @@ const HoneyBeeRenderer = (() => {
             continue;
           }
           ctx.beginPath();
-          ctx.ellipse(e.x, e.y + e.radius, e.radius, e.radius * .35, 0, 0, Math.PI*2);
+          const radius = e.radius * (e.kind === HORNET_QUEEN ? GreenhouseStage.blumeScale : 1);
+          ctx.ellipse(e.x, e.y + radius, radius, radius * .35, 0, 0, Math.PI*2);
           ctx.fill();
         }
         ctx.restore();
@@ -802,7 +809,7 @@ const HoneyBeeRenderer = (() => {
       }
       if (game.stage === 5 && game.slot === 4) return;
       prepareEnemyShadows(stream);
-      for (const enemy of game.enemies) drawEnemyShadow(enemy, enemyImage(enemy, stream, game.stage, game.slot));
+      for (const enemy of game.enemies) drawEnemyShadow(enemy, enemyImage(enemy, stream, game.stage, game.slot), 1, enemyDrawSize(game, enemy));
       if (game.defeatedQueen) {
         const time = game.escapeTime;
         const opacity = Math.max(0, 1 - Math.max(0, time - QUEEN_RETREAT_START) / .55);
@@ -823,10 +830,10 @@ const HoneyBeeRenderer = (() => {
         else {
           const image = enemyImage(enemy, stream, game.stage, game.slot);
           if (game.stage === 1 && enemy.kind === HORNET_QUEEN) drawQueen(enemy, null, image);
-          else sprite(image, enemy.x, enemy.y, enemy.size);
+          else sprite(image, enemy.x, enemy.y, enemyDrawSize(game, enemy));
         }
         if (enemy.kind === 1) {
-          const barY = enemy.y + (enemy.guard ? 36 : 49);
+          const barY = enemy.y + (enemy.guard ? 36 : game.stage === 1 ? 58 : 49);
           if (enemy.charge > 0) {
             const glow = ctx.createRadialGradient(enemy.x,enemy.y,0,enemy.x,enemy.y,19);
             glow.addColorStop(0,'white');

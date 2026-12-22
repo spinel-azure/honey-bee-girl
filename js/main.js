@@ -451,7 +451,7 @@ async function mountHoneyBeeGirl() {
     if (!skipped) eventScenes.complete(game.stage, bossSceneId(), defeated ? 'after' : 'before');
     if (defeated) {
       if (game.stage === 2) game.beginAceEscape();
-      else game.beginQueenEscape();
+      else game.beginQueenEscape({ shatter: skipped && queenEvent === blumeDefeat });
     }
     else {
       if (!skipped) game.protectBossEntrance();

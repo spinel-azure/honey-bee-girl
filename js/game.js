@@ -958,9 +958,10 @@ const HoneyBeeGame = (() => {
       if (this.defeatedAce && this.aceRetreatTime === null) this.aceRetreatTime = 0;
     }
 
-    beginQueenEscape() {
+    beginQueenEscape({ shatter = false } = {}) {
       if (!this.defeatedQueen || this.escapeTime !== null) return;
       this.escapeTime = 0;
+      if (this.stage === 4 && shatter) this.defeatedQueen.shatterAt = .22;
       this.escapeStartY = this.defeatedQueen.y;
     }
 
@@ -1042,6 +1043,8 @@ const HoneyBeeGame = (() => {
           if (this.defeatedAce.y < -this.defeatedAce.size) this.defeatedAce = null;
         }
         if (this.stage === 4 && this.escapeTime !== null) {
+          const at = this.defeatedQueen?.shatterAt;
+          if (this.escapeTime < at && this.escapeTime + dt >= at) this.sounds.add('Mantis_Blume_Shatter');
           this.escapeTime += dt;
           if (!this.queenGemsReleased && this.escapeTime >= 2.31) this.releaseQueenGems();
           if (this.defeatedQueen && this.escapeTime >= 2.31) {
