@@ -123,7 +123,10 @@ async function buildEntrance(c) {
   const poses = sheets.flatMap(im => [0, 1, 2].map(i => {
     const g = surface(540, 960),
       w = im.width / 3;
-    g.drawImage(im, i * w + 2, 0, w - 4, im.height, 0, 0, 540, 960);
+    // Keep the source pixels intact until the animated zoom.
+    const x = Math.round(i * w + (w - 540) / 2);
+    const y = Math.floor((im.height - 960) / 2);
+    g.drawImage(im, x, y, 540, 960, 0, 0, 540, 960);
     return g.canvas
   }));
   const bg = surface(1080, 1920);
@@ -504,6 +507,7 @@ async function buildDefeat(c) {
     c.scale(zoom, zoom);
     c.translate(-470, -836);
     let i = t < -.65 ? 0 : t < -.39 ? 1 : t < 0 ? 0 : t < .23 ? 2 : t < 1.11 ? 1 : t < 1.78 ? 0 : 2;
+    c.imageSmoothingQuality = 'high';
     c.drawImage(breathe(fixed[i], -4.85 * S(2 * pi * (sec - .23) / 2.48) + .95 * S(4 * pi * (sec - .23) /
       2.48)), 0, 0);
     c.translate(originX, originY);

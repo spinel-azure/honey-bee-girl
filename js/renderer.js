@@ -319,8 +319,17 @@ const HoneyBeeRenderer = (() => {
         loadBossFaces('queen', '_01'),
         Promise.all(['01','02'].map(id => loadImage(art + 'queen_portrait_' + id + '.avif'))),
         loadImage('./assets/stage05/hornet_guard.png'), ...files.map(name => loadImage('./assets/stage05/' + name + '.png'))
-      ]).then(([aceReady, weaverReady, , queen, queenFaces, portraits, guard, ...images]) => {
+      ]).then(async ([aceReady, weaverReady, , queen, queenFaces, portraits, guard, ...images]) => {
         if (!aceReady || !weaverReady) throw new Error('Missing rematch assets');
+        let audienceMotion;
+        if (location.protocol !== 'file:' && !reducedMotion.matches) {
+          try {
+            const { createQueenAudienceMotion } = await import('./queen-event-portrait.mjs?v=20261222-9');
+            audienceMotion = portraits.map((sheet, i) => createQueenAudienceMotion(sheet, i === 1));
+          } catch (error) {
+            console.warn('Queen audience motion unavailable', error);
+          }
+        }
         const royal = Array.from({length:6}, (_, i) =>
           rasterize(queen, [i*362,45,362,650],180,180,[43,6,94,168]));
         hive = {
@@ -338,7 +347,7 @@ const HoneyBeeRenderer = (() => {
             return frame;
           }),
           frames: [queenFrames,stageTwo.aceFrames,silkwood.weaver,royal],
-          portraits, queen: queenFaces,
+          portraits, audienceMotion, queen: queenFaces,
           trueQueen: { blink:[rasterize(images[3],[434,45,386,386],512,512)] }
         };
         for (const frame of [...hive.guards,...hive.frames.flat()]) shadowMask(frame, enemyShadowMasks, '#190e2a');
@@ -857,7 +866,7 @@ const HoneyBeeRenderer = (() => {
     }
 
     const royalLines = ['ついにここまで来たか…。','妾自ら手をくださねばならぬとは…。','小娘よ、覚悟せよ…！'];
-    const royalLetters = [];
+    const royalLetters = [], royalLineEnds = [];
     let nextLetter = 1.14;
     royalLines.forEach((line, row) => {
       if (row === 2) nextLetter = 4.32;
@@ -865,6 +874,7 @@ const HoneyBeeRenderer = (() => {
         royalLetters.push(nextLetter);
         nextLetter += ch === '、' ? .16 : ch === '。' ? .27 : .072;
       }
+      royalLineEnds.push(royalLetters[royalLetters.length - 1]);
     });
     function drawQueenAudience(t, remaining) {
       const smooth = v => { const u = Math.max(0,Math.min(1,v)); return u*u*(3-2*u); };
@@ -884,7 +894,12 @@ const HoneyBeeRenderer = (() => {
       ctx.fillStyle = 'rgba(18,3,26,.70)';
       ctx.fillRect(0,0,540,960);
       const lift = reducedMotion.matches ? 0 : 16*(1-smooth(t/.48)) + 2*Math.sin(t*2.6);
-      ctx.drawImage(sheet,frame*width,0,width,sheet.height,0,Math.round(lift),540,960);
+      const motion = !reducedMotion.matches && hive.audienceMotion?.[Number(challenge)];
+      const sinceLineEnd = t - royalLineEnds[challenge ? 2 : 0];
+      // Crop the same 540 × 960 area from each 543 × 965 pose without resampling.
+      const portrait = motion ? motion(t, frame, sinceLineEnd) : sheet;
+      const sourceX = (motion ? 0 : frame * width) + 1;
+      ctx.drawImage(portrait, sourceX, 2, 540, 960, 0, Math.round(lift), 540, 960);
       drawBossDialogue(ctx, t - .56, 'ホーネット・クイーン', royalLines,
         royalLetters.filter(at => at <= t).length);
       ctx.restore();

@@ -1,5 +1,4 @@
-// The sheets use different pixel sizes. Work in the game's 540 × 960 coordinates.
-export function createVespaMotion(brush, defeated) {
+function portraitTools(brush) {
   function smooth(v) {
     v = Math.min(1, Math.max(0, v));
     return v * v * (3 - 2 * v);
@@ -7,8 +6,8 @@ export function createVespaMotion(brush, defeated) {
 
   // Inverse-sample a padded copy of the original. Alpha-weighted interpolation
   // protects the ink outline where it meets the transparent background.
-  function patch(x, y, w, h, weight) {
-    const pad = 8, stride = w + 2 * pad;
+  function patch(x, y, w, h, weight, pad = 8) {
+    const stride = w + 2 * pad;
     const src = brush.getImageData(x - pad, y - pad, stride, h + 2 * pad).data;
     const dest = brush.getImageData(x, y, w, h);
     const offsets = [], weights = [], bases = [];
@@ -41,6 +40,64 @@ export function createVespaMotion(brush, defeated) {
     };
   }
 
+  return { smooth, patch };
+}
+
+// The throne audience reuses the original Stage 1 queen sheets at 543 x 965.
+// Keep the audience's blink frames and dialogue clock independent of the sway.
+export function createQueenAudienceMotion(sheet, challenge) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 543;
+  canvas.height = 965;
+  const brush = canvas.getContext('2d', { willReadFrequently: true });
+  const { smooth, patch } = portraitTools(brush);
+  function drawPose(eye) {
+    brush.clearRect(0, 0, 543, 965);
+    brush.drawImage(sheet, eye * 543, 0, 543, 965, 0, 0, 543, 965);
+  }
+  drawPose(0);
+  // Pin the roots and stop the displacement in the gap above the curls.
+  // The larger sample margin lets the free ends spring up without clipping.
+  const left = patch(50, 0, 192, 178, (x,y) =>
+    smooth((236-x)/152) * smooth((x-50)/15) * smooth(y/14) *
+    smooth((Math.min(170, Math.max(86, 325-1.45*x))-y)/13), 44);
+  const right = patch(326, 0, 185, 178, (x,y) =>
+    smooth((x-327)/148) * smooth((510-x)/15) * smooth(y/14) *
+    smooth((Math.min(170, Math.max(86, 1.5*x-508))-y)/13), 44);
+
+  // Draw the tip back, spring upwards, then damp the small rebound.
+  function twitch(t) {
+    if (!(t > 0 && t < .48)) return 0;
+    if (t < .06) return -.12 * smooth(t/.06);
+    if (t < .18) return -.12 + 1.12 * smooth((t-.06)/.12);
+    if (t < .37) return 1 - 1.09 * smooth((t-.18)/.19);
+    return -.09 * (1 - smooth((t-.37)/.11));
+  }
+  const breathe = patch(186, 366, 301, 195, (x,y) =>
+    Math.max(0, 1-((x-336)/150)**2-((y-462)/96)**2)**2);
+
+  let previousFrame = -1, previousEye = 0;
+  return (seconds, eye, sinceLineEnd) => {
+    const frame = Math.floor(seconds * 60);
+    if (frame === previousFrame && eye === previousEye) return canvas;
+    if (previousEye !== eye) drawPose(eye);
+    previousFrame = frame;
+    previousEye = eye;
+    const phase = 2 * Math.PI * frame / 60;
+    const a = phase / (challenge ? 18.3/7 : 2.78) + .34;
+    const b = phase / (challenge ? 18.3/5 : 3.43) + 1.9;
+    const breath = phase / (challenge ? 18.3/8 : 2.4);
+    const l = twitch(sinceLineEnd), r = twitch(sinceLineEnd - .016);
+    left(3*Math.sin(a) - 4*l, 7*Math.sin(a+.36) - 30*l);
+    right(3.6*Math.sin(b) + 4*r, 6.3*Math.sin(b-.31) - 30*r);
+    breathe(0, 3.9*Math.sin(breath-.45)+.8*Math.sin(2*breath-.95));
+    return canvas;
+  };
+}
+
+// Vespa's sheets use different pixel sizes. Work in the game's 540 × 960 coordinates.
+export function createVespaMotion(brush, defeated) {
+  const { smooth, patch } = portraitTools(brush);
   const zone = (cx, cy, rx, ry) => (x, y) =>
     smooth((1 - ((x - cx) / rx) ** 2 - ((y - cy) / ry) ** 2) * 1.5);
   // Flex only the free ends above the curls. The roots stay fixed at the crown.

@@ -77,7 +77,7 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
       drawCell(0, 0, 0, 540, 960);
       if (location.protocol !== 'file:') {
         try {
-          const { createVespaMotion } = await import('./queen-event-portrait.mjs?v=20261216-3');
+          const { createVespaMotion } = await import('./queen-event-portrait.mjs?v=20261222-9');
           motion = createVespaMotion(brush, defeated);
         } catch (error) { console.warn('Vespa body motion unavailable', error); }
       }
