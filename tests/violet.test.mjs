@@ -127,7 +127,7 @@ for(const [id,count,supplies] of [[0,60,true],[1,60,false],[1,59,true],[0,0,fals
 
 test('20 gems, one miss, then 39 gems uses only the best chain',()=>trial(0,59,true,20));
 
-test('castle entry waits for a fresh confirm, fades, then hands off once after 5.5 seconds', async () => {
+for (const demoFinal of [false,true]) test('castle entry waits for a fresh confirm and hands off once ' + (demoFinal ? 'after the demo closing message' : 'on the regular route'), async () => {
   const nodes=new Map(), flights=[], calls=[];
   function element(){
     return {style:{}, focus(){}, addEventListener(k,fn){this[k]=fn;}};
@@ -142,11 +142,17 @@ test('castle entry waits for a fresh confirm, fades, then hands off once after 5
     window:element(),document:element(),AbortController,settleSkyRewards:settle,
     createVioletGreenhouse:async (canvas,id,audio,files,done)=>{
       report=done;
-      return {playing:false,draw(t){if(t!==undefined) flights.push(t);},step(){},unlock(){},dispose(){}};
+      return {playing:false,draw(t,closing,end){
+        if(t===undefined) return;
+        assert.equal(closing,demoFinal);
+        assert.equal(end,demoFinal?7.25:5.5);
+        flights.push(t);
+      },step(){},unlock(){},dispose(){}};
     },
   });
   const sounds=[];
   const scene=await mount(root,{
+    demoFinal,
     source:{characterId:0,hp:10,bombs:3,score:100,powerLevel:4},maxHp:10,
     sky:{},audio:{pauseMusic(){sounds.push('stop')},resetGemPitch(){},startBonusMusic(track='course'){sounds.push(track)}},onContinue:s=>calls.push(s),
   });
@@ -157,7 +163,7 @@ test('castle entry waits for a fresh confirm, fades, then hands off once after 5
   for(let i=0;i<30;i++) scene.frame(1/60,{},false);
   assert.equal(flights.length,0);
   next.click();
-  assert.equal(next.textContent,'INTO THE HIVE!');
+  assert.equal(next.textContent,demoFinal?'FINISH':'INTO THE HIVE!');
   assert.deepEqual(sounds,['course','departure']);
   assert.equal(next.disabled,true);
   for(let i=0;i<15;i++) scene.frame(1/60,{confirm:true},true);
@@ -168,7 +174,7 @@ test('castle entry waits for a fresh confirm, fades, then hands off once after 5
   assert.deepEqual(sounds,['course','departure']);
   scene.frame(1/60,{},false);
   assert.deepEqual(sounds,['course','departure','stop']);
-  for(let i=270;i<329;i++) { next.click(); scene.frame(1/60,{confirm:true},true); }
+  for(let i=270;i<(demoFinal?434:329);i++) { next.click(); scene.frame(1/60,{confirm:true},true); }
   assert.equal(summary.hidden,true);
   assert.equal(calls.length,0);
   scene.frame(1/60,{},false);

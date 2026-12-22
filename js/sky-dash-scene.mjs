@@ -93,7 +93,7 @@ export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, pl
     }
     if (phase!=='menu') return;
     phase='loading';
-    if (!onFinish) show('NOW LOADING','','');
+    if (!onFinish) show('','','');
     try {
       const course=await courses[index].load();
       if (abort.signal.aborted) return;
@@ -152,6 +152,7 @@ export function mountSkyDash(root, {characterId, audio, drawHoneyGem, onExit, pl
 
   return {
     prepare: begin, launch,
+    get loading() { return phase === 'loading'; },
     frame(delta,pad,connected) {
       if (phase==='result' && onFinish) {
         if (delta>0 && audio.clearJingleComplete(timer, Math.min(delta,.25))) {

@@ -35,6 +35,8 @@ async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExi
   const summary = root.querySelector('#violet-summary');
   const jingleEnd = 4.5;
   let departure = 0, resultTime = 0;
+  // Only the playable demo holds on the castle for a closing title.
+  const departureEnd = demoFinal ? 7.25 : 5.5;
   const transfer = violetTransfer(source, maxHp, onContinue);
   const abort = new AbortController();
   const on = (node, type, fn) => node.addEventListener(type, fn, {signal:abort.signal});
@@ -168,8 +170,8 @@ async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExi
       if (phase==='departure') {
         if (document.hidden) return;
         const previous = departure;
-        departure = Math.min(5.5, departure+Math.min(.1,dt));
-        // Keep the last second silent even if media playback started late.
+        departure = Math.min(departureEnd, departure+Math.min(.1,dt));
+        // Keep the closing hold silent even if media playback started late.
         if (previous < jingleEnd && departure >= jingleEnd-1e-7) {
           departure = Math.max(departure, jingleEnd);
           audio.pauseMusic();
@@ -178,8 +180,8 @@ async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExi
         summary.style.opacity = String(1-fade*fade*(3-2*fade));
         summary.hidden = departure>=.5;
         session.step(dt,0,0);
-        session.draw(departure);
-        if (departure>=5.5-1e-7) transfer.confirm();
+        session.draw(departure, demoFinal, departureEnd);
+        if (departure>=departureEnd-1e-7) transfer.confirm();
         return;
       }
       if (phase==='result') {

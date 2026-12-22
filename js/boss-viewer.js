@@ -49,7 +49,7 @@ function createBossViewer({ scenes, prepare, clear, exit, snap, playSound }) {
     if (request) return;
     const token = request = Symbol();
     selected = index;
-    status.textContent = 'NOW LOADING';
+    status.textContent = '';
     const target = scenes[index];
     const ready = await target.load();
     if (request !== token) return;
@@ -101,6 +101,7 @@ function createBossViewer({ scenes, prepare, clear, exit, snap, playSound }) {
   });
   return {
     open: menu,
+    get loading() { return !!request; },
     frame(dt, pad, stepX) {
       if (pad.secondary) return back();
       if (pad.confirm && root.contains(document.activeElement)) document.activeElement.click();

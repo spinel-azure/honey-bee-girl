@@ -529,8 +529,7 @@ async function mountHoneyBeeGirl() {
     byId('overlay-heading').textContent = 'THANK YOU FOR PLAYING';
     const illustration = resultArt.querySelector('img');
     resultArt.querySelector('span').textContent = 'TITLE';
-    illustration.alt = 'ステージクリア！ ハニービー姉妹からのありがとう';
-    illustration.src = './assets/images/avif/demo_ending.avif';
+    illustration.alt = 'THANK YOU FOR PLAYING! 手をつなぎ、満月に浮かぶ女王の居城を見上げるハニービー姉妹';
     resultArt.focus();
   }
 
@@ -577,7 +576,7 @@ async function mountHoneyBeeGirl() {
     const next = transition;
     if (!next || document.hidden) return;
     if (!audio.clearJingleComplete(next, dt)) return;
-    if (!next.ready) { nextCue.textContent = 'NOW LOADING'; return; }
+    if (!next.ready) { nextCue.hidden = true; return; }
     transition = null;
     audio.stopJingle();
     if (!next.loaded) {
@@ -705,11 +704,11 @@ async function mountHoneyBeeGirl() {
   }
 
   async function loadSkyDash() {
-    if (location.protocol !== 'file:') return import('./sky-dash-scene.mjs?v=20261221-1');
+    if (location.protocol !== 'file:') return import('./sky-dash-scene.mjs?v=20261223-2');
     if (!window.HBGSkyFile) {
       await new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = './js/sky-dash-file.js?v=20261221-1';
+        script.src = './js/sky-dash-file.js?v=20261223-2';
         script.onload = resolve;
         script.onerror = reject;
         document.head.append(script);
@@ -728,6 +727,8 @@ async function mountHoneyBeeGirl() {
     if (seamless) return advanceFromBonus(5, carry);
     closeSkyDash();
     stageResult = null;
+    // Load the full-screen card while the player enters their name.
+    resultArt.querySelector('img').src = './assets/images/avif/endcard_2nd.avif';
     sectionScores.set('BONUS 2ND', carry.score - game.score);
     bonusTally = carry;
     game.score = carry.score;
@@ -788,7 +789,7 @@ async function mountHoneyBeeGirl() {
   }
   async function resumePendingStage() {
     const pending = pendingStage;
-    showPanel('bonus-loading', 'STAGE ' + pending.stage, 'NOW LOADING', '');
+    showPanel('bonus-loading', 'STAGE ' + pending.stage, '', '');
     const ready = await loadStage(pending.stage);
     if (pending !== pendingStage) return;
     if (!ready) {
@@ -803,7 +804,7 @@ async function mountHoneyBeeGirl() {
     if (typeof createVioletGreenhouse !== 'function') {
       await new Promise((resolve,reject) => {
         const script = document.createElement('script');
-        script.src = './js/violet-greenhouse.js?v=20261223-1';
+        script.src = './js/violet-greenhouse.js?v=20261223-2';
         script.onload = resolve;
         script.onerror = reject;
         document.head.append(script);
@@ -855,7 +856,7 @@ async function mountHoneyBeeGirl() {
     primary.disabled = true;
     try {
       if (debugRun && violetPreview) {
-        showPanel('bonus-loading','VIOLET GREENHOUSE','NOW LOADING','');
+        showPanel('bonus-loading','VIOLET GREENHOUSE','','');
       }
       if (!await prepareBonus(characterId)) throw Error('Bonus unavailable');
       if (owner !== game) return closeSkyDash();
@@ -1038,7 +1039,7 @@ async function mountHoneyBeeGirl() {
       }
       const stage = Number(button.dataset.stage);
       const request = stageRequest = Symbol();
-      stageStatus.textContent = 'NOW LOADING';
+      stageStatus.textContent = '';
       const ready = await loadStage(stage);
       if (stageRequest !== request) return;
       stageRequest = null;
@@ -1377,14 +1378,14 @@ async function mountHoneyBeeGirl() {
   stageGauge.setAttribute('aria-label', 'ステージの読み込み');
   byId('game').append(stageGauge);
   const stagePaint = stageGauge.querySelector('canvas').getContext('2d');
-  const loadingLabels = [stageStatus, nextCue, byId('overlay-text'), byId('sky-heading'),
-    document.querySelector('#boss-library [role=status]')];
 
   function drawStageLoading(now) {
-    if (stageGauge.hidden && (screen === 'play' || screen === 'title')) return;
-    const visible = loadingLabels.some(label => label?.textContent === 'NOW LOADING' && label.getClientRects().length);
-    if (visible && stageGauge.hidden) stageGauge.hidden = false;
-    if (!visible && !stageGauge.hidden) stageGauge.hidden = true;
+    const visible = screen === 'bonus-loading'
+      || (screen === 'intermission' && nextCue.hidden && !transition?.ready)
+      || (screen === 'stage-select' && !!stageRequest)
+      || (screen === 'boss-viewer' && viewer.loading)
+      || (screen === 'bonus' && !!skyScreen?.loading);
+    if (stageGauge.hidden === visible) stageGauge.hidden = !visible;
     if (!visible || document.hidden) return;
     const ratio = stageProgress?.done ? stageProgress.done / stageProgress.total : null;
     if (ratio == null) stageGauge.removeAttribute('aria-valuenow');
