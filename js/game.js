@@ -241,6 +241,10 @@ const HoneyBeeGame = (() => {
       return this.bossChanceBonus === null ? '' : 'HONEY CHANCE! +' + this.bossChanceBonus.toLocaleString('en-US');
     }
 
+    canTouchEnemy(enemy) {
+      return !enemy.land || this.diveAmount > .25;
+    }
+
     dragMove(dx, dy) {
       const { x, y } = this.player;
       this.move(dx, dy);
@@ -259,7 +263,7 @@ const HoneyBeeGame = (() => {
         return (x + t * travelX - hazard.x) ** 2 + (y + t * travelY - hazard.y) ** 2
           < (PLAYER_RADIUS + hazard.radius) ** 2;
       };
-      if (this.bullets.some(crosses) || this.enemies.some(crosses)) this.hit();
+      if (this.bullets.some(crosses) || this.enemies.some(enemy => this.canTouchEnemy(enemy) && crosses(enemy))) this.hit();
     }
 
     moveWithInput(dt, { dx = 0, dy = 0, slow = false }) {
@@ -1085,7 +1089,7 @@ const HoneyBeeGame = (() => {
       if (this.boss?.slam && rain.contact(this)) return;
       if (this.pot && lurker.contact(this, PLAYER_RADIUS)) return;
       const touchingEnemy = this.enemies.some(enemy =>
-        (!enemy.land || this.diveAmount > .25) && overlaps(enemy, player, enemy.radius + PLAYER_RADIUS));
+        this.canTouchEnemy(enemy) && overlaps(enemy, player, enemy.radius + PLAYER_RADIUS));
       if (touchingEnemy || this.bullets.some(bullet => overlaps(bullet, player, bullet.radius + PLAYER_RADIUS))) {
         this.hit();
       }
