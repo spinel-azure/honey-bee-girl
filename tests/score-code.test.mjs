@@ -61,7 +61,7 @@ test('stage-aware 13-character codes preserve all score digits and both pilots',
       }
     }
   }
-  for (const stage of [null,0,4,-1,1.5,'2']) assert.throws(()=>codec.encode({...sample,stage}));
+  for (const stage of [null,0,7,-1,1.5,'2']) assert.throws(()=>codec.encode({...sample,stage}));
 });
 test('old and new records coexist without guessing a stage for old scores', () => {
   const ranking=JSON.parse(readFileSync(new URL('../ranking.json',import.meta.url),'utf8'));
@@ -78,6 +78,24 @@ test('every one-character substitution fails for both code generations', () => {
       for (const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_') {
         if (c !== code[i]) assert.throws(() => codec.decode(code.slice(0, i) + c + code.slice(i + 1)));
       }
+    }
+  }
+});
+
+test('Demo 1.2 preserves old clears and records both new stages and 2nd clear', () => {
+  assert.equal(codec.stageLabel(3), 'BONUS CLEAR');
+  for (const [stage, label] of [[4,'STAGE 3'], [5,'STAGE 4'], [6,'2ND CLEAR']]) {
+    for (const score of [0, 1174076, 19999999, 20000000, 99999999]) {
+      const timestamp = Date.UTC(2026,11,22,18,59,59);
+      const code = codec.encode({...sample, name:'@@@', characterId:1, stage, score, timestamp});
+      assert.equal(code.length, 13);
+      const decoded = codec.decode(code);
+      assert.equal(codec.stageLabel(decoded.stage), label);
+      assert.equal(decoded.score, score);
+      assert.equal(decoded.name, '@@@');
+      assert.equal(decoded.characterId, 1);
+      const step = score < 20000000 ? 60000 : 900000;
+      assert.equal(decoded.timestamp, Math.floor(timestamp / step) * step);
     }
   }
 });

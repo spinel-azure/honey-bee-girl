@@ -141,7 +141,13 @@ async function createSilkWebArt(loadImage, spider, field, reducedMotion) {
     mask = cv(540, 960).getContext('2d')
   mask.drawImage(wood, 0, 0);
   mask.drawImage(leaves, 0, 0)
-  const alpha = mask.getImageData(0, 0, 540, 960).data
+  let alpha;
+  try {
+    alpha = mask.getImageData(0, 0, 540, 960).data;
+  } catch (error) {
+    if (error.name !== 'SecurityError') throw error;
+    // file: can block pixel reads. Use the canopy bounds for pilot visibility.
+  }
   let clock = 0
   const bell = (x, w) => Math.exp(-((x / w) ** 2))
   const gust = t => bell(t - 4.44, .61)
@@ -425,9 +431,11 @@ async function createSilkWebArt(loadImage, spider, field, reducedMotion) {
       }
       clear(p.x, p.y, 82, .69)
       for (const e of g.enemies) clear(e.x, e.y, 48, .38)
-      for (let d = -28; d <= 28; d += 7)
-        for (let h = -28; h <= 28; h += 7)
-          if (alpha[4 * (Math.round(p.x + d - a * (846 - p.y + y)) + 540 * Math.round(p.y - y + h)) + 3] > 95) covered = true
+      if (alpha) {
+        for (let d = -28; d <= 28; d += 7)
+          for (let h = -28; h <= 28; h += 7)
+            if (alpha[4 * (Math.round(p.x + d - a * (846 - p.y + y)) + 540 * Math.round(p.y - y + h)) + 3] > 95) covered = true
+      } else if (p.y - y >= 282 && p.y - y <= 948 && p.x < 378) covered = true;
       ctx.drawImage(layer, 0, y)
     }
     ctx.restore();
@@ -554,31 +562,18 @@ async function createSilkWebArt(loadImage, spider, field, reducedMotion) {
     const T = 3.2;
 
     function hud(n, last, dx, ttl) {
-      let ok = n === 8;
-      panel(50, 742, 440, 179);
-      text(ok ? 'MAX' : 'BREAK FREE', 270, 778, 24, ok ? mint : gold);
-      for (let s of [-1, 1]) {
-        let on = ok || s === (n % 2 ? 1 : -1);
-        for (let i = 0; i < 2; i++)
-          for (let j = -6; j <= 6; j++) box(260 + s * (91 + 34 * i + 21 - Math.abs(j) * 3), 813 + j * 4, 20, 4, on ? mint : '#564669');
-      }
-      let x = 270 + dx * 1.55;
-      box(229, 838, 82, 10, '#775797');
-      box(235, 838, 70, 3, '#d1bdeb');
-      line(270, 839, x, 799, 16, ink);
-      line(270, 839, x, 799, 10, '#bcb1e2');
-      line(268, 839, x - 2, 799, 4, 'white');
-      dot(x, 799, 20, ink);
-      dot(x, 799, 17, '#aa204a');
-      dot(x, 796, 14, '#ff4962');
-      dot(x - 5, 790, 5, 'white');
-      for (let i = 0; i < 8; i++) {
-        box(84 + 47 * i, 863, 43, 19, '#847198');
-        box(86 + 47 * i, 865, 39, 15, i < n ? mint : '#2d2346');
-        if (i < n) box(87 + 47 * i, 865, 37, 3, ice)
-      }
-      box(84, 894, 372, 7, '#462641');
-      box(84, 894, 372 * ttl, 7, ttl < .35 ? "#ff4558" : gold);
+      drawEscapeHud(c, n, last, ttl, () => {
+        let x = 270 + dx * 1.55;
+        box(229, 838, 82, 10, '#775797');
+        box(235, 838, 70, 3, '#d1bdeb');
+        line(270, 839, x, 799, 16, ink);
+        line(270, 839, x, 799, 10, '#bcb1e2');
+        line(268, 839, x - 2, 799, 4, 'white');
+        dot(x, 799, 20, ink);
+        dot(x, 799, 17, '#aa204a');
+        dot(x, 796, 14, '#ff4962');
+        dot(x - 5, 790, 5, 'white');
+      });
     }
 
     function web(x, y, a, n, age, burst) {
@@ -762,7 +757,7 @@ async function createSilkWebArt(loadImage, spider, field, reducedMotion) {
     if (age > 0 && age < .63) text('SNARED!', 270, Math.max(100,y - 83), 30, '#ff90bc');
     c.restore();
     if (win && b < 1.35) text("ESCAPE!", 270, y - 115 - 75 * b, 46, mint);
-    if (age >= .22 && fail < 0 && b < .8) hud(n, last, dx, cl(1 - (age - .22) / 5));
+    if (age >= .22 && fail < 0 && b < .8) hud(n, trap.last, dx, cl(1 - (age - .22) / 5));
 
     if (fail >= 0 && fail < 1.35) {
       panel(116, 773, 308, 65);

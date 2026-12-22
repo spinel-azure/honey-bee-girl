@@ -18,19 +18,28 @@ function createVineArt(core, buds, grip) {
     if (i === 1) continue;
     const right = i === 2;
     const { points, angles } = FleischVines.curves[i/2];
-    const source = b.getImageData(0, 0, 971, 539).data;
+    let source;
+    try {
+      source = b.getImageData(0, 0, 971, 539).data;
+    } catch (error) {
+      if (error.name !== 'SecurityError') throw error;
+      // Direct file loads can still copy the same samples canvas-to-canvas.
+    }
     const n = points.length, strip = surface(100, n);
-    const pixels = strip.createImageData(100, n);
+    const pixels = source && strip.createImageData(100, n);
     for (let j = 0; j < n; j++) {
       const [x,y] = points[j], angle = angles[j];
       const span = Math.floor(Math.min(48, 5+(n-j)*.155, 26+j*.24));
       for (let h = -span; h <= span; h++) {
         const sx = Math.round(x+h*Math.sin(angle)), sy = Math.round(y-h*Math.cos(angle));
-        const offset = (sy*971+(right ? 970-sx : sx))*4;
-        pixels.data.set(source.subarray(offset, offset+4), (j*100+50+h)*4);
+        const u = right ? 970 - sx : sx;
+        if (source) {
+          const offset = (sy * 971 + u) * 4;
+          pixels.data.set(source.subarray(offset, offset + 4), (j * 100 + 50 + h) * 4);
+        } else strip.drawImage(b.canvas, u, sy, 1, 1, 50 + h, j, 1, 1);
       }
     }
-    strip.putImageData(pixels, 0, 0);
+    if (pixels) strip.putImageData(pixels, 0, 0);
     strips[i] = strip.canvas;
     const body = surface(971, 539);
     body.drawImage(b.canvas, 0, 0);
@@ -154,7 +163,7 @@ function createVineArt(core, buds, grip) {
     if (grab) {
       const t = grab.age;
       burst(c,grab.x,grab.y,t/.36,pink);
-      if (t < 2.5) drawEscapePanel(c,t,grab.count,g.player.y > 568 ? 414 : 690);
+      if (t < 2.5) drawEscapePanel(c,t,grab.count,grab.last,g.player.y > 568 ? 414 : 690);
       if (t >= 2.58 && t < 3.73) {
         for (const s of [-1,1]) for (let i = -1; i <= 1; i++) {
           const dx = s*Math.cos(.42*i), dy = Math.sin(.42*i), r = 71+6*Math.sin((t-2.58)*2*pi/.22);
@@ -229,27 +238,15 @@ function createVineArt(core, buds, grip) {
   }
 
   // The escape panel is independent of the grip animation.
-  function drawEscapePanel(c,age,n,y) {
+  function drawEscapePanel(c,age,n,last,y) {
+    c.save();
+    c.translate(0, y - 825);
+    drawEscapeHud(c, n, last, 1 - age / 2.5, () => drawLever(c, age, 825));
+    c.restore();
+  }
+
+  function drawLever(c,age,y) {
     const tilt = -Math.cos(age/.25*pi);
-    panel(c,65,y-66,410,158,24,'#150f29ed','#462449',6);
-    panel(c,65,y-66,410,158,24,'#150f29cc',gold,2);
-    for (const s of [-1,1]) {
-      const hot = tilt*s > 0, glow = hot ? Math.abs(tilt) : 0;
-      c.save();
-      c.translate(270+s*(115+glow*13),y-12);
-      c.scale(s*(1+.12*glow),1+.12*glow);
-      for (const dx of [-30,4]) {
-        c.beginPath();
-        for (const [u,v] of [[-14,-26],[6,-26],[31,0],[6,26],[-14,26],[10,0]]) c.lineTo(dx+u,v);
-        c.closePath();
-        c.fillStyle = hot ? ice : '#665377';
-        c.fill();
-        c.lineWidth = 2;
-        c.strokeStyle = hot ? 'white' : '#997aa4';
-        c.stroke();
-      }
-      c.restore();
-    }
     const a = tilt*.81, x1 = 270+Math.sin(a)*55, y1 = y+13-Math.cos(a)*55;
     panel(c,228,y+6,84,19,9,'#4b345f','#ad91bf');
     line(c,270,y+12,x1,y1,ink,19);
@@ -259,11 +256,6 @@ function createVineArt(core, buds, grip) {
     circle(c,x1,y1,19,'#c01f61',true);
     circle(c,x1,y1-4,15,'#ff5772',true);
     circle(c,x1-6,y1-10,5,'#fff9de',true);
-    for (let i=0; i<8; i++) {
-      panel(c,111+i*40,y+38,36,15,4,i<n ? ice : '#443956',i<n ? '#e1ffff' : '#816489');
-    }
-    panel(c,111,y+65,316,8,4,'#4c2947');
-    panel(c,111,y+65,Math.max(1,316*(1-age/2.5)),8,4,age>1.8 ? '#ff486d' : gold);
   }
 
   function drawGrip(c, age) {

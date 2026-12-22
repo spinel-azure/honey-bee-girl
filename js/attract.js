@@ -134,7 +134,7 @@ const HbgRanking = (() => {
           text(r.characterId?'S':'H',199,y+34,18,color,'center');
           const date=new Date(r.timestamp+9*3600000).toISOString().slice(0,10);
           text(date,298,y+22,13,color,'center',116);
-          text(HbgScoreCode.stageLabel(r.stage),298,y+43,12,r.stage===3?'#ffdc63':'#d5bfd1','center',119);
+          text(HbgScoreCode.stageLabel(r.stage),298,y+43,12,(r.stage===3||r.stage===6)?'#ffdc63':'#d5bfd1','center',119);
           text(String(r.score).padStart(8,'0'),513,y+34,19,color,'right',151);
         }
         if(i<3 && p<1)label=['1ST PLACE!','2ND PLACE!','3RD PLACE!'][i];

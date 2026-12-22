@@ -45,6 +45,30 @@ function createHiveAccess({ dialog, trigger, bumble, tone, onAccess }) {
     board.append(button);
   });
 
+  const buttons = [...board.querySelectorAll('button')];
+  function pad(input) {
+    if (!dialog.open || result) return;
+    let index = Math.max(0, buttons.indexOf(document.activeElement));
+    if (input.secondary) {
+      if (code.length) activate(9);
+      else dialog.close();
+      return;
+    }
+    if (input.pause) return activate(11);
+    if (input.confirm) {
+      activate(index);
+      if (index === 9 || index === 11 || code.length < 4) return;
+      index = 11;
+    } else if (input.horizontalPress) {
+      index = index - index % 3 + (index % 3 + input.horizontalPress + 3) % 3;
+    } else if (input.menuStep) index = (index + 3 * input.menuStep + 12) % 12;
+    else return;
+    buttons[index].focus({preventScroll:true});
+  }
+  board.addEventListener('focusin', event => {
+    for (const key of buttons) key.classList.toggle('gamepad-focus', key === event.target);
+  });
+
   function reset() {
     code = result = '';
     pressed.fill(-Infinity);
@@ -55,6 +79,7 @@ function createHiveAccess({ dialog, trigger, bumble, tone, onAccess }) {
   trigger.addEventListener('click', () => {
     reset();
     dialog.showModal();
+    buttons[0].focus({preventScroll:true});
   });
   dialog.addEventListener('cancel', e => {
     e.preventDefault();
@@ -144,5 +169,5 @@ function createHiveAccess({ dialog, trigger, bumble, tone, onAccess }) {
     }
   }
 
-  return { frame };
+  return { frame, pad };
 }

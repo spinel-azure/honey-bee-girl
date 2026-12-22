@@ -194,7 +194,8 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
   }
   let tilt=0,old=480
   let mode='play',x=270,y=812,t=0,clock=0,items=[],got=0,chain,tally,stars=[];
-  let intro=5,phase=-1,axisX=0,axisY=0,ended=-1,exitH=480,reported=false;
+  const titleSeconds=2.8, countdownSeconds=4, introDuration=titleSeconds+countdownSeconds;
+  let intro=introDuration,phase=-1,axisX=0,axisY=0,ended=-1,exitH=480,reported=false;
   const clamp=(a,l,h)=>Math.min(h,Math.max(l,a)),pad=n=>String(n).padStart(5,'0')
   const pickupRadius=105,early=.19,late=.26
   let trail=[]
@@ -212,30 +213,30 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
     }
     return false
   }
-  const words=['FOLLOW THE RING','READY?','3','2','1']
+  const words=['READY?','3','2','1']
 
   function advance(dt){
     if(intro>0){
       let spent=Math.min(dt,intro);intro=Math.max(0,intro-spent);dt-=spent
       if(intro<1e-7)intro=0
       approach(spent)
-      const i=Math.floor(5-intro+1e-7)
-      if(i!==phase){phase=i;if(i>=2&&i<=4)beep(920,.095,.075,'square');if(i===5)beep(1670,.22,.08)}
+      const i=Math.floor(countdownSeconds-intro+1e-7)
+      if(i>=0&&i!==phase){phase=i;if(i>=1&&i<=3)beep(920,.095,.075,'square');if(i===4)beep(1670,.22,.08)}
     }
     if(!intro&&dt>1e-8)update(dt)
   }
 
   function countdown(){
     if(!intro&&t>=.65)return
-    const i=Math.floor(5-intro+1e-7),w=words[i]||'GO!',time=intro?5-intro-i:t
+    const i=Math.floor(countdownSeconds-intro+1e-7),w=words[i]||'GO!',time=intro?countdownSeconds-intro-i:t
     g.save();g.globalAlpha=intro?1:clamp((.65-time)*5,0,1)
-    const size=[27,53,88,88,88,78][i]
-    txt(w,270,(i===0?405:315)+size*.36,size*(1+.09*Math.exp(-time*14)),i===0?white:gold)
+    const size=[53,88,88,88,78][i]
+    txt(w,270,315+size*.36,size*(1+.09*Math.exp(-time*14)),i===0?white:gold)
     g.restore()
   }
 
 
-  function start(){silence();intro=5;phase=-1;liftCam=0;stock={HP:0,BOMB:0};trail=[[270,floorY]];
+  function start(){silence();intro=introDuration;phase=-1;liftCam=0;stock={HP:0,BOMB:0};trail=[[270,floorY]];
     mode='play';t=got=tilt=stride=0;grounded=false;dust=[];stars=[];x=old=270;y=floorY;approach(0)
     items=Array.from({length:60},(_,i)=>{
       let a=(i%10)/9,k=i/10|0
@@ -396,8 +397,9 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
     g.restore()
   }
 
+  const roadPosition = () => clock * 6 * speedFactor;
   function garden(list){
-    const H=horizon(),turn=bend(),road=Math.max(0,(t+(mode==="end"?clock-ended:0))*6*speedFactor),phase=road%1
+    const H=horizon(),turn=bend(),road=roadPosition(),phase=road%1
     g.save();g.translate(270,H);g.rotate(-.045*turn);g.translate(-270,-H)
     box(-60,-60,660,1100,'#211336')
     const section=z=>{const p=3.6/z;return {p,x:center(p),y:H+(72-H)*p+swell(p),b:H+(888-H)*p+swell(p)}}
@@ -661,10 +663,10 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
     box(0,0,540,960,'rgba(255,255,255,'+(1-easeOutSky(a-.3))+')')
   }
 
-  // Use 1st's zoom and landing inside the specified five seconds.
+  // Match Sky Dash 1st: the scenery moves during the approach, the course timer waits for GO.
 
   function approach(dt){
-    const age=5-intro, p=clamp((age-.45)/1.7,0,1);
+    const age=introDuration-intro, p=clamp((age-.45)/1.7,0,1);
     const flight=reducedMotion.matches?0:1-p*p*(3-2*p);
     approachScale=1+1.28*flight;
     y=floorY-185*flight;
@@ -673,9 +675,9 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
   }
 
   function titleCard(){
-    const age=5-intro;
+    const age=introDuration-intro;
     g.save();
-    g.globalAlpha=clamp((1-age)/.32,0,1);
+    g.globalAlpha=clamp((titleSeconds-age)/.48,0,1);
     if(!reducedMotion.matches)g.translate(0,-45*(1-g.globalAlpha)**2);
     txt('HONEY ★ BEE ★ GIRL',270,69,24);
     txt('BONUS STAGE  2ND',270,121,28,gold);
@@ -692,7 +694,7 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
       const visible=intro>0?[]:projectGems();
       garden(visible);
       if(t>27){let r=easeOutSky((t-27)/3);bloom(270,horizon(),315*r+1,white);dot(270,horizon(),72*r,white)}
-      if(intro>4){honey();titleCard();countdown()}else race(visible);
+      if(intro>countdownSeconds){honey();titleCard()}else race(visible);
       return;
     }
     const a=clock-ended;

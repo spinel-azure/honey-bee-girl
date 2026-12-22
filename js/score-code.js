@@ -10,8 +10,12 @@ const HbgScoreCode = (() => {
   const legacyLimit = 100000000n * players * seconds;
   const preciseSpan = 4000000n * players * seconds;
   const stageSpan = preciseSpan + 100000000n * players * minutes;
-  const stages = ['STAGE 1', 'STAGE 2', 'BONUS CLEAR'];
-  const limit = legacyLimit + BigInt(stages.length) * stageSpan;
+  // ID 3 is a completed run in the previous demo. Never relabel existing records.
+  const stages = ['STAGE 1', 'STAGE 2', 'BONUS CLEAR', 'STAGE 3', 'STAGE 4', '2ND CLEAR'];
+  const oldLimit = legacyLimit + 3n * stageSpan;
+  const minuteSpan = 20000000n * players * minutes;
+  const lateSpan = minuteSpan + 80000000n * players * (minutes / 15n);
+  const limit = oldLimit + 3n * lateSpan;
   if (limit > 1n << 72n) throw Error('Score code capacity exceeded');
   const precise = score => score < 20000000 && score % 5 === 0;
   const stageLabel = stage => stages[stage - 1] ?? '---';
@@ -54,6 +58,12 @@ const HbgScoreCode = (() => {
     let p;
     if (stage === undefined) {
       p = (BigInt(score) * players + player) * seconds + BigInt(elapsed);
+    } else if (Number.isInteger(stage) && stage >= 4 && stage <= stages.length) {
+      // Reserve the remaining 13-character space for the longer course, keeping scores exact.
+      const base = oldLimit + BigInt(stage - 4) * lateSpan;
+      p = score < 20000000
+        ? base + (BigInt(score) * players + player) * minutes + BigInt(Math.floor(elapsed / 60))
+        : base + minuteSpan + (BigInt(score - 20000000) * players + player) * (minutes / 15n) + BigInt(Math.floor(elapsed / 900));
     } else {
       if (!Number.isInteger(stage) || stage < 1 || stage > stages.length) throw Error('到達ステージが無効です。');
       const base = legacyLimit + BigInt(stage - 1) * stageSpan;
@@ -75,21 +85,28 @@ const HbgScoreCode = (() => {
     let p = v >> 6n;
     if (p >= limit || crc6(p) !== Number(v & 63n)) throw Error('無効なコードです。文字と大文字・小文字を確認してください。');
     let stage;
-    if (p >= legacyLimit) {
+    const late = p >= oldLimit;
+    if (late) {
+      p -= oldLimit;
+      stage = Number(p / lateSpan) + 4;
+      p %= lateSpan;
+    } else if (p >= legacyLimit) {
       p -= legacyLimit;
       stage = Number(p / stageSpan) + 1;
       p %= stageSpan;
     }
-    const coarse = stage !== undefined && p >= preciseSpan;
+    const quarter = late && p >= minuteSpan;
+    const coarse = !late && stage !== undefined && p >= preciseSpan;
+    if (quarter) p -= minuteSpan;
     if (coarse) p -= preciseSpan;
-    const ticks = coarse ? minutes : seconds;
-    const timestamp = epoch + Number(p % ticks) * (coarse ? 60000 : 1000);
+    const ticks = quarter ? minutes / 15n : late || coarse ? minutes : seconds;
+    const timestamp = epoch + Number(p % ticks) * (quarter ? 900000 : late || coarse ? 60000 : 1000);
     p /= ticks;
     const characterId = Number(p % 2n);
     const name = nameFromId(Number((p % players) / 2n));
-    const score = Number(p / players) * (stage && !coarse ? 5 : 1);
+    const score = Number(p / players) * (stage && !late && !coarse ? 5 : 1) + (quarter ? 20000000 : 0);
     if (coarse && precise(score)) throw Error('無効なコードです。');
-    const jst = new Date(timestamp + 9 * 3600000).toISOString().slice(0, coarse ? 16 : 19).replace('T', ' ');
+    const jst = new Date(timestamp + 9 * 3600000).toISOString().slice(0, late || coarse ? 16 : 19).replace('T', ' ');
     const record = { code, score, name, characterId, timestamp, jst };
     if (stage !== undefined) record.stage = stage;
     return record;

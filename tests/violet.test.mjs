@@ -66,7 +66,7 @@ async function trial(id, count, supplies, skip=-1) {
     set src(value){this.width=this.height=1;this.onload()}
   }
   const create=vm.runInNewContext(source('violet-greenhouse').replace('draw, unlock, silence,',
-    'draw, unlock, silence, targets:items, flightPose, castlePose, trailColor, highlight,')+';createVioletGreenhouse',{
+    'draw, unlock, silence, targets:items, roadPosition, flightPose, castlePose, trailColor, highlight,')+';createVioletGreenhouse',{
       Audio,Image,matchMedia:()=>({matches:false}),document:{createElement:()=>({getContext:()=>ctx})}
     });
   const s=await create({getContext:()=>ctx},id,{settings:{se:{enabled:true,level:5}},play(){ }},null,r=>{results.push(r);return 0;},{skyDashScore,createChainCounter});
@@ -81,7 +81,13 @@ async function trial(id, count, supplies, skip=-1) {
     assert.equal(pose.scale,0);
   }
   const dt=1/60;
-  for(let i=0;i<300;i++)s.step(dt,0,0);
+  // The greenhouse must keep moving after touchdown, before the collection timer starts.
+  for(let i=0;i<180;i++)s.step(dt,0,0);
+  const road = s.roadPosition();
+  for(let i=180;i<407;i++)s.step(dt,0,0);
+  assert.ok(road > 0 && s.roadPosition() > road);
+  assert.equal(s.canDrag,false);
+  s.step(dt,0,0);
   assert.equal(s.canDrag,true);
   const targets=s.targets.filter(o=>o.bee?supplies:skip>=0?o.id!==skip:o.id<count);
   let x=270,y=812;

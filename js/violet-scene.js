@@ -1,4 +1,4 @@
-// Stage 4 clear -> Violet Greenhouse -> Stage 5. No writes to rankings here.
+// Stage 4 -> Violet Greenhouse -> demo results or debug Stage 5.
 function violetTransfer(source, maxHp, onContinue) {
   let next, closed = false;
   return {
@@ -22,7 +22,7 @@ function violetTransfer(source, maxHp, onContinue) {
   };
 }
 
-async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExit, onContinue, onTally, preview, autoContinue = false}) {
+async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExit, onContinue, onTally, preview, demoFinal = false, autoContinue = false}) {
   const canvas = root.querySelector('canvas');
   const panel = root.querySelector('#sky-panel');
   const pauseButton = root.querySelector('#sky-pause');
@@ -49,7 +49,7 @@ async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExi
     guard = .4;
     next.hidden = false;
     next.disabled = true;
-    next.textContent = 'INTO THE HIVE!';
+    next.textContent = demoFinal ? 'FINISH' : 'INTO THE HIVE!';
     root.querySelector('#violet-carry').textContent = 'HP ' + carry.hp + ' / ' + maxHp +
       '    BOMB ' + carry.bombs + ' / 3';
     summary.hidden = false;
