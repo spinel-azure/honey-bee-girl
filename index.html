@@ -10,7 +10,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <title>HONEY★BEE★GIRL</title>
   <link rel="preload" as="image" href="./assets/splash/spinel_logo.avif">
-  <link rel="stylesheet" href="./css/style.css?v=20261221-2">
+  <link rel="stylesheet" href="./css/style.css?v=20261222-1">
   <script defer src="./js/vines.js?v=20261221-5"></script>
   <script defer src="./js/vine-art.js?v=20261221-5"></script>
   <script defer src="./js/greenhouse.js?v=20261221-5"></script>
@@ -45,7 +45,7 @@
   <script defer src="./js/sky-rewards.js?v=20261217-2"></script>
   <script defer src="./js/violet-scene.js?v=20261221-2"></script>
   <script defer src="./js/stage-best.js?v=20261221-2"></script>
-  <script defer src="./js/main.js?v=20261221-5"></script>
+  <script defer src="./js/main.js?v=20261222-1"></script>
 </head>
 <body>
   <div id="studio-splash"><canvas width="540" height="960" role="img" aria-label="Spinel Game Studio"></canvas></div>
@@ -108,6 +108,7 @@
         <button id="start" class="primary" type="button" disabled>読み込み中…</button>
         <button id="help" type="button">HOW TO PLAY</button>
         <button id="options" type="button">OPTION</button>
+        <button id="extra" type="button">EXTRA</button>
       </nav>
       <div id="title-loading" role="progressbar" aria-label="ゲームの読み込み" aria-valuenow="0">
         <canvas width="108" height="108" aria-hidden="true"></canvas>
@@ -115,6 +116,15 @@
       <p id="load-error" role="alert" hidden>ゲームの読み込みに失敗しました。index.html を js と assets があるフォルダーで開いてください。</p>
       <noscript><p>プレイするにはブラウザでJavaScriptを有効にしてください。</p></noscript>
       <footer class="credits"><span>© 2026 Spinel azure</span></footer>
+    </section>
+
+    <section id="extra-screen" aria-labelledby="extra-heading" hidden>
+      <h2 id="extra-heading">EXTRA</h2>
+      <button id="bumble-mv" type="button" aria-label="バンブルちゃんのMVを再生">
+        <img width="768" height="432" loading="lazy" src="./assets/extra/bumble-poster.webp" alt="">
+        <span class="mv-caption"><span class="mv-play" aria-hidden="true"></span>BUMBLE MV <small>3:13</small></span>
+      </button>
+      <button id="extra-back" type="button">TITLE</button>
     </section>
 
     <section id="stage-select" aria-labelledby="stage-select-title" hidden>
@@ -250,6 +260,11 @@
       </div>
     </dialog>
   </main>
+  <dialog id="mv-player" aria-label="バンブルちゃん ミュージックビデオ">
+    <video id="mv-video" controls playsinline preload="none" aria-label="バンブルちゃん"></video>
+    <p id="mv-error" role="alert" hidden>動画を読み込めませんでした。EXTRAからもう一度お試しください。</p>
+    <button id="mv-close" type="button" aria-label="EXTRAに戻る">×</button>
+  </dialog>
   <script>
     function showHoneyBeeLoadError(error) {
       if (error) console.error(error);

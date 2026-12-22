@@ -364,6 +364,7 @@ async function mountHoneyBeeGirl() {
     hiveTrigger.hidden = true;
     input.reset();
     overlay.hidden = hud.hidden = controls.hidden = canvas.hidden = backdrop.hidden = true;
+    extraScreen.hidden = true;
     title.hidden = title.inert = false;
     focus.focus();
   }
@@ -646,6 +647,7 @@ async function mountHoneyBeeGirl() {
     onPauseKey() {
       if (screen === 'play' || screen === 'queen-event') pause();
       else if (screen === 'pause') play(false);
+      else if (screen === 'extra') showTitle(extraButton);
       else if (screen === 'help') showTitle(byId('help'));
       else if (screen === 'options') showTitle(byId('options'));
     },
@@ -1045,7 +1047,69 @@ async function mountHoneyBeeGirl() {
     title.hidden = overlay.hidden = true;
     picker.open();
   });
-  for (const menu of [title, overlay]) {
+  const extraButton = byId('extra');
+  const extraScreen = byId('extra-screen');
+  const mvButton = byId('bumble-mv');
+  const playerDialog = byId('mv-player');
+  const video = byId('mv-video');
+  const mvError = byId('mv-error');
+
+  extraButton.addEventListener('click', () => {
+    audio.play(['menu-confirm']);
+    screen = 'extra';
+    title.hidden = true;
+    extraScreen.hidden = false;
+    mvButton.focus();
+  });
+  byId('extra-back').addEventListener('click', () => showTitle(extraButton));
+  function navigateMenu(event) {
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      selectMenuButton(event.key === 'ArrowUp' ? -1 : 1);
+    }
+  }
+  extraScreen.addEventListener('keydown', navigateMenu);
+  window.addEventListener('keydown', event => {
+    if (screen === 'title' && !loadingGame && !attract.active) navigateMenu(event);
+  });
+
+  function playMovie() {
+    video.play().catch(error => {
+      // Browsers may require a direct tap after a gamepad selection.
+      if (playerDialog.open && error.name !== 'AbortError' && error.name !== 'NotAllowedError') mvError.hidden = false;
+    });
+  }
+  mvButton.addEventListener('click', () => {
+    screen = 'movie';
+    audio.pauseMusic();
+    mvError.hidden = true;
+    playerDialog.showModal();
+    video.src = './assets/extra/bumble_mv.mp4';
+    video.focus();
+    playMovie();
+  });
+  video.addEventListener('error', () => {
+    if (playerDialog.open) mvError.hidden = false;
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && playerDialog.open) video.pause();
+  });
+  function closeMovie() {
+    if (document.fullscreenElement === video) document.exitFullscreen().catch(() => {});
+    playerDialog.close();
+  }
+  byId('mv-close').addEventListener('click', closeMovie);
+  video.addEventListener('ended', closeMovie);
+  playerDialog.addEventListener('close', () => {
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    screen = 'extra';
+    mvButton.focus();
+    gamepad.suspend();
+  });
+
+  for (const menu of [title, overlay, extraScreen]) {
     menu.addEventListener('pointerover', event => {
       const button = event.target.closest('button:enabled');
       if (event.pointerType === 'mouse' && button && !button.contains(event.relatedTarget)) {
@@ -1150,7 +1214,7 @@ async function mountHoneyBeeGirl() {
   });
 
   function selectMenuButton(step = 0) {
-    const menu = screen === 'title' ? title : overlay;
+    const menu = screen === 'title' ? title : screen === 'extra' ? extraScreen : overlay;
     const buttons = [...menu.querySelectorAll('button:not(:disabled)')].filter(button => button.getClientRects().length);
     if (buttons.length === 0) return;
     const current = Math.max(0, buttons.indexOf(document.activeElement));
@@ -1168,6 +1232,18 @@ async function mountHoneyBeeGirl() {
 
   let previousHorizontal = 0;
   function handleGamepad(pad, delta) {
+    if (screen === 'movie') {
+      if (pad.secondary) closeMovie();
+      else if (pad.confirm || pad.pause) {
+        if (video.paused) playMovie();
+        else video.pause();
+      }
+      return;
+    }
+    if (screen === 'extra' && pad.secondary) {
+      showTitle(extraButton);
+      return;
+    }
     const horizontal = Math.abs(pad.dx) > .6 ? Math.sign(pad.dx) : 0;
     const stepX = horizontal !== previousHorizontal ? horizontal : 0;
     previousHorizontal = horizontal;
