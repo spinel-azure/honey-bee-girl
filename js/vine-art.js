@@ -108,7 +108,7 @@ function createVineArt(core, buds, grip) {
     for (const arm of e.vines.poses) {
       if (arm.t >= 2.17) continue;
       const { x,y } = arm.goal, start = arm.points[0];
-      const col = arm.t < 1.55 ? '#ffe045' : '#ff4162';
+      const col = arm.t < FleischVines.lockAt ? '#ffe045' : '#ff4162';
       ctx.setLineDash([9,8]);
       line(ctx,start.x,start.y,x,y,ink,5);
       line(ctx,start.x,start.y,x,y,col,3);

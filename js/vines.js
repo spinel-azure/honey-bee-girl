@@ -1,5 +1,7 @@
 // Coordinates in the two outer 971 x 539 poses, measured from each outside edge.
 const FleischVines = (() => {
+  const lockAt = 1.90, launchAt = 1.95, extension = .30;
+  const grabPadding = 5;
   const clamp = x => Math.min(1, Math.max(0, x));
   const smooth = x => clamp(x) ** 2 * (3 - 2 * clamp(x));
   const paths = [
@@ -41,9 +43,9 @@ const FleischVines = (() => {
     const x0 = e.x + side * (right ? 48 : 52), y0 = e.y + (right ? 37 : 11);
     const dx = goal.x - x0, dy = goal.y - y0;
     const uncoil = smooth((t-.86)/.56) * (1-release);
-    const reach = clamp((t-1.95)/.38) ** 1.6 * (1-release);
+    const reach = clamp((t-launchAt)/extension) ** 1.6 * (1-release);
     const base = angles.length * scale;
-    const len = Math.max(1, base + (Math.hypot(dx,dy) + 78*(1-smooth((t-1.95)/.35)) - base)*reach);
+    const len = Math.max(1, base + (Math.hypot(dx,dy) + 78*(1-smooth((t-launchAt)/.29)) - base)*reach);
     const extra = (len-base)/scale;
     let target = Math.atan2(dy-12, dx-side*36);
     if (!right && target < 0) target += 2*Math.PI;
@@ -75,7 +77,7 @@ const FleischVines = (() => {
   function begin(e, first) {
     const pair = e.hp <= e.maxHp / 2;
     const arms = [{ side: first, offset: 0 }];
-    if (pair) arms.push({ side: -first, offset: .75 });
+    if (pair) arms.push({ side: -first, offset: .50 });
     e.vines = { time: 0, first, arms, poses: [], duration: pair ? 4.35 : 3.6 };
   }
 
@@ -137,11 +139,16 @@ const FleischVines = (() => {
     for (const arm of v.arms) {
       const t = Math.round((v.time-arm.offset)*1e6)/1e6;
       if (t < .86 || t >= 3.15) continue;
-      if (t >= 1.55 && !arm.lock) {
+      if (t >= lockAt && !arm.lock) {
         arm.lock = { x: g.player.x, y: g.player.y };
         g.sounds.add('vine-lock');
       }
-      if (before-arm.offset < 1.95 && v.time-arm.offset >= 1.95) g.sounds.add('vine-launch');
+      if (before-arm.offset < launchAt && v.time-arm.offset >= launchAt) g.sounds.add('vine-launch');
+      // Follow briefly, then commit to a fixed target so a late dodge still works.
+      if (t >= launchAt && t <= launchAt + extension/2) {
+        arm.lock.x += (g.player.x - arm.lock.x) * .24;
+        arm.lock.y += (g.player.y - arm.lock.y) * .24;
+      }
       v.poses.push(pose(e, arm.side, t, arm.lock || g.player, smooth((t-2.5)/.65)));
     }
   }
@@ -151,11 +158,11 @@ const FleischVines = (() => {
     if (!v || v.grab || v.result || p.invincible > 0 || g.bossProtection > 0 || g.outcome) return false;
     const dx = p.x-from.x, dy = p.y-from.y, length = dx*dx+dy*dy;
     for (const arm of v.poses) {
-      if (arm.t < 1.95 || arm.t >= 2.5) continue;
+      if (arm.t < launchAt || arm.t >= 2.5) continue;
       // Test the rendered, corrected centerline, never the telegraph.
       for (const point of arm.points) {
         const q = length ? clamp(((point.x-from.x)*dx+(point.y-from.y)*dy)/length) : 0;
-        const r = radius + point.width * Math.min(23, 5 + (curves[Number(arm.side>0)].angles.length-point.row)*.155);
+        const r = radius + grabPadding + point.width * Math.min(23, 5 + (curves[Number(arm.side>0)].angles.length-point.row)*.155);
         if ((from.x+dx*q-point.x)**2 + (from.y+dy*q-point.y)**2 > r*r) continue;
         p.x = from.x+dx*q;
         p.y = from.y+dy*q;
@@ -173,6 +180,6 @@ const FleischVines = (() => {
     }
     return false;
   }
-  return { curves, update, contact, press };
+  return { curves, lockAt, update, contact, press };
 })();
 if (typeof module !== 'undefined') module.exports = FleischVines;

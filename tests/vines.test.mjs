@@ -94,12 +94,48 @@ test('vines: decide arm count once per cycle and reverse the opening side', () =
   }
 });
 
+test('vines: lock just before launch and track only during the first half of extension', () => {
+  const g = battle();
+  tick(g,113);
+  const arm = g.boss.vines.arms[0];
+  assert.equal(arm.lock,undefined);
+  tick(g,1);
+  assert.equal(arm.lock.x,270);
+  g.player.x = 370;
+  tick(g,2);
+  assert.equal(arm.lock.x,270);
+  tick(g,1);
+  assert.equal(arm.lock.x,294);
+  tick(g,9);
+  const aim = arm.lock.x;
+  assert.ok(aim > 294 && aim < 370);
+  g.player.x = 110;
+  tick(g,9);
+  assert.equal(arm.lock.x,aim);
+  const tip = g.boss.vines.poses[0].points.at(-1);
+  assert.ok(Math.hypot(tip.x-aim,tip.y-arm.lock.y) < 2);
+});
+
+test('vines: stopping after the first strike gets caught, reversing evades both', () => {
+  for (const reverse of [false,true]) {
+    const g = battle(0,330);
+    g.shots = [];
+    g.player.x = 175;
+    g.player.y = 733;
+    for (let i=0; i<190 && !g.capture; i++) {
+      const dx = i<87 ? 0 : i<149 ? 1 : reverse ? -1 : 0;
+      g.update(dt,{dx,slow:true});
+    }
+    assert.equal(g.capture?.side,reverse ? undefined : 1);
+  }
+});
+
 test('vines: the second arm tracks the dodge and only the striking arm can grab', () => {
   const g = battle(0,355);
   g.player.x = 110;
-  tick(g,94);
+  tick(g,126);
   g.player.x = 400;
-  tick(g,45);
+  tick(g,18);
   const [left,right] = g.boss.vines.arms;
   assert.deepEqual([left.lock.x,right.lock.x],[110,400]);
   tick(g,48);
