@@ -2,6 +2,7 @@ const HoneyBeeGame = (() => {
   const greenhouse = typeof module !== 'undefined' ? require('./greenhouse.js') : GreenhouseStage;
   const vines = typeof module !== 'undefined' ? require('./vines.js') : FleischVines;
   const lurker = typeof module !== 'undefined' ? require('./pot-lurker.js') : PotLurker;
+  const rain = typeof module !== 'undefined' ? require('./glass-rain.js') : GlassRain;
   const WIDTH = 540;
   const HEIGHT = 960;
   const TOP = 0;
@@ -246,6 +247,7 @@ const HoneyBeeGame = (() => {
       if (this.victory || !lengthSquared || this.player.invincible > 0 || this.bossProtection > 0) return;
 
       if (this.boss?.vines && vines.contact(this, PLAYER_RADIUS, { x, y })) return;
+      if (this.boss?.slam && rain.contact(this, { x, y })) return;
       if (this.pot && lurker.contact(this, PLAYER_RADIUS, { x, y })) return;
       // Check the closest point along the clamped drag, even between simulation ticks.
       const crosses = hazard => {
@@ -765,7 +767,11 @@ const HoneyBeeGame = (() => {
         enemy.age += dt;
         if (this.stage === 4) {
           greenhouse.move(this, enemy, dt);
-          if (enemy.kind === 2 && enemy === this.boss) vines.update(this, enemy, dt);
+          if (enemy.kind === 2 && enemy === this.boss && rain.canStrike(enemy)) {
+            const cycle = enemy.vines;
+            vines.update(this, enemy, dt);
+            if (cycle && cycle !== enemy.vines) rain.nextCycle(enemy);
+          }
           continue;
         }
         if (enemy.guard) {
@@ -922,6 +928,7 @@ const HoneyBeeGame = (() => {
 
     defeatBoss(enemy) {
       if (enemy.vines) {
+        delete enemy.slam;
         if (this.capture) this.player.invincible = 1.5;
         delete enemy.vines;
       }
@@ -1019,6 +1026,7 @@ const HoneyBeeGame = (() => {
       });
       if (this.capture || player.invincible > 0 || this.bossProtection > 0) return;
       if (this.boss?.vines && vines.contact(this, PLAYER_RADIUS)) return;
+      if (this.boss?.slam && rain.contact(this)) return;
       if (this.pot && lurker.contact(this, PLAYER_RADIUS)) return;
       const touchingEnemy = this.enemies.some(enemy => overlaps(enemy, player, enemy.radius + PLAYER_RADIUS));
       if (touchingEnemy || this.bullets.some(bullet => overlaps(bullet, player, bullet.radius + PLAYER_RADIUS))) {
@@ -1117,6 +1125,7 @@ const HoneyBeeGame = (() => {
       this.updateStage(dt);
       this.advanceEnemies(dt);
       this.advanceShots(dt);
+      if (this.boss?.slam) rain.shoot(this);
       this.resolveKills();
       if (!this.victory) this.advanceHazards(dt);
       const remaining = this.bossProtection - dt;

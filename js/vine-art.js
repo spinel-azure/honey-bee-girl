@@ -77,6 +77,7 @@ function createVineArt(core, buds, grip) {
     for (const arm of arms) tendril(arm);
     plant.save();
     plant.translate(e.x,e.y);
+    if (e.squash || e.air) plant.scale(1+e.squash*.21+e.air*.07, 1-e.squash*.36+e.air*.12);
     plant.rotate(.038*chew);
     plant.scale(1+.045*chew,1-.065*chew);
     if (arms.length === 2) {
@@ -94,8 +95,10 @@ function createVineArt(core, buds, grip) {
     shadow.fillStyle = '#100624';
     shadow.fillRect(0,0,540,960);
     ctx.save();
-    ctx.globalAlpha = .52;
-    ctx.translate(e.x+28,e.y+116);
+    const air = e.air || 0;
+    ctx.globalAlpha = .52 - .29*air;
+    ctx.translate(e.x+28-20*air, e.y+116+(e.altitude || 0)-(e.drop || 0)*.7);
+    ctx.scale(1-.52*air, 1-.52*air);
     ctx.transform(.96,0,.20,.46,0,0);
     ctx.drawImage(shadow.canvas,-e.x,-e.y);
     ctx.restore();

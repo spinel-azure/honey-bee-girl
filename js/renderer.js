@@ -925,6 +925,12 @@ const HoneyBeeRenderer = (() => {
       drawBlink(animationTime, game.characterId);
       ctx.clearRect(0, 0, WIDTH, HEIGHT);
       const stream = game.stage === 2 && stageTwo;
+      const slam = game.boss?.slam;
+      const shake = slam && !reducedMotion.matches && slam.t >= 1.3 && slam.t < 1.94;
+      if (shake) {
+        ctx.save();
+        GlassRainArt.shake(ctx, slam);
+      }
       let arches;
       if (game.stage === 4) arches = drawGreenhouse(game);
       else if (game.stage === 5) hive.draw(game);
@@ -941,6 +947,7 @@ const HoneyBeeRenderer = (() => {
         ? 1 - .52 * Math.sin(Math.PI * game.returnProgress) ** 2
         : 1 - .26 * game.diveAmount;
       drawEnemyShadows(game, stream);
+      if (slam) GlassRainArt.impact(ctx, slam);
       drawPickupShadows(game);
       if (flightImage) drawProjectedShadow(flightImage, player.x, player.y, PLAYER_SIZE * diveScale, null, player.lean);
       if (gemShadows) drawGemShadows(game.gems);
@@ -968,6 +975,7 @@ const HoneyBeeRenderer = (() => {
       }
       drawShots(ctx, game);
       if (!bridgePose) drawEnemies(game, stream);
+      if (slam) GlassRainArt.rain(ctx, slam);
       if (playerSample) playerSample.drawMs = null;
       if (game.capture) {
         greenhouse.captive(ctx, playerImage(game, animationTime, skyPilot), game);
@@ -1074,6 +1082,10 @@ const HoneyBeeRenderer = (() => {
       if (game.specialBonusTimer > 0) {
         announcement('SPECIAL BONUS', HEIGHT / 2 + 30, '#ffdf8b', 28);
         announcement('50,000pts', HEIGHT / 2 + 68, '#fff4d0', 25);
+      }
+      if (shake) {
+        ctx.restore();
+        GlassRainArt.flash(ctx, slam);
       }
       if (vineState) greenhouse.overlay(ctx, game, announcement);
       if (game.bossProtection > 0) drawBattleCue(game);

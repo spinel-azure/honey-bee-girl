@@ -1,4 +1,5 @@
 const GreenhouseStage = (() => {
+  const rain = typeof module !== 'undefined' ? require('./glass-rain.js') : GlassRain;
   const speed = 112;
   // Keep the shot and telegraph origins aligned with the flight sprite.
   const blumeScale = .7;
@@ -93,6 +94,8 @@ const GreenhouseStage = (() => {
     if (e.kind === 2) {
       e.y = Math.min(224, -100 + t * 142) + 19 * Math.sin(t * 1.6);
       e.x = 270 + 77 * Math.sin(t * .87);
+      rain.move(g, e, dt);
+      if (e.slam && e.slam.t > .2 && e.slam.t < 1.55) return;
     } else {
       e.x = e.base + Math.sin(t * (e.kind ? 1.38 : 2.4) + e.phase) * (e.kind ? 61 : 46);
       e.y += specs[e.kind].speed * dt;
