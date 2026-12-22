@@ -145,6 +145,8 @@ function createHoneyBeeAudio() {
     window.addEventListener(event, activateAudio, { capture: true, passive: true });
   }
   const volumes = {
+    'web-snap': 1, 'web-land': 1,
+    'web-run0': 1, 'web-run1': 1, 'web-run2': 1,
     'web-wind': 1, 'web-dive': 1, 'web-bonus': 1,
     'web-bite': .72,
     'web-descend': .72,
@@ -526,7 +528,7 @@ function createHoneyBeeAudio() {
         sound.pause();
       }
     },
-    play(events, windOffset = 0) {
+    play(events, windOffset = 0, soundX) {
       if (!settings.se.enabled || settings.se.level === 0) return;
       for (const name of events) {
         if (name.startsWith('pot-')) {
@@ -557,7 +559,13 @@ function createHoneyBeeAudio() {
           const source = context.createBufferSource();
           source.buffer = clip.buffer;
           source.playbackRate.value = pitch;
-          source.connect(clip.gain);
+          const x = soundX?.[name];
+          if (x != null && context.createStereoPanner) {
+            const pan = context.createStereoPanner();
+            pan.pan.value = Math.max(-1, Math.min(1, (x - 270) / 295));
+            source.connect(pan);
+            pan.connect(clip.gain);
+          } else source.connect(clip.gain);
           voices.set(voiceKey, { source, start: context.currentTime });
           source.onended = () => {
             source.disconnect();

@@ -357,11 +357,12 @@ async function createSilkWebArt(loadImage, spider, field, reducedMotion) {
     ctx.save()
     ctx.globalAlpha = smooth((clock + 2.35) / 1.89) * (.65 + .35 * smooth((clock + .5) / 4.97))
 
-    if (back) right(ctx, true, pos());
+    const rightY = pos() - (g.web.section === 2 ? 165 : 0);
+    if (back) right(ctx, true, rightY);
     else {
       c.clearRect(0, 0, 540, 960);
-      right(c, false, pos())
-      const gy = p.y - pos()
+      right(c, false, rightY)
+      const gy = p.y - rightY
       if (gy >= 76 && gy <= 545 && p.x > 155) covered = true
       c.save();
       c.globalCompositeOperation = "destination-out"
@@ -436,7 +437,7 @@ async function createSilkWebArt(loadImage, spider, field, reducedMotion) {
     }
   }
 
-  const pos = () => Math.round(g.environmentTime * 85) - 960
+  const pos = () => Math.round((g.environmentTime - g.web.origin) * 85) - 960
   const anchor = i => {
     const [x, y] = ({
       0: [484, 356],

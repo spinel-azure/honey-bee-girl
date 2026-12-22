@@ -1435,7 +1435,7 @@ async function mountHoneyBeeGirl() {
 
       if (game.sounds.has('boss-warning') && game.boss?.kind !== HORNET_QUEEN) audio.playBossTrack();
       else if (game.stage !== 5 && game.sounds.has('boss-defeat') && !game.victory) audio.playRoadTrack(game.stage);
-      audio.play(game.sounds);
+      audio.play(game.sounds, 0, game.web?.soundX);
       game.sounds.clear();
       if (game.outcome) finish();
       else {

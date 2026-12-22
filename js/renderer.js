@@ -501,7 +501,7 @@ const HoneyBeeRenderer = (() => {
         return hive.frames[slot][Math.floor(enemy.age * [16,15,10,38][slot]) % 6];
       }
       if (stage === 3) return enemy.kind === HORNET_QUEEN
-        ? silkwood.weaver[Math.floor(enemy.age * 10) % 6] : silkwood.frame(enemy.kind, enemy.age, enemy.phase);
+        ? silkwood.weaver[Math.floor(enemy.age * 10) % 6] : silkwood.frame(enemy.kind, enemy.land ? enemy.age * 3 : enemy.age, enemy.phase);
       if (!stream) return enemy.kind === HORNET_QUEEN ? queenImage(enemy) : enemies.frame(enemy);
       return enemy.kind === HORNET_QUEEN
         ? stream.aceFrames[Math.floor(enemy.age * 15) % 6]
@@ -822,7 +822,12 @@ const HoneyBeeRenderer = (() => {
       }
       if (game.stage === 5 && game.slot === 4) return;
       prepareEnemyShadows(stream);
-      for (const enemy of game.enemies) drawEnemyShadow(enemy, enemyImage(enemy, stream, game.stage, game.slot), 1, enemyDrawSize(game, enemy));
+      for (const enemy of game.enemies) {
+        const image = enemyImage(enemy, stream, game.stage, game.slot);
+        if (game.stage === 3 && enemy.kind === 1) {
+          silkwood.spiderShadow(ctx, enemy, shadowMask(image, pickupAndPilotShadowMasks, '#090b1a'));
+        } else drawEnemyShadow(enemy, image, 1, enemyDrawSize(game, enemy));
+      }
       if (game.defeatedQueen) {
         const time = game.escapeTime;
         const opacity = Math.max(0, 1 - Math.max(0, time - QUEEN_RETREAT_START) / .55);
@@ -843,10 +848,16 @@ const HoneyBeeRenderer = (() => {
         else {
           const image = enemyImage(enemy, stream, game.stage, game.slot);
           if (game.stage === 1 && enemy.kind === HORNET_QUEEN) drawQueen(enemy, null, image);
-          else sprite(image, enemy.x, enemy.y, enemyDrawSize(game, enemy));
+          else if (enemy.land) {
+            ctx.save();
+            ctx.translate(enemy.x, enemy.y);
+            silkwood.spiderPose(ctx, enemy);
+            sprite(image, 0, 0, enemy.size);
+            ctx.restore();
+          } else sprite(image, enemy.x, enemy.y, enemyDrawSize(game, enemy));
         }
         if (enemy.kind === 1) {
-          const barY = enemy.y + (enemy.guard ? 36 : game.stage === 1 ? 58 : 49);
+          const barY = enemy.y + (enemy.land ? 33 : enemy.guard ? 36 : game.stage === 1 ? 58 : 49);
           if (enemy.charge > 0) {
             const glow = ctx.createRadialGradient(enemy.x,enemy.y,0,enemy.x,enemy.y,19);
             glow.addColorStop(0,'white');
@@ -947,7 +958,7 @@ const HoneyBeeRenderer = (() => {
       const diveScale = game.phase === 'won'
         ? 1 - .52 * Math.sin(Math.PI * game.returnProgress) ** 2
         : 1 - .26 * game.diveAmount;
-      const forest = game.stage === 3 && game.web && !game.boss && game.environmentTime < 24 ? silkwood.web : null;
+      const forest = game.stage === 3 && game.web && !game.boss && game.environmentTime - game.web.origin < 24 ? silkwood.web : null;
       if (forest) forest.ground(game);
       drawEnemyShadows(game, stream);
       if (slam) GlassRainArt.impact(ctx, slam);

@@ -627,7 +627,11 @@ const HoneyBeeGame = (() => {
       const mirror = x => wave % 2 ? WIDTH - x : x;
       if ([2, 5, 8, 10].includes(wave)) {
         const lanes = wave === 8 ? [94, 270, 446] : [145, 395];
-        lanes.forEach((lane, i) => this.spawn(1, mirror(lane), -58 - i * 70, i * 1.3));
+        lanes.forEach((lane, i) => {
+          const spider = this.spawn(1, mirror(lane), -58 - i * 70, i * 1.3);
+          // Release the lowest spider first so the trio stays separated.
+          spider.releaseOrder = wave === 8 ? 2 - i : i;
+        });
       } else {
         // Alternate a diagonal procession, a V and two flanking pairs.
         const shape = wave % 4;
@@ -649,14 +653,60 @@ const HoneyBeeGame = (() => {
         enemy.x = base + 54 * Math.sin(age * 1.95 + phase);
         enemy.y += this.enemyTypes[kind].speed * dt;
       } else if (kind === 1) {
-        // Hang from a thread for two volleys, then drop through the field.
-        const stop = 172 + phase * 45;
-        enemy.x = base + 42 * Math.sin(age * 1.6 + phase);
-        enemy.y = age < 4.8 ? Math.min(stop, enemy.y + dt * 156) : enemy.y + dt * 184;
+        this.moveThreadSpider(enemy, dt);
       } else {
         const t = Math.max(0, age - 2.5);
         enemy.x = WIDTH / 2 + 135 * Math.sin(t * .93);
         enemy.y = Math.min(284, -116 + age * 160) + 28 * Math.sin(t * 1.86);
+      }
+    }
+
+    spiderSound(name, x) {
+      this.web.soundX[name] = x;
+      this.sounds.add(name);
+    }
+
+    moveThreadSpider(e, dt) {
+      const { age, phase, base } = e;
+      const order = e.releaseOrder ?? Math.round(phase / 1.3);
+      const drop = e.dropAge = age - 4 - .3 * order;
+      if (drop < 0) {
+        e.anchor = clamp(270 + (base - 270) * .59, 151, 389);
+        e.x = e.anchor + 15 * Math.sin(age * 3.45 + phase) * Math.min(1, -drop * 5);
+        e.y = Math.min(172 + phase * 45, e.y + dt * 156)
+          - 2.5 * Math.sin(Math.PI * Math.max(0, 1 + drop * 4));
+        return;
+      }
+      if (!e.snap) {
+        e.snap = [e.x, e.y];
+        this.spiderSound('web-snap', e.x);
+      }
+      const fall = Math.min(1, drop / .38);
+      e.size = 98 - 26 * fall;
+      e.radius = 34 - 9 * fall;
+      e.y = e.snap[1] + 110 * fall * fall;
+      if (drop < .38) return;
+
+      if (!e.land) {
+        e.land = [e.x, e.y];
+        e.path = [];
+        this.spiderSound('web-land', e.x);
+      }
+      e.run = drop - .38;
+      const t = Math.max(0, e.run - .095);
+      e.y = e.land[1] + t * 320 + 5 * Math.sin(t * 11);
+      const last = e.x;
+      const steer = clamp((this.player.x - e.x) * 1.14, -122, 122);
+      const zigzag = 157 * Math.sin(11 * t + 2 * phase) + 40 * Math.sin(t * 36);
+      // Leave clearance for the legs along both tree lines.
+      e.x = clamp(e.x + dt * Math.min(1, t * 10) * (steer + zigzag), 151, 389);
+      e.turn = (e.turn || 0) * .68 + (e.x - last) * .044;
+      e.path.unshift([e.x, e.y]);
+      if (e.path.length > 11) e.path.pop();
+      const beat = Math.floor(e.run * 14);
+      if (beat !== e.beat && e.y < 941) {
+        e.beat = beat;
+        this.spiderSound('web-run' + (beat % 3), e.x);
       }
     }
 
@@ -807,7 +857,7 @@ const HoneyBeeGame = (() => {
           enemy.x = clamp(enemy.base + Math.sin(enemy.age * 1.8 + enemy.phase) * 48, 30, 510);
           enemy.y += speed * dt;
         }
-        if (enemy.y > ENEMY_FIRE_Y && (this.stage !== 3 || enemy.y < 665)) {
+        if (!enemy.snap && enemy.y > ENEMY_FIRE_Y && (this.stage !== 3 || enemy.y < 665)) {
           enemy.fire -= dt;
           if (enemy.fire <= 0) this.shootEnemy(enemy);
         }
@@ -950,6 +1000,7 @@ const HoneyBeeGame = (() => {
         this.explosion(x, y, 36);
         this.boss = null;
         this.bossDelay = 16;
+        if (this.stage === 3) web.enter(this, 3);
         if (this.powerDrops.length === 2) this.powerDrops.push([this.elapsed + 5, this.stage === 1 ? 380 : 270]);
         this.waveTimer = 1;
         this.recovery = { x, y: Math.max(25, y), origin: clamp(x, 42, WIDTH - 42), age: 0 };
@@ -1033,7 +1084,8 @@ const HoneyBeeGame = (() => {
       if (this.boss?.vines && vines.contact(this, PLAYER_RADIUS)) return;
       if (this.boss?.slam && rain.contact(this)) return;
       if (this.pot && lurker.contact(this, PLAYER_RADIUS)) return;
-      const touchingEnemy = this.enemies.some(enemy => overlaps(enemy, player, enemy.radius + PLAYER_RADIUS));
+      const touchingEnemy = this.enemies.some(enemy =>
+        (!enemy.land || this.diveAmount > .25) && overlaps(enemy, player, enemy.radius + PLAYER_RADIUS));
       if (touchingEnemy || this.bullets.some(bullet => overlaps(bullet, player, bullet.radius + PLAYER_RADIUS))) {
         this.hit();
       }

@@ -1,7 +1,7 @@
 // Stage 03: the playfield scrolls at 85 px/s. Only the centre of the large web snares.
 const SilkWeb = (() => {
   const clamp = t => Math.max(0, Math.min(1, t));
-  const center = g => 85 * g.environmentTime - 625;
+  const center = g => 85 * (g.environmentTime - g.web.origin) - 625;
   const warning = 1.65;
   const cues = [
     [3.8, 'tick'],
@@ -15,14 +15,24 @@ const SilkWeb = (() => {
     [8.77, 'return']
   ];
 
-  function create() {
+  function create(section = 1, origin = 0) {
     return {
-      state: 'waiting',
+      section, origin, soundX: {},
+      state: section === 2 ? 'passed' : 'waiting',
+      broken: section === 2,
       time: 0,
       remaining: 0,
       bonus: null,
       struggle: null
     };
+  }
+
+  // Scenery scrolls with the forest. The animation clock also runs during a struggle.
+  function enter(g, section) {
+    const lead = section === 3 ? 4.3 : 0;
+    g.web = create(section, g.environmentTime - lead);
+    g.web.time = lead;
+    g.bridgePasses = [g.web];
   }
 
   function dive(g) {
@@ -74,13 +84,18 @@ const SilkWeb = (() => {
       p = g.player,
       cy = center(g);
     w.time += dt;
+    if (w.section === 1 && g.environmentTime >= 20 - 1e-9 && !g.boss) {
+      enter(g, 2);
+      g.diveAmount = 0;
+      return false;
+    }
+    if (!g.boss && !w.wind && w.time >= 2.83) {
+      w.wind = true;
+      g.sounds.add('web-wind');
+    }
     if (g.boss || w.state === "passed") {
       g.diveAmount = clamp(g.diveAmount - 3.2 * dt);
       return false
-    }
-    if (!w.wind && w.time >= 2.83) {
-      w.wind = true;
-      g.sounds.add('web-wind')
     }
     if (w.state === 'waiting' && p.y - cy <= 100 + 85 * warning) {
       w.state = 'warning';
@@ -154,7 +169,7 @@ const SilkWeb = (() => {
     }
   }
   return {
-    create,
+    create, enter,
     center,
     contact,
     dive,
