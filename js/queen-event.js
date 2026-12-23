@@ -21,6 +21,26 @@ function drawBossDialogue(ctx, elapsed, speaker, lines, count) {
   ctx.restore();
 }
 
+// Phrase starts/ends in the two Claris recordings. Mouth cells sampled at 30 fps
+// from the approved performance, indexed by time so a seek restores the pose.
+const clarisSpeech = [{
+  name: 'claris_voice_01', start: 4.2, end: 11.6,
+  cues: [
+    ['おーっ', .04, .63], ['ほっ', .68, .94], ['ほっ', .94, 1.18], ['ほ', 1.18, 1.36], ['！', 1.42, 1.69],
+    ['偉大なる', 2.19, 2.72], ['お母様', 2.72, 3.35], ['の名に', 3.35, 3.76], ['かけて、', 3.76, 4.31],
+    ['叩き', 4.55, 4.97], ['潰して', 4.97, 5.45], ['差し上げ', 5.45, 5.99], ['ますわ！', 5.99, 6.44],
+  ],
+  mouth: '1100000000000022111100000111000011100001111000011111111111111111112000222000220000220220212200021202222222220222222222222122221111111111200221202211111222200212222200222200022222221122222200021111111',
+}, {
+  name: 'claris_voice_02', start: 2, end: 7.8,
+  cues: [
+    ['うぅ～っ！ ', .15, 1.13], ['覚えて', 1.54, 2.03], ['らっしゃい！', 2.03, 2.69],
+    ['この', 3.12, 3.36], ['借りは', 3.36, 3.72], ['必ず', 3.85, 4.34],
+    ['返し', 4.34, 4.65], ['ますわッ！', 4.65, 5.17],
+  ],
+  mouth: '000000001111111111111111111111100000011110000001111100011110111110000011000111000000000000000011100000011100011100001111011001100001111100011110001111111000000000000',
+}];
+
 function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = false, ace = false, weaver = false) {
   const ctx = canvas.getContext('2d');
   const warningEnd = defeated ? 0 : 2.19;
@@ -39,17 +59,19 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
     : defeated ? ['うぅ～っ！ 覚えてらっしゃい！', 'この借りは必ず返しますわッ！']
       : ['おーっほっほっほ！', '偉大なるお母様の名にかけて、', '叩き潰して差し上げますわ！'];
   const text = lines.join('');
-  const laughBeats = weaver || ace || defeated ? [] : [.15, .20, .10, .16, .11, .16, .11, .23, .38];
+  const speech = !ace && !weaver ? clarisSpeech[Number(defeated)] : null;
   let next = nameAt + .2;
   const pageBreak = silkPages[0].join('').length;
-  const letters = Array.from(text, (char, i) => {
+  const letters = speech ? speech.cues.flatMap(([phrase, start, stop]) =>
+    Array.from(phrase, (_, i) => speech.start + start + (stop - start) * i / phrase.length)
+  ) : Array.from(text, (char, i) => {
     if (weaver && i === pageBreak) next += 1.75;
     const time = next;
-    next += laughBeats[i] ?? (char === '！' ? .24 : char === '、' ? .16 : .072);
+    next += (char === '！' ? .24 : char === '、' ? .16 : .072);
     return time;
   });
   const finalLetter = letters[letters.length - 1];
-  const end = finalLetter + 3;
+  const end = speech?.end ?? finalLetter + 3;
   const snapAt = portraitAt + 1.12;
   let fallback, loading, brush, motion;
   function load() {
@@ -95,7 +117,7 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
     const sx = fallback.naturalWidth / 1620, sy = fallback.naturalHeight / 960;
     brush.drawImage(fallback, (540 * index + x) * sx, y * sy, w * sx, h * sy, x, y, w, h);
   }
-  function drawVespa(time, count) {
+  function drawVespa(time) {
     if (!brush) return;
     const t = time - portraitAt;
     const still = reduceMotion.matches;
@@ -103,15 +125,12 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
       const dt = t % 6.1 - start;
       return dt >= 0 && dt < .12;
     });
-    const i = count - 1;
-    const laugh = i >= 0 && i < laughBeats.length;
-    let mouth = defeated ? 0 : 1;
-    if (!still && laugh) {
-      mouth = [0, 2, 1, 0, 1, 0, 1, 0, 1][i];
-    } else if (!still && i >= 0 && time - letters[i] < .14 && !/[っッ！、 ]/.test(text[i])) {
-      mouth = defeated ? Number(i % 3 !== 2) : [2, 0, 1][i % 3];
-    }
-    if (!still) motion?.(t, laugh && mouth === 0 ? Math.sin(Math.PI * (time - letters[i]) / laughBeats[i]) : 0);
+    const elapsed = time - speech.start;
+    const cell = speech.mouth[Math.round(elapsed * 30)];
+    const mouth = still || cell == null ? (defeated ? 0 : 1) : Number(cell);
+    const laugh = !defeated && elapsed > 0 && elapsed < 1.58
+      ? Math.max(0, Math.sin((elapsed - .67) * 26)) * .8 : 0;
+    if (!still) motion?.(t, laugh);
     if (defeated) {
       drawCell(closed ? 2 : 0, 216, 204, 166, 79);
       drawCell(mouth, 283, 286, 55, 65);
@@ -221,7 +240,7 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
     while (count < letters.length && letters[count] <= time) count++;
     if (weaver) drawWeaver(time);
     else if (ace) drawAce(time - portraitAt);
-    else drawVespa(time, count);
+    else drawVespa(time);
     ctx.restore();
     const second = weaver && count > pageBreak;
     const page = weaver ? silkPages[Number(second)] : lines;
@@ -230,7 +249,7 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
     drawBossDialogue(ctx, time-bandAt, speaker, page, count);
   }
   return {
-    end, warningEnd, draw, load, snapAt: weaver && defeated ? snapAt : null,
+    end, warningEnd, draw, load, speech, snapAt: weaver && defeated ? snapAt : null,
     close() {
       canvas.hidden = true;
       if (ace || weaver) backdrop.hidden = true;

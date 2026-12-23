@@ -48,6 +48,9 @@ const HoneyBeeGame = (() => {
   const BOSS_SCATTER_SECONDS = .82;
   const BOSS_ENRAGE_THRESHOLD = .45;
   const QUEEN_TURN_FRAME_SECONDS = .07;
+  // The trimmed third clip starts with two sobs, then the cry at 2.3 s.
+  const CLARIS_LAUNCH = 2.3;
+  const CLARIS_EXIT_END = 4.73;
   const VESPA_PROFILE_SECONDS = .34;
   const QUEEN_RETREAT_START = QUEEN_TURN_FRAME_SECONDS * 5 + VESPA_PROFILE_SECONDS;
   const BOSS_CLEAR_DELAY_MS = 5000;
@@ -206,6 +209,7 @@ const HoneyBeeGame = (() => {
       this.victory = false;
       this.defeatedQueen = null;
       this.escapeTime = null;
+      this.clarisTime = null;
       this.queenGemsReleased = false;
       this.gemHold = 0;
       this.wave = 0;
@@ -1028,11 +1032,36 @@ const HoneyBeeGame = (() => {
       if (this.defeatedAce && this.aceRetreatTime === null) this.aceRetreatTime = 0;
     }
 
-    beginQueenEscape({ shatter = false } = {}) {
+    beginQueenEscape({ shatter = false, voiced = false } = {}) {
       if (!this.defeatedQueen || this.escapeTime !== null) return;
       this.escapeTime = 0;
       if (this.stage === 4 && shatter) this.defeatedQueen.shatterAt = .22;
       this.escapeStartY = this.defeatedQueen.y;
+      if (voiced && this.stage === 1) {
+        this.escapeStartX = this.defeatedQueen.x;
+        this.clarisTime = 0;
+      }
+    }
+
+    advanceClarisTurn(dt) {
+      this.clarisTime += dt;
+      const t = this.clarisTime;
+      const queen = this.defeatedQueen;
+      if (t >= CLARIS_LAUNCH - 1e-8) {
+        if (this.escapeTime < QUEEN_RETREAT_START) {
+          queen.x = this.escapeStartX;
+          this.escapeTime = QUEEN_RETREAT_START;
+          this.sounds.add('queen-escape');
+        }
+        return false;
+      }
+      // Stretch only the turn. Keep the normal acceleration and wing cycle on takeoff.
+      this.escapeTime = t < .35 ? t * .28 : t < 1.42 ? .098 + (t - .35) * .277 : .395 + (t - 1.42) * .33;
+      const sob = Math.exp(-(((t - .3) / .11) ** 2)) + Math.exp(-(((t - 1.09) / .29) ** 2))
+        + Math.exp(-(((t - 1.72) / .17) ** 2));
+      queen.x = this.escapeStartX + sob * 3 * Math.sin(48 * t);
+      queen.y = this.escapeStartY + 6 * sob + 4 * Math.sin(t * 6);
+      return true;
     }
 
     releaseQueenGems() {
@@ -1105,6 +1134,7 @@ const HoneyBeeGame = (() => {
       this.flash = Math.max(0, this.flash - dt);
       if (this.stage === 2 || this.stage === 3) this.environmentTime += dt;
       if (this.victory) {
+        if (this.clarisTime !== null && this.advanceClarisTurn(dt)) return;
         if (this.defeatedAce) {
           const time = this.aceRetreatTime += dt;
           if (time >= .21 && !this.aceGemsReleased) {
@@ -1139,7 +1169,8 @@ const HoneyBeeGame = (() => {
         this.moveWithInput(dt, input);
         this.advanceGems(dt);
         this.gemHold = Math.max(0, this.gemHold - dt);
-        if (!this.defeatedQueen && !this.defeatedAce && (this.escapeTime === null || this.escapeTime >= 1.95) && !this.gemHold && !this.gems.length && !this.bossBlasts.length) {
+        if ((this.clarisTime === null || this.clarisTime >= CLARIS_EXIT_END)
+          && !this.defeatedQueen && !this.defeatedAce && (this.escapeTime === null || this.escapeTime >= 1.95) && !this.gemHold && !this.gems.length && !this.bossBlasts.length) {
           this.clearBonus = { life: this.hp * 2000, bomb: this.bombs * 10000 };
           this.score += this.clearBonus.life + this.clearBonus.bomb;
           this.outcome = 'clear';
@@ -1199,7 +1230,7 @@ const HoneyBeeGame = (() => {
   }
 
   return {
-    GREENHOUSE, archFrame, archY, HONEY_CHANCE, honeyChanceScore, TICKS_PER_SECOND, isStageBoss,
+    CLARIS_LAUNCH, CLARIS_EXIT_END, GREENHOUSE, archFrame, archY, HONEY_CHANCE, honeyChanceScore, TICKS_PER_SECOND, isStageBoss,
     Game, PILOTS, WIDTH, HEIGHT, TOP, BOTTOM, TILE_HEIGHT, PLAYER_SIZE, PLAYER_RADIUS, START_LIFE, BULLET_LIMIT, POWER_HONEY_SIZE, POWER_NOTICE_SECONDS,
     SILKWOOD_ENEMIES, FLOWER_GUARD, HORNET_QUEEN, BOSS_BLAST_DURATION, BOSS_EVENT_PROTECTION_SECONDS, STREAM_TILE_HEIGHT, STREAM_PATTERN_HEIGHT, STREAM_BRIDGE_ORIGINS, DIVE_WINDOW, QUEEN_TURN_FRAME_SECONDS, VESPA_PROFILE_SECONDS, QUEEN_RETREAT_START, isBossEnraged,
   };

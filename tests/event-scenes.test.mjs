@@ -7,7 +7,7 @@ import vm from 'node:vm';
 
 const require = createRequire(import.meta.url);
 const { createEventScenes } = require('../js/event-scenes.js');
-const { Game, HORNET_QUEEN, BOSS_EVENT_PROTECTION_SECONDS } = require('../js/game.js');
+const { Game, CLARIS_LAUNCH, CLARIS_EXIT_END, HORNET_QUEEN, BOSS_EVENT_PROTECTION_SECONDS } = require('../js/game.js');
 const dt = 1 / 60;
 
 test('Vespa portrait follows the typed laugh, blinks independently and rewinds', async () => {
@@ -31,19 +31,47 @@ test('Vespa portrait follows the typed laugh, blinks independently and rewinds',
       return cells.slice();
     };
     for (const t of [.9, 2.15, 2.43, 4.5]) assert.equal(pose(t)[0], defeated ? 2 : 1);
+    const speaking = t => pose(scene.speech.start - scene.warningEnd - .42 + t);
     if (!defeated) {
-      assert.deepEqual(pose(1.64), [0, 0]);
+      assert.deepEqual(speaking(.1), [0, 0]);
       assert.equal(lines[1], 'お');
-      for (const t of [2.07, 2.34, 2.61]) assert.equal(pose(t)[1], 0);
-      assert.equal(lines[1], 'おーっほっほっほ');
+      for (const t of [.73, .99, 1.23, 1.49]) assert.equal(speaking(t)[1], 0);
+      assert.equal(lines[1], 'おーっほっほっほ！');
+      assert.equal(speaking(1.84)[1], 1);
+    } else {
+      assert.equal(speaking(.5)[1], 1);
+      assert.equal(speaking(2.84)[1], 0);
     }
-    pose(6);
+    pose(scene.end - scene.warningEnd - .45);
     assert.equal(lines.join(''), 'ヴェスパ・クラリス' + (defeated
       ? 'うぅ～っ！ 覚えてらっしゃい！この借りは必ず返しますわッ！'
       : 'おーっほっほっほ！偉大なるお母様の名にかけて、叩き潰して差し上げますわ！'));
     assert.deepEqual(pose(.7), [0, defeated ? 0 : 1]);
     assert.equal(lines.length, 0);
   }
+});
+
+test('voiced Claris sobs, launches once and finishes crying before stage clear', () => {
+  const g = new Game();
+  const boss = g.spawn(HORNET_QUEEN, 270, 205);
+  g.enemies = [];
+  g.defeatBoss(boss);
+  g.beginQueenEscape({ voiced: true });
+  let launches = 0;
+  for (let i = 1; i <= 360 && !g.outcome; i++) {
+    g.sounds.clear();
+    g.update(dt, {});
+    if (g.sounds.has('queen-escape')) {
+      assert.equal(i, Math.round(CLARIS_LAUNCH / dt));
+      launches++;
+    }
+    if (i * dt < CLARIS_LAUNCH) assert.ok(g.defeatedQueen && !g.queenGemsReleased);
+    if (i * dt < CLARIS_EXIT_END) assert.ok(!g.outcome);
+  }
+  assert.equal(launches, 1);
+  assert.ok(g.queenGemsReleased && !g.defeatedQueen && g.outcome);
+  g.reset(0);
+  assert.equal(g.clarisTime, null);
 });
 
 test('event modes and completed history persist separately per stage, boss and phase', () => {

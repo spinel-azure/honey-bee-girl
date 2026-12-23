@@ -1,5 +1,5 @@
 // Share the battle scenes, but keep the preview clock and completion state separate.
-function createBossViewer({ scenes, prepare, clear, exit, snap, playSound }) {
+function createBossViewer({ scenes, prepare, clear, exit, snap, playSound, syncDialogue, stopVoice }) {
   const root = document.getElementById('boss-viewer');
   const library = root.querySelector('#boss-library');
   const player = root.querySelector('#event-player');
@@ -12,6 +12,7 @@ function createBossViewer({ scenes, prepare, clear, exit, snap, playSound }) {
 
   function menu() {
     request = null;
+    stopVoice();
     scene?.close();
     scene = null;
     clear();
@@ -27,7 +28,7 @@ function createBossViewer({ scenes, prepare, clear, exit, snap, playSound }) {
   }
   function setPaused(value) {
     paused = value;
-    if (value) scene?.pause?.();
+    if (value) { stopVoice(); scene?.pause?.(); }
     pause.textContent = paused ? 'PLAY' : 'PAUSE';
   }
   function draw(position) {
@@ -35,6 +36,7 @@ function createBossViewer({ scenes, prepare, clear, exit, snap, playSound }) {
     if (time === duration) setPaused(true);
     seek.value = time;
     // The battle-only warning precedes the dialogue and requires a live field.
+    if (!paused) syncDialogue(scene, scene.warningEnd + time);
     scene.draw(scene.warningEnd + time, paused);
   }
   function restart() {

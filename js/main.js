@@ -42,6 +42,12 @@ async function mountHoneyBeeGirl() {
   const eventLayers = [byId('queen-event'), backdrop, hud, controls, canvas];
   const queenEntrance = createQueenEvent(...eventLayers);
   const queenDefeat = createQueenEvent(...eventLayers, true);
+  function syncDialogue(scene, time) {
+    if (scene.speech) audio.syncVoice(scene.speech.name, time - scene.speech.start);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) audio.stopVoice();
+  });
   const aceBackdrop = byId("ace-event-backdrop");
   const aceLayers = [eventLayers[0], aceBackdrop, hud, controls, canvas];
   const aceEntrance = createQueenEvent(...aceLayers, false, true);
@@ -343,6 +349,7 @@ async function mountHoneyBeeGirl() {
     audio.stopJingle();
     audio.blumeWings(false);
     audio.escapeWings(null);
+    audio.stopVoice();
     if (queenEventTime !== null) {
       queenEvent.close();
       audio.cancelQueenIntro();
@@ -377,6 +384,7 @@ async function mountHoneyBeeGirl() {
     if (!previous) audio.play(['menu-confirm']);
     input.reset();
     if (retry) {
+      audio.stopVoice();
       primary.hidden = false;
       nextCue.hidden = true;
       runRecord = null;
@@ -450,6 +458,7 @@ async function mountHoneyBeeGirl() {
   function finishBossEvent({ skipped }) {
     if (queenEventTime === null) return;
     const defeated = queenEvent === queenDefeat || queenEvent === aceDefeat || queenEvent === weaverDefeat || queenEvent === blumeDefeat;
+    audio.stopVoice();
     queenEvent.close();
     queenEventTime = null;
     accumulator = 0;
@@ -459,7 +468,10 @@ async function mountHoneyBeeGirl() {
     if (!skipped) eventScenes.complete(game.stage, bossSceneId(), defeated ? 'after' : 'before');
     if (defeated) {
       if (game.stage === 2) game.beginAceEscape();
-      else game.beginQueenEscape({ shatter: skipped && queenEvent === blumeDefeat });
+      else game.beginQueenEscape({
+        shatter: skipped && queenEvent === blumeDefeat,
+        voiced: !skipped && queenEvent === queenDefeat,
+      });
     }
     else {
       if (!skipped) game.protectBossEntrance();
@@ -469,6 +481,7 @@ async function mountHoneyBeeGirl() {
 
   function pause() {
     if (screen !== 'play' && screen !== 'queen-event') return;
+    audio.stopVoice();
     audio.pauseMusic();
     if (game.web) audio.stopWebEffects();
     input.reset();
@@ -932,7 +945,7 @@ async function mountHoneyBeeGirl() {
 
   const bossEventButton = byId('boss-event');
   const viewer = createBossViewer({
-    snap: audio.silkSnap, playSound: audio.play,
+    snap: audio.silkSnap, playSound: audio.play, syncDialogue, stopVoice: audio.stopVoice,
     scenes: [queenEntrance, queenDefeat, aceEntrance, aceDefeat, weaverEntrance, weaverDefeat,
       blumeEntrance, blumeDefeat, createThronePreview()],
     async prepare(stage, active) {
@@ -1490,6 +1503,10 @@ async function mountHoneyBeeGirl() {
       else if (game.stage !== 5 && game.sounds.has('boss-defeat') && !game.victory) audio.playRoadTrack(game.stage);
       audio.play(game.sounds, 0, game.web?.soundX);
       game.sounds.clear();
+      if (game.clarisTime != null && !document.hidden) {
+        if (game.outcome) audio.stopVoice();
+        else audio.syncVoice('claris_cry', game.clarisTime);
+      }
       if (game.outcome) finish();
       else {
         paint(movement.slow);
@@ -1499,6 +1516,7 @@ async function mountHoneyBeeGirl() {
       const previousTime = queenEventTime;
       queenEventTime += Math.min(delta, .1);
       if (queenEvent === weaverDefeat && previousTime < queenEvent.snapAt && queenEventTime >= queenEvent.snapAt) audio.silkSnap();
+      if (queenEventReplay) syncDialogue(queenEvent, queenEventTime);
       if (queenEventReplay && queenEvent.cues) {
         for (const [offset, sound] of queenEvent.cues) {
           const at = queenEvent.warningEnd + offset;

@@ -188,6 +188,9 @@ function createHoneyBeeAudio() {
     'Blume_Escape': .48,
     'boss-hit': .36,
     'boss-warning': .52,
+    claris_voice_01: .95,
+    claris_voice_02: .95,
+    claris_cry: .95,
     'hp-recovery': .46,
     'special-bonus': .53,
     'gem-pickup': .42,
@@ -201,11 +204,48 @@ function createHoneyBeeAudio() {
     'rank-first': .32,
   };
   const effects = new Map(Object.entries(volumes).map(([name, volume]) => {
-    const sound = new Audio(name === 'hive-wing' ? './assets/stage05/wing.wav' : './assets/se/' + name + '.wav');
+    const src = name.startsWith('claris_') ? './assets/voice/vespa_claris/' + name + '.mp3'
+      : name === 'hive-wing' ? './assets/stage05/wing.wav' : './assets/se/' + name + '.wav';
+    const sound = new Audio(src);
     sound.preload = 'auto';
     sound.volume = volume;
     return [name, sound];
   }));
+
+  // One transport for both the game and the event viewer. The scene clock
+  // drives seeks, pause/resume and recovery from a stalled frame.
+  let voice;
+  function stopVoice() {
+    if (!voice) return;
+    if (voice.source) {
+      voice.source.stop();
+      voice.source.disconnect();
+    } else voice.media.pause();
+    voice = null;
+  }
+  function syncVoice(name, position) {
+    if (!name || position < 0 || !settings.se.enabled || !settings.se.level) return stopVoice();
+    const clip = clips.get(name);
+    const media = effects.get(name);
+    const duration = clip ? clip.buffer.duration : media.duration;
+    if (position >= duration) return stopVoice();
+    if (voice?.name === name) {
+      const elapsed = voice.source ? context.currentTime - voice.origin : media.currentTime;
+      if (Math.abs(elapsed - position) < .11) return;
+    }
+    stopVoice();
+    if (clip && context.state === 'running') {
+      const source = context.createBufferSource();
+      source.buffer = clip.buffer;
+      source.connect(clip.gain);
+      source.start(0, position);
+      voice = { name, source, origin: context.currentTime - position };
+    } else if (media.readyState >= 1) {
+      media.currentTime = position;
+      voice = { name, media };
+      media.play().catch(() => {});
+    }
+  }
 
   const wings = effects.get('hover');
   wings.loop = true;
@@ -332,7 +372,7 @@ function createHoneyBeeAudio() {
         source.start();
       } catch { /* Silent when audio is unavailable. */ }
     },
-    settings,
+    settings, syncVoice, stopVoice,
     startSelection() {
       dialogueSilent = false;
       prepareSounds();
