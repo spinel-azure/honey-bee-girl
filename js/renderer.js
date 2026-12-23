@@ -994,6 +994,7 @@ const HoneyBeeRenderer = (() => {
         else if (game.stage === 4) blumeArt.blume(ctx, game, enemy, game.escapeTime ?? 0);
         else drawQueen(enemy, game.escapeTime);
       }
+      if (game.blumeExit) blumeArt.farewell(ctx, game);
       if (stream && game.defeatedAce) {
         const time = game.aceRetreatTime || 0;
         sprite(aceRetreatImage(stream, time, game.aceExit), game.defeatedAce.x, game.defeatedAce.y, 190);

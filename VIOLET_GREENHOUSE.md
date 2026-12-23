@@ -1,7 +1,7 @@
 # HONEY SKY DASH! 2nd — VIOLET GREENHOUSE
 
 検証用ブランチ `codex/sky-dash-2nd`。原版は HBG_SkyDash_2nd_05.html。
-PLAYABLE DEMO Ver.1.2 の通常プレイは1面 → 2面 → 1st → 3面 → 4面 → 2nd → 名前入力 → 合計得点 → エンディング。デバッグの SEAMLESS では2ndから5面に進む。
+PLAYABLE DEMO Ver.1.2.1 の通常プレイは1面 → 2面 → 1st → 3面 → 4面 → 2nd → 名前入力 → 合計得点 → エンディング。デバッグの SEAMLESS では2ndから5面に進む。
 
 ## 試遊
 

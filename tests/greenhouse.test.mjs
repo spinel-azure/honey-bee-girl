@@ -9,6 +9,28 @@ const {
 } = engine;
 const dt = 1 / 60;
 
+test('voiced Blume leaves gems at takeoff, with petals continuing after she exits', () => {
+  const g = new Game({ stage: 4 });
+  const boss = g.spawn(3, 180, 220);
+  g.enemies.length = 0;
+  g.defeatBoss(boss);
+  g.beginQueenEscape({ voiced: true });
+  let gusts = 0;
+  for (let frame = 1; frame <= 348; frame++) {
+    g.update(dt);
+    if (g.sounds.delete('blume-gust')) gusts++;
+    assert.ok(!g.sounds.has('Mantis_Blume_Shatter'));
+    if (frame === 246) assert.equal(boss.x, 270);
+    if (frame === 263) assert.ok(boss.y < 100 && !g.queenGemsReleased);
+    if (frame === 264) assert.equal(g.gems.length, 100);
+    if (frame === 270) assert.ok(!g.defeatedQueen && g.blumeExit);
+    assert.equal(g.outcome, frame < 348 ? null : 'clear');
+  }
+  assert.equal(gusts, 1);
+  g.reset(0);
+  assert.equal(g.blumeExit, null);
+});
+
 test('Blume shatters once during escape only when the defeat scene is cut', () => {
   for (const shatter of [false, true]) {
     const g = new Game({ stage: 4 });

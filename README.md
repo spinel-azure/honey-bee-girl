@@ -26,7 +26,9 @@ python -m http.server 8000 --bind 127.0.0.1
 
 ハニーはHP10の拡散ショット機。シスターはHP8の高速機で、通常は威力2の直進弾を2発、SLOWでは白い芯の青レーザーで正面の敵1体を狙います。キャラクター選択の確認画面で両方の撃ち方を見比べられます。
 
-PLAYABLE DEMO Ver.1.2 の通常モードは FLOWER GARDEN → FOREST STREAM → BONUS 1st（FLOWER EXPRESS）→ SILKWOOD FOREST → VIOLET GREENHOUSE → BONUS 2nd（VIOLET GREENHOUSE）の順に進みます。次のステージには機体、得点、HP、ボム、ショットレベルを引き継ぎます。POWER HONEYで最大レベル4まで強化でき、被弾すると1段階下がります。レベル4でさらにPOWER HONEYを取ると、1個につき10,000点を獲得します。
+PLAYABLE DEMO Ver.1.2.1 では、ステージ1〜4のボスに戦闘前後のボイスと退場演出を追加しました。台詞に合わせて文字と口元が動きます。既読のイベントをもう一度見るには、OPTION の EVENT SCENE を ALWAYS に設定してください。ボイスの音量は効果音と連動します。
+
+通常モードは FLOWER GARDEN → FOREST STREAM → BONUS 1st（FLOWER EXPRESS）→ SILKWOOD FOREST → VIOLET GREENHOUSE → BONUS 2nd（VIOLET GREENHOUSE）の順に進みます。次のステージには機体、得点、HP、ボム、ショットレベルを引き継ぎます。POWER HONEYで最大レベル4まで強化でき、被弾すると1段階下がります。レベル4でさらにPOWER HONEYを取ると、1個につき10,000点を獲得します。
 
 各ステージのボス戦では「HONEY CHANCE!」が発動します。中ボスとボーナスステージは対象外です。ボス登場から10秒以内の撃破で200,000点、以降は毎秒10,000点ずつ減少し、30秒以降は0点です。時間切れでも戦闘は続きます。
 

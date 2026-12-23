@@ -51,6 +51,20 @@ test('Vespa portrait follows the typed laugh, blinks independently and rewinds',
   }
 });
 
+test('Blume voice and blade cues use the same timeline with or without WARNING', () => {
+  const code = readFileSync(new URL('../js/blume-event.js', import.meta.url), 'utf8');
+  const create = vm.runInNewContext(code + '\ncreateBlumeEvent');
+  for (const defeated of [false, true]) {
+    const s = create({ getContext: () => ({}) }, {}, {}, {}, defeated);
+    assert.equal(s.speech.name, defeated ? 'blume_voice_02' : 'blume_voice_01');
+    assert.ok(s.speech.mouth.includes('5') && s.speech.mouth.includes('0'));
+    assert.ok(s.speech.start + s.speech.cues.at(-1)[2] < s.end);
+    const impacts = Array.from(s.cues, ([offset, name]) => [Math.round((offset + s.warningEnd) * 100), name]);
+    assert.deepEqual(impacts, defeated ? [[200, 'Mantis_Blume_Shatter']]
+      : [[731, 'Blume_Slash'], [805, 'Blume_Glint']]);
+  }
+});
+
 test('Weaver silk cues share the viewer clock and match both dialogue pages', () => {
   const code = readFileSync(new URL('../js/queen-event.js', import.meta.url), 'utf8');
   const create = vm.runInNewContext(code + '\ncreateQueenEvent', {

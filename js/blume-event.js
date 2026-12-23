@@ -1,17 +1,46 @@
+// Mouth poses sampled at 30 fps. Dialogue times are relative to the voice.
+const blumeSpeech = [{
+  name: 'blume_voice_01', start: 3.4, end: 13.6,
+  cues: [
+    ['ふふ…！', 0.08, 0.78],
+    ['宵闇の', 1.62, 2.28],
+    ['温室へ', 2.28, 3.02],
+    ['ようこそ…！', 3.34, 3.98],
+    ['しかし、', 4.62, 5.12],
+    ['もてなす', 5.62, 6.14],
+    ['事は', 6.14, 6.47],
+    ['出来ない。', 6.47, 7.04],
+    ['どうか', 7.69, 8.13],
+    ['恨まないで', 8.63, 9.23],
+    ['ほしい。', 9.23, 9.68],
+  ],
+  mouth: '003442220000000454002320000000233322220000000000035555111555555115555511555433111002344433222000000024555511233322223300000000000000000000234441133334433222000000000000035551155555112223331133320211023311222000000000000000000000000044441110222222200000000000035555115554511132321112333332200000000',
+}, {
+  name: 'blume_voice_02', start: 1.14, end: 10.3,
+  cues: [
+    ['くっ…！', 0.11, 0.59],
+    ['私の', 1.1, 1.66],
+    ['自慢の', 1.66, 2.1],
+    ['鎌が…！', 2.1, 2.63],
+    ['やる', 4.98, 5.29],
+    ['じゃないか…！', 5.29, 5.97],
+    ['油断', 7.47, 7.83],
+    ['したよ…。', 7.83, 8.42],
+  ],
+  mouth: '000245542343322333332220000000000454431143334111553455115545111345551154554332202322200000000000000044322000000000000200005540000000233322220000000003555555111542311444444111033333322000000000000000003554333222000000000000004555111233344113300111233322000000000',
+}];
+
 function createBlumeEvent(canvas, hud, controls, field, defeated) {
   const c = canvas.getContext('2d');
   const rows = defeated ? ['くっ…！私の自慢の鎌が…！', 'やるじゃないか…！油断したよ…。'] : ['ふふ…！宵闇の温室へようこそ…！', 'しかし、もてなす事は出来ない。',
     'どうか恨まないでほしい。'
   ];
   const warningEnd = defeated ? 0 : 2.19;
-  let next = defeated ? 1.08 : 1.14;
-  const letters = Array.from(rows.join(''), (ch, i) => {
-    if (defeated && i === 4) next = 2.13;
-    const at = next;
-    next += ch === '！' ? .24 : ch === '、' ? .16 : ch === '。' ? .27 : .072;
-    return at;
-  });
-  const end = warningEnd + letters[letters.length - 1] + 3;
+  const speech = blumeSpeech[Number(defeated)];
+  const letters = speech.cues.flatMap(([phrase, start, stop]) =>
+    Array.from(phrase, (_, i) => speech.start + start + (stop - start) * i / phrase.length)
+  );
+  const end = speech.end;
   let scene, loading;
 
   function load() {
@@ -49,10 +78,13 @@ function createBlumeEvent(canvas, hud, controls, field, defeated) {
       c.restore();
       return
     }
-    scene(t);
+    const cell = speech.mouth[Math.round((time - speech.start) * 30)] ?? '0';
+    // Hold the greeting before the slash, then resume the original animation.
+    const poseTime = defeated || t < 1.24 ? t : t < 4.94 ? 1.24 + (t - 1.24) * 1.09 / 3.7 : t - 2.61;
+    scene(poseTime, [0, .18, .34, .56, .8, 1][cell]);
     c.restore();
     drawBossDialogue(c, t - (defeated ? .50 : .56), 'マンティス・ブルーメ', rows,
-      letters.filter(a => a <= t).length);
+      letters.filter(a => a <= time).length);
   }
 
   function close() {
@@ -62,11 +94,12 @@ function createBlumeEvent(canvas, hud, controls, field, defeated) {
   const cues = defeated ? [
     [2, 'Mantis_Blume_Shatter']
   ] : [
-    [2.51, 'Blume_Slash'],
-    [3.25, 'Blume_Glint']
+    [5.12, 'Blume_Slash'],
+    [5.86, 'Blume_Glint']
   ];
   return {
     end,
+    speech,
     warningEnd,
     load,
     draw,
@@ -164,7 +197,7 @@ async function buildEntrance(c) {
   }
   const breathe = blumeBreathing(540, 960);
 
-  function draw(t) {
+  function draw(t, mouth) {
     c.drawImage(bg.canvas, 0, 0, 540, 960);
     for (let j = 0; j < 38; j++) glow((j * 173 + 15 * sin(j + t)) % 540, 1000 - ((j * 219 + t * (20 + j % 6 *
       7)) % 1050), 3 + j % 7, .45 + .4 * sin(j + t * 2), '#ffdc9d');
@@ -181,6 +214,24 @@ async function buildEntrance(c) {
     c.globalAlpha = ease(t, 0, .34);
     const dy = -2.8 * sin(2 * pi * (t - .23) / 2.48) + .55 * sin(4 * pi * (t - .23) / 2.48);
     c.drawImage(breathe(poses[pose], dy), 0, 0);
+    // Sample the speaking mouth in portrait space so it follows the zoom.
+    if (mouth || pose >= 4) {
+      c.save();
+      c.translate(pose < 3 ? 285 : 284, pose < 4 ? 273 : pose === 4 ? 269 : 274);
+      c.rotate(.09);
+      const grad = c.createRadialGradient(0, 3, 22, 0, 3, 27);
+      grad.addColorStop(0, '#ffe0d0');
+      grad.addColorStop(1, '#ffe0d000');
+      c.fillStyle = grad;
+      c.fillRect(-28, -24, 56, 54);
+      c.scale(.8 + .2 * mouth, .105 + .895 * mouth);
+      c.rotate(-.09);
+      c.beginPath();
+      c.ellipse(0, 5, 22, 16, 0, 0, 7);
+      c.clip();
+      c.drawImage(poses[5], 261, 264, 46, 30, -23, -10, 46, 30);
+      c.restore();
+    }
     const pulse = (a, d) => Math.sin(pi * ease(t, a, a + d)) ** 2;
     star(309, 599, pulse(.52, .63), 20);
     star(366, 474 + dy * .98, pulse(1.46, .6), 16);
@@ -493,7 +544,7 @@ async function buildDefeat(c) {
   }
   const breathe = blumeBreathing(940, 1672);
 
-  function draw(sec) {
+  function draw(sec, mouth) {
     const t = sec - 2,
       shock = Math.pow(1 - ease(0, .29, t), 2) * (t >= 0);
     c.scale(.5, .5);
@@ -510,6 +561,20 @@ async function buildDefeat(c) {
     c.imageSmoothingQuality = 'high';
     c.drawImage(breathe(fixed[i], -4.85 * S(2 * pi * (sec - .23) / 2.48) + .95 * S(4 * pi * (sec - .23) /
       2.48)), 0, 0);
+    c.save();
+    c.translate(492, 506);
+    const lipMask = c.createRadialGradient(0, 4, 21, 0, 4, 27);
+    lipMask.addColorStop(0, '#ffe0d4');
+    lipMask.addColorStop(1, '#ffe0d400');
+    c.fillStyle = lipMask;
+    c.fillRect(-27, -22, 54, 53);
+    c.rotate(-.055);
+    c.scale(.88 + .23 * mouth, .11 + mouth);
+    c.beginPath();
+    c.ellipse(0, 4, 23, 18, 0, 0, 7);
+    c.clip();
+    c.drawImage(fixed[mouth > .63 ? 1 : 0], 469, 493, 46, 36, -23, -13, 46, 36);
+    c.restore();
     c.translate(originX, originY);
     c.scale(unit, unit);
     if (t < 0) {

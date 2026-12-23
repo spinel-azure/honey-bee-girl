@@ -253,7 +253,8 @@ async function mountHoneyBeeGirl() {
     const greenhousePlay = screen === 'play' && game.stage === 4 && !game.outcome;
     audio.blumeWings(screen === 'play' && !game.outcome && (game.stage === 4 || game.blumeRematch)
       && game.boss?.kind === HORNET_QUEEN);
-    audio.escapeWings(greenhousePlay && game.defeatedQueen ? game.escapeTime : null);
+    const wingTime = game.blumeExit ? game.escapeTime - 1.4 : game.escapeTime;
+    audio.escapeWings(greenhousePlay && game.defeatedQueen && wingTime >= 0 ? wingTime : null, !!game.blumeExit);
     render.battle(game, {
       bumble,
       slow, debugRun, gemShadows: !debugRun || gemTestMode !== 1, skyPilot, playerSample: debugRun ? playerSample : null,
@@ -470,7 +471,7 @@ async function mountHoneyBeeGirl() {
       if (game.stage === 2) game.beginAceEscape({ voiced: !skipped });
       else game.beginQueenEscape({
         shatter: skipped && queenEvent === blumeDefeat,
-        voiced: !skipped && (queenEvent === queenDefeat || queenEvent === weaverDefeat),
+        voiced: !skipped && Boolean(queenEvent.speech),
       });
     }
     else {
@@ -1503,8 +1504,9 @@ async function mountHoneyBeeGirl() {
       else if (game.stage !== 5 && game.sounds.has('boss-defeat') && !game.victory) audio.playRoadTrack(game.stage);
       audio.play(game.sounds, 0, game.web?.soundX);
       game.sounds.clear();
-      if ((game.clarisTime != null || game.aceExit || game.weaverExit) && !document.hidden) {
+      if ((game.clarisTime != null || game.aceExit || game.weaverExit || game.blumeExit) && !document.hidden) {
         if (game.outcome) audio.stopVoice();
+        else if (game.blumeExit) audio.syncVoice('blume_voice_03', game.escapeTime);
         else if (game.weaverExit) audio.syncVoice('weaver_voice_03', game.escapeTime);
         else if (game.aceExit) audio.syncVoice('ace_voice_03', game.aceRetreatTime);
         else audio.syncVoice('claris_cry', game.clarisTime);

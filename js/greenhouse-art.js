@@ -48,7 +48,9 @@ function createBlumeArt(flight) {
   }
 
   function blume(c, g, b, escape) {
-    const t = escape ?? b.age;
+    const t = g.blumeExit && escape >= 1.29
+      ? (escape < 1.7 ? 1.8 + (escape - 1.29) * .66 : 2.07 + escape - 1.7)
+      : escape ?? b.age;
     const beat = Math.floor(t * 60 + 1e-6) % 6;
     let frame = beat;
     if (escape != null) frame = t < 1.8 ? 6 + beat : t < 1.89 ? 12 : t < 1.98 ? 13 : t < 2.07 ? 14 : 15 + beat;
@@ -133,7 +135,72 @@ function createBlumeArt(flight) {
     }
     c.restore()
   }
-  return { blume, bullet };
+  // Derive petals from the exit clock to keep the burst stable across pauses.
+  const petals = Array.from({ length: 117 }, (_, j) => {
+    const random = n => {
+      const x = Math.sin((j + n) * 345.3343) * 43758.5453 % 1 + .5;
+      return x - Math.floor(x);
+    };
+    const soft = j < 22;
+    return {
+      soft, angle: random(5) * 6.283,
+      delay: soft ? -1.53 + random(4) * 1.35 : random(41) * .23,
+      speed: soft ? 50 + random(3) * 70 : 185 + random(6) * 520,
+      life: soft ? 1.36 : 1.08 + random(8) * .79,
+      size: (soft ? 5 : 6) + random(34) * 7,
+      spin: 2 + random(2) * 7,
+      color: ['#ff479b', '#ff99c9', '#fccee4', '#ff6084', '#ffdbad'][j % 5],
+    };
+  });
+
+  function farewell(c, game) {
+    const r = game.escapeTime - game.blumeExit.launch;
+    if (r < -1.53) return;
+    const baseY = game.escapeStartY;
+    if (r >= 0 && r < .36) {
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      c.globalAlpha = .7 * (1 - r / .36) ** 2;
+      const glow = c.createRadialGradient(270, baseY, 0, 270, baseY, 170);
+      glow.addColorStop(0, '#ffefdc');
+      glow.addColorStop(.25, '#ff6497');
+      glow.addColorStop(1, '#ff309000');
+      c.fillStyle = glow;
+      c.fillRect(0, 0, 540, 960);
+      c.restore();
+    }
+    for (let j = 0; j < petals.length; j++) {
+      const p = petals[j];
+      const d = r - p.delay;
+      if (d < 0 || d > p.life) continue;
+      const dist = p.speed * (1 - Math.exp(-d * 2.75)) / 2.75;
+      const x = 270 + ((p.soft ? 75 : 16) + dist) * Math.cos(p.angle) + 18 * Math.sin(d * 5 + j) + d * 22;
+      const y = baseY - (p.soft ? 0 : p.delay * 580) + dist * Math.sin(p.angle)
+        + 100 * d * d + 13 * Math.sin(d * 4 + j);
+      c.save();
+      c.translate(Math.round(x), Math.round(y));
+      c.rotate(p.angle + d * p.spin);
+      c.scale(p.size * (.24 + .76 * Math.abs(Math.cos(p.angle + d * 6))), p.size);
+      c.globalAlpha = Math.min(1, (p.life - d) * 3, d * 21);
+      c.fillStyle = p.color;
+      c.beginPath();
+      c.moveTo(0, 1);
+      c.bezierCurveTo(-.36, .5, -1.02, -.67, -.24, -.95);
+      c.lineTo(0, -.67);
+      c.lineTo(.27, -1);
+      c.bezierCurveTo(.91, -.88, .62, .38, 0, 1);
+      c.fill();
+      c.fillStyle = '#fff6eb';
+      c.globalAlpha *= .71;
+      c.beginPath();
+      c.moveTo(-.24, -.95);
+      c.quadraticCurveTo(-.95, -.52, 0, 1);
+      c.fill();
+      c.restore();
+    }
+  }
+
+  return { blume, bullet, farewell };
 }
 
 function createGreenhouseArt(small, medium, vines, blume) {

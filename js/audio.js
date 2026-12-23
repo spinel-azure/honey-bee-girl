@@ -197,6 +197,10 @@ function createHoneyBeeAudio() {
     weaver_voice_01: 1,
     weaver_voice_02: .82,
     weaver_voice_03: .88,
+    blume_voice_01: .98,
+    blume_voice_02: .93,
+    blume_voice_03: .95,
+    'blume-gust': .95,
     'silk-pluck': .9,
     'silk-break': .9,
     'hp-recovery': .46,
@@ -212,7 +216,8 @@ function createHoneyBeeAudio() {
     'rank-first': .32,
   };
   const effects = new Map(Object.entries(volumes).map(([name, volume]) => {
-    const src = name.startsWith('weaver_voice_') ? './assets/voice/silk_weaver/' + name + '.mp3'
+    const src = name.startsWith('blume_voice_') ? './assets/voice/mantis_blume/' + name + '.mp3'
+      : name.startsWith('weaver_voice_') ? './assets/voice/silk_weaver/' + name + '.mp3'
       : name.startsWith('ace_voice_') ? './assets/voice/dragonfly_ace/' + name + '.mp3'
       : name.startsWith('claris_') ? './assets/voice/vespa_claris/' + name + '.mp3'
       : name === 'hive-wing' ? './assets/stage05/wing.wav' : './assets/se/' + name + '.wav';
@@ -534,11 +539,12 @@ function createHoneyBeeAudio() {
       if (queenIntro) playIntroAlarm();
     },
     blumeWings,
-    escapeWings(time) {
+    escapeWings(time, voiced = false) {
       const escape = effects.get('Blume_Escape');
       if (time == null || !musicWanted) {
         if (!escape.paused) escape.pause();
       } else if (escape.paused && time < 3.03) {
+        escape.volume = (voiced ? .26 : volumes.Blume_Escape) * Math.sqrt(settings.se.level / 10);
         escape.currentTime = time;
         escape.play().catch(() => {});
       }
