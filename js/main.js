@@ -467,7 +467,7 @@ async function mountHoneyBeeGirl() {
     gamepad.suspend();
     if (!skipped) eventScenes.complete(game.stage, bossSceneId(), defeated ? 'after' : 'before');
     if (defeated) {
-      if (game.stage === 2) game.beginAceEscape();
+      if (game.stage === 2) game.beginAceEscape({ voiced: !skipped });
       else game.beginQueenEscape({
         shatter: skipped && queenEvent === blumeDefeat,
         voiced: !skipped && queenEvent === queenDefeat,
@@ -1503,8 +1503,9 @@ async function mountHoneyBeeGirl() {
       else if (game.stage !== 5 && game.sounds.has('boss-defeat') && !game.victory) audio.playRoadTrack(game.stage);
       audio.play(game.sounds, 0, game.web?.soundX);
       game.sounds.clear();
-      if (game.clarisTime != null && !document.hidden) {
+      if ((game.clarisTime != null || game.aceExit) && !document.hidden) {
         if (game.outcome) audio.stopVoice();
+        else if (game.aceExit) audio.syncVoice('ace_voice_03', game.aceRetreatTime);
         else audio.syncVoice('claris_cry', game.clarisTime);
       }
       if (game.outcome) finish();

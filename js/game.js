@@ -185,6 +185,7 @@ const HoneyBeeGame = (() => {
       this.diveAmount = 0;
       this.defeatedAce = null;
       this.aceRetreatTime = null;
+      this.aceExit = null;
       this.aceGemsReleased = false;
       this.environmentTime = 0;
       this.score = 0;
@@ -1028,8 +1029,35 @@ const HoneyBeeGame = (() => {
       this.shots.length = 0;
     }
 
-    beginAceEscape() {
-      if (this.defeatedAce && this.aceRetreatTime === null) this.aceRetreatTime = 0;
+    beginAceEscape({ voiced = false } = {}) {
+      if (!this.defeatedAce || this.aceRetreatTime !== null) return;
+      this.aceRetreatTime = 0;
+      if (voiced) {
+        const { x, y } = this.defeatedAce;
+        this.aceExit = { x, y, launch: 1.65, clear: 3.7 };
+      }
+    }
+
+    advanceAceExit(dt) {
+      const start = this.aceExit;
+      // Allow for roundoff at exact frame boundaries (e.g. 99 ticks = 1.65 s).
+      const previous = this.aceRetreatTime + 1e-8;
+      this.aceRetreatTime += dt;
+      const t = this.aceRetreatTime + 1e-8;
+      const ace = this.defeatedAce;
+      if (!ace) return;
+      // Ease towards center through the two laughs, then take off on また会おうね.
+      const u = clamp((t - start.launch) / .85, 0, 1);
+      ace.x = start.x + (WIDTH / 2 - start.x) * (.5 - .5 * Math.cos(Math.min(1, t / 1.55) * Math.PI));
+      ace.y = start.y + Math.sin(t * 12) * 4 + Math.exp(-((t - 1.56) ** 2) / .012) * 10
+        - (start.y + 108) * (.26 * u + .74 * u * u);
+      if (previous < start.launch && t >= start.launch) this.sounds.add('queen-escape');
+      if (!this.aceGemsReleased && t >= 59 / 30) {
+        this.aceGemsReleased = true;
+        this.dropGems(ace);
+        this.gemHold = this.bossClearDelayMs / 1000;
+      }
+      if (t >= 2.5) this.defeatedAce = null;
     }
 
     beginQueenEscape({ shatter = false, voiced = false } = {}) {
@@ -1135,7 +1163,8 @@ const HoneyBeeGame = (() => {
       if (this.stage === 2 || this.stage === 3) this.environmentTime += dt;
       if (this.victory) {
         if (this.clarisTime !== null && this.advanceClarisTurn(dt)) return;
-        if (this.defeatedAce) {
+        if (this.aceExit) this.advanceAceExit(dt);
+        else if (this.defeatedAce) {
           const time = this.aceRetreatTime += dt;
           if (time >= .21 && !this.aceGemsReleased) {
             this.aceGemsReleased = true;
@@ -1169,7 +1198,8 @@ const HoneyBeeGame = (() => {
         this.moveWithInput(dt, input);
         this.advanceGems(dt);
         this.gemHold = Math.max(0, this.gemHold - dt);
-        if ((this.clarisTime === null || this.clarisTime >= CLARIS_EXIT_END)
+        if ((!this.aceExit || this.aceRetreatTime + 1e-8 >= this.aceExit.clear)
+          && (this.clarisTime === null || this.clarisTime >= CLARIS_EXIT_END)
           && !this.defeatedQueen && !this.defeatedAce && (this.escapeTime === null || this.escapeTime >= 1.95) && !this.gemHold && !this.gems.length && !this.bossBlasts.length) {
           this.clearBonus = { life: this.hp * 2000, bomb: this.bombs * 10000 };
           this.score += this.clearBonus.life + this.clearBonus.bomb;

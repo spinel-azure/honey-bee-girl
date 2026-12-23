@@ -98,6 +98,32 @@ test('ace turns, releases gems once at the first rear pose and then clears', () 
   assert.ok(game.environmentTime > 0);
 });
 
+test('Ace turns, launches once, drops the gems and waits for the farewell', () => {
+  const game = new Game({ stage: 2 });
+  const boss = game.spawn(HORNET_QUEEN, 150, 200);
+  game.enemies = [];
+  game.defeatBoss(boss);
+  game.beginAceEscape({ voiced: true });
+  let launches = 0;
+  for (let i = 1; i <= 240 && !game.outcome; i++) {
+    game.sounds.clear();
+    game.update(step);
+    if (game.sounds.has('queen-escape')) {
+      launches++;
+      assert.equal(i, 99);
+      assert.equal(boss.x, 270);
+    }
+    if (i === 110) assert.ok(boss.y < 200 && !game.aceGemsReleased);
+    if (i === 120) assert.equal(game.gems.length, 100);
+    if (i === 152) assert.equal(game.defeatedAce, null);
+    assert.equal(game.outcome, i < 222 ? null : 'clear');
+  }
+  assert.equal(launches, 1);
+  assert.equal(game.outcome, 'clear');
+  game.reset(0);
+  assert.equal(game.aceExit, null);
+});
+
 test('both pilots can follow the moving ace gap at slow speed, even in the final phase', () => {
   for (const id of [0, 1]) {
     const game = new Game({ stage: 2 });

@@ -487,7 +487,12 @@ const HoneyBeeRenderer = (() => {
       return queenRetreatFrames[Math.min(5, frame)];
     }
 
-    function aceRetreatImage(stream, time) {
+    function aceRetreatImage(stream, time, exit) {
+      if (exit) {
+        const flap = (time - 1.25) * 10 + Math.max(0, time - 1.45) * 12;
+        const frame = time < .7 ? 0 : time < .97 ? 1 : time < 1.25 ? 2 : 3 + Math.floor(flap) % 3;
+        return stream.retreatFrames[frame];
+      }
       const frame = time < .42 ? Math.min(5, Math.floor(time / .07)) : 3 + Math.floor((time - .42) * 18) % 3;
       return stream.retreatFrames[frame];
     }
@@ -835,8 +840,8 @@ const HoneyBeeRenderer = (() => {
       }
       if (stream && game.defeatedAce) {
         const time = game.aceRetreatTime || 0;
-        const opacity = Math.max(0, 1 - Math.max(0, time - .42) / .55);
-        drawEnemyShadow(game.defeatedAce, aceRetreatImage(stream, time), opacity);
+        const opacity = Math.max(0, 1 - Math.max(0, time - (game.aceExit?.launch ?? .42)) / (game.aceExit ? .65 : .55));
+        drawEnemyShadow(game.defeatedAce, aceRetreatImage(stream, time, game.aceExit), opacity);
       }
     }
 
@@ -985,7 +990,7 @@ const HoneyBeeRenderer = (() => {
       }
       if (stream && game.defeatedAce) {
         const time = game.aceRetreatTime || 0;
-        sprite(aceRetreatImage(stream, time), game.defeatedAce.x, game.defeatedAce.y, 190);
+        sprite(aceRetreatImage(stream, time, game.aceExit), game.defeatedAce.x, game.defeatedAce.y, 190);
       }
       drawShots(ctx, game);
       if (!bridgePose) drawEnemies(game, stream);

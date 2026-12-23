@@ -41,6 +41,33 @@ const clarisSpeech = [{
   mouth: '000000001111111111111111111111100000011110000001111100011110111110000011000111000000000000000011100000011100011100001111011001100001111100011110001111111000000000000',
 }];
 
+const aceSpeech = [{
+  name: 'ace_voice_01', start: 4.2, end: 10.7,
+  cues: [
+    ['やあ！', 0.11, 0.53],
+    ['女王サマ', 0.92, 1.56],
+    ['に言われて', 1.56, 2.11],
+    ['ね。', 2.11, 2.33],
+    ['悪いケド、', 2.94, 3.69],
+    ['ここから', 3.9, 4.47],
+    ['先は', 4.47, 4.98],
+    ['行かせないよ！', 4.98, 5.62],
+  ],
+  mouth: '000024444443322000000000000022344111344101444332222221143320111344432200000000000000000024434114333111324411100000000244311442014333101430013444332310143111334441144443200000000',
+}, {
+  name: 'ace_voice_02', start: 2, end: 8.6,
+  cues: [
+    ['くぅ～！', 0.13, 1.08],
+    ['キミ、', 1.8, 2.36],
+    ['なかなか', 2.48, 3.06],
+    ['やるね！', 3.06, 3.67],
+    ['次は', 4.18, 4.67],
+    ['ボクが', 4.67, 5.12],
+    ['勝つからね！', 5.12, 5.76],
+  ],
+  mouth: '0000002222111334444444344444433320000000000000000000002231122222343233200022221144301144341114444444111444433220000000000000002344111434432024441034234302442001433211144433200000000000',
+}];
+
 function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = false, ace = false, weaver = false) {
   const ctx = canvas.getContext('2d');
   const warningEnd = defeated ? 0 : 2.19;
@@ -59,7 +86,7 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
     : defeated ? ['うぅ～っ！ 覚えてらっしゃい！', 'この借りは必ず返しますわッ！']
       : ['おーっほっほっほ！', '偉大なるお母様の名にかけて、', '叩き潰して差し上げますわ！'];
   const text = lines.join('');
-  const speech = !ace && !weaver ? clarisSpeech[Number(defeated)] : null;
+  const speech = weaver ? null : (ace ? aceSpeech : clarisSpeech)[Number(defeated)];
   let next = nameAt + .2;
   const pageBreak = silkPages[0].join('').length;
   const letters = speech ? speech.cues.flatMap(([phrase, start, stop]) =>
@@ -141,6 +168,67 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
     ctx.drawImage(brush.canvas, 0, 0);
   }
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  // The Ace sheet contains blink poses only. Use the original smile for
+  // open vowels and draw the extra mouth shapes in sheet coordinates.
+  function drawAceMouth(elapsed, scaleX, scaleY) {
+    const cell = speech.mouth[Math.round(elapsed * 30)] ?? '0';
+    const h = [0, .25, .42, .69, 1][cell];
+    if (defeated ? !h : h === 1) return;
+    ctx.save();
+    ctx.scale(scaleX, scaleY);
+    if (!defeated) {
+      ctx.fillStyle = '#ffd7bb';
+      ctx.beginPath();
+      ctx.moveTo(448, 472);
+      ctx.lineTo(537, 453);
+      ctx.quadraticCurveTo(539, 528, 495, 528);
+      ctx.quadraticCurveTo(460, 522, 448, 472);
+      ctx.fill();
+      ctx.translate(492, 468);
+      ctx.rotate(-.235);
+      if (!h) {
+        ctx.strokeStyle = '#662629';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-35, 2);
+        ctx.quadraticCurveTo(0, 22, 35, 2);
+        ctx.stroke();
+      } else {
+        ctx.scale(.83 + .17 * h, h);
+        ctx.rotate(.235);
+        ctx.drawImage(fallback, 449, 454, 88, 75, -43, -14, 88, 75);
+      }
+    } else {
+      ctx.translate(502, 490);
+      ctx.rotate(-.2);
+      ctx.fillStyle = '#ffd0b2';
+      ctx.fillRect(-31, -9, 62, 17);
+      ctx.scale(.78 + .22 * h, .15 + .85 * h);
+      ctx.beginPath();
+      ctx.moveTo(-32, -1);
+      ctx.quadraticCurveTo(-2, -22, 31, -2);
+      ctx.bezierCurveTo(26, 39, -20, 43, -32, -1);
+      ctx.closePath();
+      ctx.fillStyle = '#481d28';
+      ctx.fill();
+      ctx.strokeStyle = '#36121c';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.clip();
+      ctx.fillStyle = '#f18b80';
+      ctx.beginPath();
+      ctx.ellipse(2, 29, 23, 17, 0, 0, 7);
+      ctx.fill();
+      ctx.fillStyle = '#fffafa';
+      ctx.beginPath();
+      ctx.moveTo(-26, -12);
+      ctx.lineTo(-22, -1);
+      ctx.quadraticCurveTo(0, -6, 23, -1);
+      ctx.lineTo(25, -15);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
   function drawAce(time) {
     if (!fallback?.naturalWidth) return;
     const cycle = time % 6.1;
@@ -156,6 +244,7 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
     ctx.drawImage(fallback, x, 0, 941, 1672, 0, 0, 540, 960);
     if (reduceMotion.matches) return;
     const scaleX = 540 / 941, scaleY = 960 / 1672;
+    drawAceMouth(time + portraitAt - speech.start, scaleX, scaleY);
     // Reproject two strips inside the chest, with the outer edges held in place.
     const left = defeated ? 450 : 495, width = 156, top = 640, middle = 745, bottom = 858;
     const shift = Math.round(2.2 * Math.sin(time * Math.PI * 2 / 1.8));

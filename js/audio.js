@@ -191,6 +191,9 @@ function createHoneyBeeAudio() {
     claris_voice_01: .95,
     claris_voice_02: .95,
     claris_cry: .95,
+    ace_voice_01: .95,
+    ace_voice_02: .95,
+    ace_voice_03: .95,
     'hp-recovery': .46,
     'special-bonus': .53,
     'gem-pickup': .42,
@@ -204,7 +207,8 @@ function createHoneyBeeAudio() {
     'rank-first': .32,
   };
   const effects = new Map(Object.entries(volumes).map(([name, volume]) => {
-    const src = name.startsWith('claris_') ? './assets/voice/vespa_claris/' + name + '.mp3'
+    const src = name.startsWith('ace_voice_') ? './assets/voice/dragonfly_ace/' + name + '.mp3'
+      : name.startsWith('claris_') ? './assets/voice/vespa_claris/' + name + '.mp3'
       : name === 'hive-wing' ? './assets/stage05/wing.wav' : './assets/se/' + name + '.wav';
     const sound = new Audio(src);
     sound.preload = 'auto';
