@@ -1,5 +1,5 @@
 // Share the battle scenes, but keep the preview clock and completion state separate.
-function createBossViewer({ scenes, prepare, clear, exit, snap, playSound, syncDialogue, stopVoice }) {
+function createBossViewer({ scenes, prepare, clear, exit, playSound, syncDialogue, stopVoice }) {
   const root = document.getElementById('boss-viewer');
   const library = root.querySelector('#boss-library');
   const player = root.querySelector('#event-player');
@@ -113,7 +113,6 @@ function createBossViewer({ scenes, prepare, clear, exit, snap, playSound, syncD
         for (const [at, name] of scene.cues || []) {
           if (time < at && time + dt >= at) playSound([name]);
         }
-        if (scene.snapAt != null && time < scene.snapAt && time + dt >= scene.snapAt) snap();
         draw(time + dt);
       }
     },

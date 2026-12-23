@@ -51,6 +51,24 @@ test('Vespa portrait follows the typed laugh, blinks independently and rewinds',
   }
 });
 
+test('Weaver silk cues share the viewer clock and match both dialogue pages', () => {
+  const code = readFileSync(new URL('../js/queen-event.js', import.meta.url), 'utf8');
+  const create = vm.runInNewContext(code + '\ncreateQueenEvent', {
+    location: { protocol: 'file:' }, matchMedia: () => ({ matches: false }),
+  });
+  for (const defeated of [false, true]) {
+    const s = create({ getContext: () => ({}) }, {}, {}, {}, {}, defeated, false, true);
+    const [[offset, effect]] = s.cues;
+    assert.equal(effect, defeated ? 'silk-break' : 'silk-pluck');
+    assert.ok(Math.abs(offset + s.warningEnd - (defeated ? 1.98 : 12.4)) < 1e-6);
+    assert.equal(s.speech.name, defeated ? 'weaver_voice_02' : 'weaver_voice_01');
+    assert.equal(s.speech.cues.map(row => row[0]).join(''), defeated
+      ? 'なっ……！わ、わたくしの大事な糸が……！ゆ、許せませんわ……！次は覚悟しておきなさいなっ！'
+      : 'あら……可愛らしい子。でも、ごめんなさいね。ここは通せませんの。この糸で、ぐるぐる巻きにして差し上げますわ……！うふふっ……!');
+    assert.ok(s.speech.mouth.includes('4') && s.speech.mouth.includes('0'));
+  }
+});
+
 test('voiced Claris sobs, launches once and finishes crying before stage clear', () => {
   const g = new Game();
   const boss = g.spawn(HORNET_QUEEN, 270, 205);

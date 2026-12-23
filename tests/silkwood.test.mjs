@@ -5,6 +5,31 @@ import test from 'node:test';
 const { Game, FLOWER_GUARD, HORNET_QUEEN } = createRequire(import.meta.url)('../js/game.js');
 const dt = 1 / 60;
 
+test('Weaver cries, turns, releases gems once and clears after her voice ends', () => {
+  const g = new Game({ stage: 3 });
+  const boss = g.spawn(HORNET_QUEEN, 180, 200);
+  g.enemies = [];
+  g.defeatBoss(boss);
+  g.beginQueenEscape({ voiced: true });
+  let launches = 0;
+  for (let i = 1; i <= 370; i++) {
+    g.sounds.clear();
+    g.update(dt);
+    if (g.sounds.has('queen-escape')) {
+      launches++;
+      assert.equal(i, 184);
+    }
+    if (i === 170) assert.ok(Math.abs(boss.x - 270) < 7);
+    if (i === 215) assert.ok(!g.queenGemsReleased && boss.y < 200);
+    if (i === 216) assert.equal(g.gems.length, 100);
+    if (i === 285) assert.equal(g.defeatedQueen, null);
+    assert.equal(g.outcome, i < 370 ? null : 'clear');
+  }
+  assert.equal(launches, 1);
+  g.reset(0);
+  assert.equal(g.weaverExit, null);
+});
+
 test('Silkwood has both enemy types, two power drops and a single guardian', () => {
   const g = new Game({ stage: 3, powerEnabled: true });
   const seen = new Set();

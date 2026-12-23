@@ -470,7 +470,7 @@ async function mountHoneyBeeGirl() {
       if (game.stage === 2) game.beginAceEscape({ voiced: !skipped });
       else game.beginQueenEscape({
         shatter: skipped && queenEvent === blumeDefeat,
-        voiced: !skipped && queenEvent === queenDefeat,
+        voiced: !skipped && (queenEvent === queenDefeat || queenEvent === weaverDefeat),
       });
     }
     else {
@@ -945,7 +945,7 @@ async function mountHoneyBeeGirl() {
 
   const bossEventButton = byId('boss-event');
   const viewer = createBossViewer({
-    snap: audio.silkSnap, playSound: audio.play, syncDialogue, stopVoice: audio.stopVoice,
+    playSound: audio.play, syncDialogue, stopVoice: audio.stopVoice,
     scenes: [queenEntrance, queenDefeat, aceEntrance, aceDefeat, weaverEntrance, weaverDefeat,
       blumeEntrance, blumeDefeat, createThronePreview()],
     async prepare(stage, active) {
@@ -1503,8 +1503,9 @@ async function mountHoneyBeeGirl() {
       else if (game.stage !== 5 && game.sounds.has('boss-defeat') && !game.victory) audio.playRoadTrack(game.stage);
       audio.play(game.sounds, 0, game.web?.soundX);
       game.sounds.clear();
-      if ((game.clarisTime != null || game.aceExit) && !document.hidden) {
+      if ((game.clarisTime != null || game.aceExit || game.weaverExit) && !document.hidden) {
         if (game.outcome) audio.stopVoice();
+        else if (game.weaverExit) audio.syncVoice('weaver_voice_03', game.escapeTime);
         else if (game.aceExit) audio.syncVoice('ace_voice_03', game.aceRetreatTime);
         else audio.syncVoice('claris_cry', game.clarisTime);
       }
@@ -1516,7 +1517,6 @@ async function mountHoneyBeeGirl() {
     } else if (screen === 'queen-event' && !document.hidden) {
       const previousTime = queenEventTime;
       queenEventTime += Math.min(delta, .1);
-      if (queenEvent === weaverDefeat && previousTime < queenEvent.snapAt && queenEventTime >= queenEvent.snapAt) audio.silkSnap();
       if (queenEventReplay) syncDialogue(queenEvent, queenEventTime);
       if (queenEventReplay && queenEvent.cues) {
         for (const [offset, sound] of queenEvent.cues) {

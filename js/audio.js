@@ -194,6 +194,11 @@ function createHoneyBeeAudio() {
     ace_voice_01: .95,
     ace_voice_02: .95,
     ace_voice_03: .95,
+    weaver_voice_01: 1,
+    weaver_voice_02: .82,
+    weaver_voice_03: .88,
+    'silk-pluck': .9,
+    'silk-break': .9,
     'hp-recovery': .46,
     'special-bonus': .53,
     'gem-pickup': .42,
@@ -207,7 +212,8 @@ function createHoneyBeeAudio() {
     'rank-first': .32,
   };
   const effects = new Map(Object.entries(volumes).map(([name, volume]) => {
-    const src = name.startsWith('ace_voice_') ? './assets/voice/dragonfly_ace/' + name + '.mp3'
+    const src = name.startsWith('weaver_voice_') ? './assets/voice/silk_weaver/' + name + '.mp3'
+      : name.startsWith('ace_voice_') ? './assets/voice/dragonfly_ace/' + name + '.mp3'
       : name.startsWith('claris_') ? './assets/voice/vespa_claris/' + name + '.mp3'
       : name === 'hive-wing' ? './assets/stage05/wing.wav' : './assets/se/' + name + '.wav';
     const sound = new Audio(src);
@@ -356,26 +362,6 @@ function createHoneyBeeAudio() {
       }
     },
     // Short noise transient for the silk breaking. Respect the SE setting on file: too.
-    silkSnap() {
-      if (!settings.se.enabled || !settings.se.level || !window.AudioContext) return;
-      try {
-        const output = context || (fileHiveContext ??= new AudioContext());
-        if (output.state !== 'running') output.resume().catch(() => {});
-        const length = Math.round(output.sampleRate * .105);
-        const buffer = output.createBuffer(1, length, output.sampleRate);
-        const data = buffer.getChannelData(0);
-        let last = 0;
-        for (let i = 0; i < length; i++) {
-          const sample = Math.random() - .5;
-          data[i] = (sample - last) * Math.exp(-i * 8 / length) * settings.se.level / 12;
-          last = sample;
-        }
-        const source = output.createBufferSource();
-        source.buffer = buffer;
-        source.connect(output.destination);
-        source.start();
-      } catch { /* Silent when audio is unavailable. */ }
-    },
     settings, syncVoice, stopVoice,
     startSelection() {
       dialogueSilent = false;

@@ -211,6 +211,7 @@ const HoneyBeeGame = (() => {
       this.defeatedQueen = null;
       this.escapeTime = null;
       this.clarisTime = null;
+      this.weaverExit = null;
       this.queenGemsReleased = false;
       this.gemHold = 0;
       this.wave = 0;
@@ -1065,10 +1066,32 @@ const HoneyBeeGame = (() => {
       this.escapeTime = 0;
       if (this.stage === 4 && shatter) this.defeatedQueen.shatterAt = .22;
       this.escapeStartY = this.defeatedQueen.y;
+      if (voiced && this.stage === 3) {
+        this.weaverExit = { x: this.defeatedQueen.x, launch: 92 / 30, clear: 185 / 30 };
+      }
       if (voiced && this.stage === 1) {
         this.escapeStartX = this.defeatedQueen.x;
         this.clarisTime = 0;
       }
+    }
+
+    advanceWeaverExit(dt) {
+      const exit = this.weaverExit;
+      const previous = this.escapeTime + 1e-8;
+      this.escapeTime += dt;
+      const t = this.escapeTime + 1e-8;
+      const queen = this.defeatedQueen;
+      if (!queen) return;
+      // Tremble on the first sob, then turn towards center and climb.
+      const shake = Math.sin(t * 38) * Math.exp(-((t - .63) ** 2) / .12);
+      const turn = .5 - .5 * Math.cos(Math.min(1, t / 2.54) * Math.PI);
+      const u = clamp((t - 3.06) / 1.68, 0, 1);
+      queen.x = exit.x + (WIDTH / 2 - exit.x) * turn + shake * 4 + 6 * Math.sin(t * 5);
+      queen.y = this.escapeStartY + Math.sin(t * 6) * 5 + Math.cos(t * 40) * shake * 3
+        + Math.exp(-((t - 2.93) ** 2) / .04) * 10 - (this.escapeStartY + 135) * (.22 * u + .78 * u * u);
+      if (previous < exit.launch && t >= exit.launch) this.sounds.add('queen-escape');
+      if (!this.queenGemsReleased && t >= 3.6) this.releaseQueenGems();
+      if (t >= 4.74) this.defeatedQueen = null;
     }
 
     advanceClarisTurn(dt) {
@@ -1175,7 +1198,8 @@ const HoneyBeeGame = (() => {
           if (time >= .42) this.defeatedAce.y -= (130 + 1100 * (time - .42)) * dt;
           if (this.defeatedAce.y < -this.defeatedAce.size) this.defeatedAce = null;
         }
-        if (this.stage === 4 && this.escapeTime !== null) {
+        if (this.weaverExit) this.advanceWeaverExit(dt);
+        else if (this.stage === 4 && this.escapeTime !== null) {
           const at = this.defeatedQueen?.shatterAt;
           if (this.escapeTime < at && this.escapeTime + dt >= at) this.sounds.add('Mantis_Blume_Shatter');
           this.escapeTime += dt;
@@ -1199,6 +1223,7 @@ const HoneyBeeGame = (() => {
         this.advanceGems(dt);
         this.gemHold = Math.max(0, this.gemHold - dt);
         if ((!this.aceExit || this.aceRetreatTime + 1e-8 >= this.aceExit.clear)
+          && (!this.weaverExit || this.escapeTime + 1e-8 >= this.weaverExit.clear)
           && (this.clarisTime === null || this.clarisTime >= CLARIS_EXIT_END)
           && !this.defeatedQueen && !this.defeatedAce && (this.escapeTime === null || this.escapeTime >= 1.95) && !this.gemHold && !this.gems.length && !this.bossBlasts.length) {
           this.clearBonus = { life: this.hp * 2000, bomb: this.bombs * 10000 };

@@ -68,12 +68,50 @@ const aceSpeech = [{
   mouth: '0000002222111334444444344444433320000000000000000000002231122222343233200022221144301144341114444444111444433220000000000000002344111434432024441034234302442001433211144433200000000000',
 }];
 
+const weaverSpeech = [{
+  name: 'weaver_voice_01', start: 4.2, end: 490 / 30,
+  cues: [
+    ['あら……', 0.19, 0.84],
+    ['可愛らしい', 1.19, 2.08],
+    ['子。', 2.08, 2.4],
+    ['でも、', 3.21, 3.74],
+    ['ごめん', 3.91, 4.39],
+    ['なさいね。', 4.39, 4.85],
+    ['ここは', 5.32, 5.83],
+    ['通せ', 5.83, 6.23],
+    ['ませんの。', 6.23, 6.77],
+    ['この', 7.34, 7.77],
+    ['糸で、', 7.77, 8.16],
+    ['ぐるぐる', 8.38, 9.12],
+    ['巻きにして', 9.12, 9.78],
+    ['差し上げ', 10.16, 10.67],
+    ['ますわ……！', 10.67, 11.21],
+    ['うふふっ……!', 11.47, 12.04],
+  ],
+  mouth: '0000003333311233322222000000000000002344113333311233211332332000102322220000000000000000000000002444441144444300000002444111444441103344433113300000000000000002444101444444103444431014443300343344113333000000000000000000244444114442011332233323200000023344411144211433311432001444112220003333300000000000044442114441114441100113333333200000000034300003440012200000',
+}, {
+  name: 'weaver_voice_02', start: 2, end: 10.3,
+  cues: [
+    ['なっ……！', 0.13, 0.54],
+    ['わ、', 1.04, 1.26],
+    ['わたくしの', 1.66, 2.56],
+    ['大事な', 2.56, 3.03],
+    ['糸が……！', 3.03, 3.63],
+    ['ゆ、', 4.17, 4.49],
+    ['許せ', 4.55, 4.94],
+    ['ませんわ……！', 4.94, 5.6],
+    ['次は', 6.15, 6.54],
+    ['覚悟して', 6.54, 7.14],
+    ['おきなさいなっ！', 7.14, 7.78],
+  ],
+  mouth: '000034443411023432000000000000033300000000000002223200000332231110343211223111432443311123344441134431133203000000000000000000020000002022333344420144411034444113443320000000000000000003311144441003444114344410044411444430144444111320000',
+}];
+
 function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = false, ace = false, weaver = false) {
   const ctx = canvas.getContext('2d');
   const warningEnd = defeated ? 0 : 2.19;
   const portraitAt = warningEnd + .42;
   const bandAt = portraitAt + 1.03;
-  const nameAt = bandAt + .38;
   const silkPages = defeated ? [
     ['なっ……！', 'わ、わたくしの大事な糸が……！'],
     ['ゆ、許せませんわ……！', '次は覚悟しておきなさいなっ！'],
@@ -85,21 +123,15 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
     : ['やあ！女王サマに言われてね。', '悪いケド、ここから先は行かせないよ！'])
     : defeated ? ['うぅ～っ！ 覚えてらっしゃい！', 'この借りは必ず返しますわッ！']
       : ['おーっほっほっほ！', '偉大なるお母様の名にかけて、', '叩き潰して差し上げますわ！'];
-  const text = lines.join('');
-  const speech = weaver ? null : (ace ? aceSpeech : clarisSpeech)[Number(defeated)];
-  let next = nameAt + .2;
+  const speech = (weaver ? weaverSpeech : ace ? aceSpeech : clarisSpeech)[Number(defeated)];
   const pageBreak = silkPages[0].join('').length;
-  const letters = speech ? speech.cues.flatMap(([phrase, start, stop]) =>
+  const letters = speech.cues.flatMap(([phrase, start, stop]) =>
     Array.from(phrase, (_, i) => speech.start + start + (stop - start) * i / phrase.length)
-  ) : Array.from(text, (char, i) => {
-    if (weaver && i === pageBreak) next += 1.75;
-    const time = next;
-    next += (char === '！' ? .24 : char === '、' ? .16 : .072);
-    return time;
-  });
-  const finalLetter = letters[letters.length - 1];
-  const end = speech?.end ?? finalLetter + 3;
-  const snapAt = portraitAt + 1.12;
+  );
+  const end = speech.end;
+  const snapAt = 1.98;
+  const pluckAt = speech.start + 8.2;
+  const cues = weaver ? (defeated ? [[snapAt, 'silk-break']] : [[pluckAt - warningEnd, 'silk-pluck']]) : null;
   let fallback, loading, brush, motion;
   function load() {
     if (loading) return loading;
@@ -251,22 +283,69 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
     ctx.drawImage(fallback, x + left, top, width, middle - top, left * scaleX, top * scaleY, width * scaleX, (middle - top) * scaleY + shift);
     ctx.drawImage(fallback, x + left, middle, width, bottom - middle, left * scaleX, middle * scaleY + shift, width * scaleX, (bottom - middle) * scaleY - shift);
   }
+  function drawWeaverMouth(elapsed) {
+    const cell = speech.mouth[Math.round(elapsed * 30)] ?? '0';
+    const h = [0, .21, .42, .69, 1][cell];
+    if (!h && (!defeated || elapsed <= .55)) return;
+    ctx.save();
+    ctx.translate(defeated ? 313.7 : 302, defeated ? 216 : 235.5);
+    ctx.rotate(defeated ? -.43 : -.19);
+    if (defeated) {
+      const grad = ctx.createRadialGradient(0, 0, 9, 0, 0, 14);
+      grad.addColorStop(0, '#ffd9cd');
+      grad.addColorStop(1, '#ffd9cd00');
+      ctx.fillStyle = grad;
+      ctx.fillRect(-15, -15, 30, 30);
+      ctx.scale(.58 + .13 * h, 1);
+    }
+    ctx.beginPath();
+    if (h) {
+      ctx.moveTo(-19, -1);
+      ctx.quadraticCurveTo(2, defeated ? -12 : -3, 18, -2);
+      ctx.bezierCurveTo(11, 3 + h * 21, -8, 5 + h * 19, -19, -1);
+      ctx.fillStyle = '#57202f';
+      ctx.fill();
+      ctx.strokeStyle = '#a23c48';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.clip();
+      ctx.fillStyle = '#f38d8b';
+      ctx.beginPath();
+      ctx.ellipse(1, 5 + 14 * h, 14, 3 + 6 * h, 0, 0, 7);
+      ctx.fill();
+      ctx.fillStyle = '#fff7f2';
+      ctx.beginPath();
+      ctx.moveTo(-14, -10);
+      ctx.lineTo(-13, .2);
+      ctx.quadraticCurveTo(0, defeated ? -4 : 2, 13, .4);
+      ctx.lineTo(14, -10);
+      ctx.fill();
+    } else {
+      ctx.moveTo(-14, 0);
+      ctx.quadraticCurveTo(1, -6, 14, 1);
+      ctx.strokeStyle = '#743039';
+      ctx.lineWidth = 2.1;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   function drawWeaver(time) {
     if (!fallback) return;
     const t = time - portraitAt;
-    const pull = time - finalLetter - .35;
+    const pull = time - pluckAt + .36;
     const pose = defeated || pull < 0 ? 0 : pull < .16 ? 1 : 2;
     // The three eye poses also move the hand. Mask the eyes so blinking never pulls the thread.
     let eye = 0;
     // Finish the previous blink well before the tug, then hold the gaze.
     if (!reduceMotion.matches && (defeated || pull < -.65 || pull > .95)) {
-      for (const start of [1.35, 3.85, 4.13, 6.6, finalLetter - portraitAt + 1.55]) {
+      for (const start of [1.35, 3.85, 4.13, 6.6, 8.18, 11.6, 13.22, 13.48]) {
         const d = t - start;
         if (d >= 0 && d < .21) eye = d < .055 || d >= .155 ? 1 : 2;
       }
     }
     if (defeated) motion(ctx, eye, t, time - snapAt, reduceMotion.matches);
     else motion(ctx, pose, eye, t, reduceMotion.matches);
+    if (!reduceMotion.matches) drawWeaverMouth(time - speech.start);
     if (!defeated && pull > .16 && pull < .68) {
       const f = (pull - .16) / .52;
       ctx.save();
@@ -338,7 +417,7 @@ function createQueenEvent(canvas, backdrop, hud, controls, field, defeated = fal
     drawBossDialogue(ctx, time-bandAt, speaker, page, count);
   }
   return {
-    end, warningEnd, draw, load, speech, snapAt: weaver && defeated ? snapAt : null,
+    end, warningEnd, draw, load, speech, cues,
     close() {
       canvas.hidden = true;
       if (ace || weaver) backdrop.hidden = true;

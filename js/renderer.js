@@ -803,6 +803,11 @@ const HoneyBeeRenderer = (() => {
     function retreatImage(game) {
       if (game.stage !== 3) return queenImage(game.defeatedQueen, game.escapeTime);
       const t = game.escapeTime || 0;
+      if (game.weaverExit) {
+        if (t < 2.14) return silkwood.escape[0];
+        if (t < 2.52) return silkwood.escape[1];
+        return silkwood.escape[2 + Math.floor((t - 2.52) * 10) % 4];
+      }
       if (t < .08) return silkwood.escape[0];
       if (t < .21) return silkwood.escape[1];
       return silkwood.escape[2 + Math.floor((t - .21) * 10) % 4];
@@ -835,7 +840,8 @@ const HoneyBeeRenderer = (() => {
       }
       if (game.defeatedQueen) {
         const time = game.escapeTime;
-        const opacity = Math.max(0, 1 - Math.max(0, time - QUEEN_RETREAT_START) / .55);
+        const opacity = game.weaverExit ? Math.max(0, 1 - Math.max(0, time - 2.98) / 1.3)
+          : Math.max(0, 1 - Math.max(0, time - QUEEN_RETREAT_START) / .55);
         drawEnemyShadow(game.defeatedQueen, retreatImage(game), opacity);
       }
       if (stream && game.defeatedAce) {
