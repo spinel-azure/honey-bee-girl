@@ -907,7 +907,7 @@ async function mountHoneyBeeGirl() {
       if (track.paused) track.play().catch(() => {});
     }
     return {
-      warningEnd: 0, end: HiveGame.audienceEnd + HoneyBeeGame.BOSS_EVENT_PROTECTION_SECONDS,
+      speech: HiveGame.queenSpeech, warningEnd: 0, end: HiveGame.audienceEnd + HoneyBeeGame.BOSS_EVENT_PROTECTION_SECONDS,
       async load() {
         preview = new HiveGame();
         preview.up = true;
@@ -1504,6 +1504,10 @@ async function mountHoneyBeeGirl() {
       else if (game.stage !== 5 && game.sounds.has('boss-defeat') && !game.victory) audio.playRoadTrack(game.stage);
       audio.play(game.sounds, 0, game.web?.soundX);
       game.sounds.clear();
+      if (game.audienceTime != null && !document.hidden) {
+        const {name, delay} = HiveGame.queenSpeech;
+        audio.syncVoice(name, game.audienceTime - delay);
+      }
       if ((game.clarisTime != null || game.aceExit || game.weaverExit || game.blumeExit) && !document.hidden) {
         if (game.outcome) audio.stopVoice();
         else if (game.blumeExit) audio.syncVoice('blume_voice_03', game.escapeTime);

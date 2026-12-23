@@ -197,6 +197,7 @@ function createHoneyBeeAudio() {
     weaver_voice_01: 1,
     weaver_voice_02: .82,
     weaver_voice_03: .88,
+    hornet_queen_voice_01: 1,
     blume_voice_01: .98,
     blume_voice_02: .93,
     blume_voice_03: .95,
@@ -216,7 +217,8 @@ function createHoneyBeeAudio() {
     'rank-first': .32,
   };
   const effects = new Map(Object.entries(volumes).map(([name, volume]) => {
-    const src = name.startsWith('blume_voice_') ? './assets/voice/mantis_blume/' + name + '.mp3'
+    const src = name === 'hornet_queen_voice_01' ? './assets/voice/hornet_queen/' + name + '.mp3'
+      : name.startsWith('blume_voice_') ? './assets/voice/mantis_blume/' + name + '.mp3'
       : name.startsWith('weaver_voice_') ? './assets/voice/silk_weaver/' + name + '.mp3'
       : name.startsWith('ace_voice_') ? './assets/voice/dragonfly_ace/' + name + '.mp3'
       : name.startsWith('claris_') ? './assets/voice/vespa_claris/' + name + '.mp3'

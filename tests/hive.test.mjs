@@ -184,7 +184,7 @@ test('Queen waits on the throne through dialogue, then launches once with music 
     g.enter('throne');
     g.showAudience = enabled;
     let wings=0, speechFrames=0, quietest=1;
-    for(let i=0;i<1000 && !g.boss;i++){
+    for(let i=0;i<1300 && !g.boss;i++){
       g.update(dt);
       quietest=Math.min(quietest,g.throneVolume);
       if(g.audienceTime!==null){
@@ -200,11 +200,14 @@ test('Queen waits on the throne through dialogue, then launches once with music 
       g.sounds.clear();
     }
     assert.equal(wings,1);
+    assert.equal(HiveGame.queenSpeech.name,'hornet_queen_voice_01');
+    assert.ok(HiveGame.queenSpeech.start+9.875 < HiveGame.wingAt);
+    if(enabled) assert.ok(Math.abs(g.elapsed-HiveGame.audienceEnd)<dt+.00001);
     assert.equal(g.bossName,'HORNET QUEEN');
     assert.equal(g.audienceComplete,enabled);
-    assert.ok(Math.abs(speechFrames-(enabled?456:0))<=1);
+    assert.ok(Math.abs(speechFrames-(enabled?702:0))<=1);
     assert.ok(Math.abs(quietest-(enabled ? .42 : 1))<1e-6);
-    assert.ok(Math.abs(g.elapsed-(enabled?15.7:8.1))<dt+.00001);
+    assert.ok(Math.abs(g.elapsed-(enabled?19.8:8.1))<dt+.00001);
     assert.equal(g.bossChanceTicks,0);
     assert.ok(g.bossProtection>0);
   }

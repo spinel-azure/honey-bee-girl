@@ -6,7 +6,9 @@ const HiveGame = (() => {
   // Slots 3 and 4 belong to the throne and awakening sequences.
   const rematches={claris:0,ace:1,weaver:2,blume:5};
   const PI=Math.PI, TRUE_HP=1100;
-  const seatedAt=5.5, speechDuration=7.6;
+  // Wait for the entire 9.87 s recording and the final antenna flick.
+  const seatedAt=5.5, voiceDelay=1.14, speechDuration=voiceDelay+10.56;
+  const queenSpeech={name:'hornet_queen_voice_01',start:seatedAt+voiceDelay,delay:voiceDelay};
   function queenVolley(duel,b,hard) {
  const n=b.turn++%15, x=b.x,y=b.y+18
  const shot=(a,v,color,r=6)=>duel.enemyBullet(x,y,a,v,r,color)
@@ -65,6 +67,7 @@ function royalVolley(duel,b){
 
   // Stage select and seamless debug runs share the same hive route.
   return class HiveGame extends Game {
+    static get queenSpeech(){return queenSpeech;}
     static get audienceEnd(){return 8.1+speechDuration;}
     static get wingAt(){return 6.14+speechDuration;}
     reset(id) {

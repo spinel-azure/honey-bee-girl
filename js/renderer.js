@@ -888,26 +888,67 @@ const HoneyBeeRenderer = (() => {
       }
     }
 
-    const royalLines = ['ついにここまで来たか…。','妾自ら手をくださねばならぬとは…。','小娘よ、覚悟せよ…！'];
-    const royalLetters = [], royalLineEnds = [];
-    let nextLetter = 1.14;
-    royalLines.forEach((line, row) => {
-      if (row === 2) nextLetter = 4.32;
-      for (const ch of line) {
-        royalLetters.push(nextLetter);
-        nextLetter += ch === '、' ? .16 : ch === '。' ? .27 : .072;
+    // Phrase and mouth positions are relative to the start of the Queen's recording.
+    const royalPhrases = [
+      [['ついに', .15, .78], ['ここまで', .78, 1.32], ['来たか…。', 1.32, 1.98]],
+      [['妾', 2.98, 3.46], ['自ら', 3.46, 4.06], ['手を', 4.57, 4.93],
+        ['くださねば', 4.93, 5.43], ['ならぬとは…。', 5.43, 6.1]],
+      [['小娘よ、', 7.12, 7.99], ['覚悟', 8.77, 9.14], ['せよ…！', 9.14, 9.68]],
+    ];
+    const royalLines = royalPhrases.map(row => row.map(([text]) => text).join(''));
+    const royalLetters = royalPhrases.flat().flatMap(([text, start, end]) =>
+      Array.from(text, (_, i) => start + (end - start) * i / text.length));
+    const royalMouth = '000002333311444444332331003333113444444113322111233203322220000000000000000000000000000003444411144331113334411233001322222220000000000000244444112224411132311444431144444411444300222222200000000000000000000000000023443411134431123333112222222000000000000000000002444441144444111344411432000000000';
+
+    function drawRoyalMouth(time, challenge, lift) {
+      const cell = royalMouth[Math.round(time * 30)];
+      if (!cell || cell === '0') return;
+      const h = [0, .16, .39, .65, 1][cell];
+      ctx.save();
+      ctx.translate(challenge ? 299 : 306, (challenge ? 227 : 230) + lift);
+      ctx.rotate(.28);
+      if (challenge) {
+        // Keep the original clenched teeth between words.
+        ctx.beginPath();
+        ctx.moveTo(-21, 3);
+        ctx.quadraticCurveTo(-15, -14, -3, -11);
+        ctx.quadraticCurveTo(15, -14, 20, 5);
+        ctx.quadraticCurveTo(2, 12 + h * 17, -21, 3);
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(-22, -1);
+        ctx.quadraticCurveTo(0, -4, 21, 0);
+        ctx.quadraticCurveTo(3, 5 + h * 19, -22, -1);
       }
-      royalLineEnds.push(royalLetters[royalLetters.length - 1]);
-    });
+      ctx.fillStyle = '#55162c';
+      ctx.fill();
+      ctx.strokeStyle = '#531225';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.clip();
+      ctx.fillStyle = '#ef7885';
+      ctx.beginPath();
+      ctx.ellipse(1, (challenge ? 9 : 6) + h * 9, 16, 4 + h * 3, 0, 0, 7);
+      ctx.fill();
+      ctx.fillStyle = '#fff6ed';
+      ctx.beginPath();
+      ctx.moveTo(-18, -15);
+      ctx.lineTo(-16, challenge ? 0 : .5);
+      ctx.quadraticCurveTo(0, challenge ? -5 : 3, 16, challenge ? 0 : .5);
+      ctx.lineTo(18, -15);
+      ctx.fill();
+      ctx.restore();
+    }
     function drawQueenAudience(t, remaining) {
       const smooth = v => { const u = Math.max(0,Math.min(1,v)); return u*u*(3-2*u); };
       const alpha = smooth(t/.38)*smooth(remaining/.4);
-      const challenge = t >= 4.12;
+      const voiceTime = t - HiveGame.queenSpeech.delay;
+      const challenge = voiceTime >= 6.92;
       const sheet = hive.portraits[Number(challenge)];
       const width = sheet.naturalWidth/3;
       let frame = 0;
       if (!reducedMotion.matches) {
-        for (const at of [1.42,3.88,6.68]) {
+        for (const at of [1.42,3.88,5.4,7.85,9.64,9.89]) {
           const dt = t-at;
           if (dt>=0 && dt<.19) frame = dt<.05 || dt>=.14 ? 1 : 2;
         }
@@ -918,13 +959,14 @@ const HoneyBeeRenderer = (() => {
       ctx.fillRect(0,0,540,960);
       const lift = reducedMotion.matches ? 0 : 16*(1-smooth(t/.48)) + 2*Math.sin(t*2.6);
       const motion = !reducedMotion.matches && hive.audienceMotion?.[Number(challenge)];
-      const sinceLineEnd = t - royalLineEnds[challenge ? 2 : 0];
+      const sinceLineEnd = voiceTime - (challenge ? 9.55 : 1.86);
       // Crop the same 540 × 960 area from each 543 × 965 pose without resampling.
       const portrait = motion ? motion(t, frame, sinceLineEnd) : sheet;
       const sourceX = (motion ? 0 : frame * width) + 1;
       ctx.drawImage(portrait, sourceX, 2, 540, 960, 0, Math.round(lift), 540, 960);
+      if (!reducedMotion.matches) drawRoyalMouth(voiceTime, challenge, Math.round(lift));
       drawBossDialogue(ctx, t - .56, 'ホーネット・クイーン', royalLines,
-        royalLetters.filter(at => at <= t).length);
+        royalLetters.filter(at => at <= voiceTime).length);
       ctx.restore();
     }
 
