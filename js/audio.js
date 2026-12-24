@@ -4,7 +4,26 @@ function createHoneyBeeAudio() {
   const bonusTrack = './assets/bgm/bonus_stage.mp3';
   const hiveTrack = './assets/bgm/into_the_hive.wav';
   const bossTrack = './assets/bgm/hornet_queen.mp3';
+  const finalTrack = './assets/bgm/final_battle_v1.mp3';
+  let finalURL, loadingFinal = false;
+  // Warm just the compressed MP3 during Stage 5. Keep using the unlocked music element.
+  function preloadFinalTrack() {
+    if (finalURL || loadingFinal || location.protocol === 'file:') return;
+    loadingFinal = true;
+    fetch(finalTrack).then(response => {
+      if (!response.ok) throw new Error('Final battle music unavailable');
+      return response.blob();
+    }).then(blob => {
+      finalURL = URL.createObjectURL(blob);
+    }).catch(() => {
+      // The normal media URL can still be streamed at the transition.
+    }).finally(() => { loadingFinal = false; });
+  }
   const music = new Audio(stageTrack);
+  music.addEventListener('error', () => {
+    const src = music.getAttribute('src');
+    if (src === finalTrack || (finalURL && src === finalURL)) switchBattleTrack(bossTrack);
+  });
   music.loop = true;
   const clearTrack = './assets/bgm/stage_clear_01.mp3';
   const overTrack = './assets/bgm/game_over.mp3';
@@ -501,6 +520,7 @@ function createHoneyBeeAudio() {
     },
     finishQueenIntro,
     playBossTrack() { switchBattleTrack(bossTrack); },
+    playFinalBattle() { switchBattleTrack(finalURL || finalTrack); },
     playRoadTrack(stage) { switchBattleTrack(roadTrack(stage)); },
     cancelQueenIntro() {
       pauseIntroAlarm();
@@ -536,6 +556,7 @@ function createHoneyBeeAudio() {
         alarm.pause();
         lastGem = -Infinity;
         setMusicLevel();
+        if (stage === 5) preloadFinalTrack();
         const track = roadTrack(stage);
         if (music.getAttribute('src') !== track) music.src = track;
         else music.currentTime = 0;

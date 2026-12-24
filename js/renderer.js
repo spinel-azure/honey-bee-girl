@@ -315,6 +315,14 @@ const HoneyBeeRenderer = (() => {
     function loadHive() {
       if (hiveLoad) return hiveLoad;
       const files = ['hall','room','seat','body','wings', ...Array.from({length:12}, (_, i) => 'queen-' + i)];
+      // Skip both new assets for immediate comparison or rollback.
+      const options = new URLSearchParams(location.search);
+      const originalRoom = options.get('throne') === 'original';
+      const hallReady = options.get('hall') === 'original' ? null : globalThis.RoyalHall?.load().catch(error => {
+        console.warn('Using original corridors', error);
+        return null;
+      });
+      const throneReady = originalRoom ? null : globalThis.HBGThroneV3?.prepare();
       hiveLoad = Promise.all([
         loadStageTwo(), loadSilkwood(), loadBlume(), loadImage(art + 'hornet_queen_02.avif'),
         loadBossFaces('queen', '_01'),
@@ -334,7 +342,7 @@ const HoneyBeeRenderer = (() => {
         const royal = Array.from({length:6}, (_, i) =>
           rasterize(queen, [i*362,45,362,650],180,180,[43,6,94,168]));
         hive = {
-          draw: createHiveLandscape(ctx, images, reducedMotion),
+          draw: createHiveLandscape(ctx, images, await throneReady, await hallReady, reducedMotion),
           guards: [0,1,2].map(pose => {
             const frame = document.createElement('canvas');
             const size = frame.width = frame.height = HIVE_ROUTE.guard.size;
@@ -348,8 +356,7 @@ const HoneyBeeRenderer = (() => {
             return frame;
           }),
           frames: [queenFrames,stageTwo.aceFrames,silkwood.weaver,royal],
-          portraits, audienceMotion, queen: queenFaces,
-          trueQueen: { blink:[rasterize(images[3],[434,45,386,386],512,512)] }
+          portraits, audienceMotion, queen: queenFaces
         };
         for (const frame of [...hive.guards,...hive.frames.flat()]) shadowMask(frame, enemyShadowMasks, '#190e2a');
         return true;
@@ -979,7 +986,7 @@ const HoneyBeeRenderer = (() => {
 
     function drawThronePreview(preview) {
       ctx.clearRect(0,0,WIDTH,HEIGHT);
-      hive.draw(preview);
+      hive.draw(preview, true);
       if (preview.audienceTime != null) drawQueenAudience(preview.audienceTime, preview.audienceRemaining);
       if (preview.boss) {
         drawEnemies(preview, null);
@@ -1211,7 +1218,7 @@ const HoneyBeeRenderer = (() => {
       if (stage === 5 && slot < 3) stage = slot + 1;
       const stream = stage === 2 && stageTwo;
       const image = kind === HORNET_QUEEN
-        ? bossPortraitFrame(stage === 4 ? blumeArt.faces : stage === 5 ? (slot === 4 ? hive.trueQueen : hive.queen) : stage === 3 ? silkwood.faces : stream ? stream.ace : vespa, age, hitAge)
+        ? bossPortraitFrame(stage === 4 ? blumeArt.faces : stage === 5 ? hive.queen : stage === 3 ? silkwood.faces : stream ? stream.ace : vespa, age, hitAge)
         : stage === 4 ? greenhouse.portrait : stage === 3 ? silkwood.frame(kind, age) : stream ? stream.streamEnemies.portrait : enemies.portrait;
       if (image === lastPortrait) return;
       lastPortrait = image;

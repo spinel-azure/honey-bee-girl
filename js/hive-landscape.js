@@ -1,5 +1,5 @@
 // Canvas projection from the supplied QUEEN'S HIVE 0.4, driven by the live encounter.
-function createHiveLandscape(g, images, reducedMotion) {
+function createHiveLandscape(g, images, throneV3=null, royalHall=null, reducedMotion) {
 const [art,room,seat,body,wings,...frames]=images
 const PI=Math.PI,s=Math.sin,c=Math.cos
 let phase,age,up,travel,offset,duration,T,speed,engaged,transition
@@ -17,6 +17,12 @@ function jewel(x,y,r,k){let a=[x,y-r*1.35],b=[x+r,y],d=[x,y+r*1.35],e=[x-r,y];po
 // Match the floor visible below the shaft to the first frame of the corridor.
 function hallRun({seconds}){return seconds-Math.min(seconds*.5,1.4)}
 function hall(y,deep,t){
+ if(royalHall){
+  // Pass the unwrapped distance so the wall and foreground stay continuous.
+  const route=deep?HIVE_ROUTE.underground:HIVE_ROUTE.opening
+  royalHall.draw(g,deep,y,t,-110-hallRun(route)*route.scroll)
+  return
+ }
  let p=Math.round((y%960+960)%960)
  g.drawImage(art,-270,p-1440);g.drawImage(art,-270,p-480)
  if(deep)rect(-270,-480,540,960,'#051b54a1')
@@ -35,12 +41,45 @@ function halo(x,y,r,col){
 let h=g.createRadialGradient(x,y,0,x,y,r);h.addColorStop(0,col);h.addColorStop(1,'#ffad5100');g.fillStyle=h;g.fillRect(x-r,y-r,r*2,r*2)}
 // Ease out of the vertical stop, then meet the original scroll at 2 seconds.
 function panTime(t){return t>=2?t:t*t*(1-t/4)}
-function throne(age,ambient=age){g.save();g.translate(-270,-480);let i=age*60,bg=art;
+// Follow the live fight only. Keep the last angle behind the awakening wipe.
+let view=throneV3, cameraTime=0, yaw=0, near=0, trackedBoss=null
+function updateView(game,preview){
+ if(phase==='awakening' && age<2.6)return
+ if(preview||phase!=='fight'||game.slot!==3||!game.boss||!throneV3?.follow||reducedMotion?.matches){
+  view=throneV3;trackedBoss=null
+  return
+ }
+ if(trackedBoss!==game.boss){
+  trackedBoss=game.boss;cameraTime=0;yaw=near=0
+ }
+ const dt=Math.max(0,age-cameraTime)
+ cameraTime=age
+ const blend=1-Math.pow(1-.115,60*dt)
+ const targetYaw=.115*Math.max(-1,Math.min(1,(game.player.x-270)/193))
+ yaw=mix(yaw,targetYaw,blend)
+ near=mix(near,clamp((787-game.player.y)/467),blend)
+ // Quantize below one screen pixel so a resting camera reuses the last render.
+ view=throneV3.follow(Math.round(yaw*4000)/4000,Math.round(near*1000)/1000)
+}
+function lamp(x,y,depth,r,color){
+ const [lx,ly]=view.light?view.light(x,y,depth):[x,y]
+ halo(lx,ly,r,color)
+}
+function throne(age,ambient=age){g.save();g.translate(-270,-480);let i=age*60,bg=royalHall?.landing||art;
 let t=i/60-4.5,q=t-1.94,l=ease(q/.66),hover=ease((q-.26)/.6),x=270+hover*9*Math.sin(q*2.6),y=430-113*l-9*Math.exp(-(((q-.63)/.24)**2))+hover*5*Math.sin(5*q)
-g.save();let d=4.5-panTime(age);g.translate(0,-Math.round(d<=0?0:d<1.5?100*d*d:300*(d-.75)));g.drawImage(room,0,0);g.drawImage(room,0,820,540,140,0,960,540,140);g.drawImage(bg,0,1100);g.drawImage(bg,0,2060);for(let sign of [-1,1]){g.save();if(sign===1){g.translate(540,0);g.scale(-1,1)}for(let j=0;j<5;j++){let w=32+j*22;g.drawImage(bg,0,148,119,26,0,970+j*26,w,26);g.fillStyle="#fec654";g.fillRect(0,970+j*26,w,2);g.fillRect(w-2,970+j*26,2,26)}g.restore()}
+// The old feet anchor was 430. Blend out the seat offset during takeoff.
+if(throneV3)y+=114*(1-l)
+g.save();let d=4.5-panTime(age);g.translate(0,-Math.round(d<=0?0:d<1.5?100*d*d:300*(d-.75)));const plate=view?.image||room;g.drawImage(plate,0,0);g.drawImage(plate,0,820,540,140,0,960,540,140);g.drawImage(bg,0,1100);g.drawImage(bg,0,2060);for(let sign of [-1,1]){g.save();if(sign===1){g.translate(540,0);g.scale(-1,1)}for(let j=0;j<5;j++){let w=32+j*22;g.drawImage(bg,0,148,119,26,0,970+j*26,w,26);g.fillStyle="#fec654";g.fillRect(0,970+j*26,w,2);g.fillRect(w-2,970+j*26,2,26)}g.restore()}
+if(throneV3){
+ // Static flames and chair are already in the plate. Animate only the halos.
+ for(const X of [35,505])lamp(X,559,-3.2,48+4*Math.sin(ambient*13+X),'#ffae3755')
+ for(const X of [58,122,418,482])lamp(X,253,.5,31+3*Math.sin(ambient*11+X),'#ffab4038')
+ if(!engaged)halo(270,235,40,'rgba(210,94,255,'+(.09+.53*Math.exp(-(((q+.27)/.25)**2)))+')')
+}else{
 for(let a of [61,123,417,479])for(let b of [202])halo(a,b,40+6*Math.sin(18*t+a+b),'#ffad5080')
 for(let a of [36,504])halo(a,430,71+9*Math.sin(17*t+a),"#ffae378a");g.drawImage(seat,213,268,114,171)
 halo(270,289,22,'rgba(240,102,255,'+(.23+.45*Math.exp(-(((q+.27)/.25)**2)))+')')
+}
 for(let n=1;n<=65;n++){
  let j=(1+(ambient-4.5)*.13+n*.618)%1,X=270+190*Math.sin(n*344+2*j),Y=920-920*j
  g.fillStyle='rgba(255,218,108,'+(.6*Math.sin(j*Math.PI)**2)+')';g.fillRect(X,Y,2,3)
@@ -427,15 +466,16 @@ function homecoming(u,{x,y,angle}){
  }
  // Keep the empty seat at the center of the opening as the camera passes through.
  g.scale(zoom,zoom)
- g.translate(0,145)
+ g.translate(0,145-(throneV3?114*(1-ease(u/.32)):0))
  throne(10.6+age)
  g.restore()
 }
-return function draw(game){
+return function draw(game,preview=false){
  ;({phase,age,up,travel,offset,duration,speed}=game)
  T=game.environmentTime
  transition=game.impact
  engaged=phase!=='throne'
+ updateView(game,preview)
  g.save()
  if(phase==='awakening')awakening()
  else if(game.slot===4){

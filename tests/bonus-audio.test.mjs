@@ -80,3 +80,26 @@ test('auto advance waits through the bonus outro and active jingle but also work
   for (let i=0;i<27;i++) assert.equal(audio.clearJingleComplete(muted,.25),false);
   assert.equal(audio.clearJingleComplete(muted,.1),true);
 });
+
+test('Stage 5 switches at awakening, resumes in place and retries from the original song', () => {
+  const { audio, music } = fixture();
+  audio.startMusic(true, 5);
+  assert.match(music.src, /hornet_queen\.mp3$/);
+  audio.playFinalBattle();
+  assert.match(music.src, /final_battle_v1\.mp3$/);
+  assert.equal(music.loop, true);
+  music.currentTime = 8.25;
+  audio.pauseMusic();
+  assert.equal(music.paused, true);
+  audio.startMusic(false, 5);
+  assert.equal(music.paused, false);
+  assert.equal(music.currentTime, 8.25);
+  assert.match(music.src, /final_battle_v1\.mp3$/);
+  audio.startMusic(true, 5);
+  assert.match(music.src, /hornet_queen\.mp3$/);
+  audio.playFinalBattle();
+  music.dispatchEvent(new Event('error'));
+  assert.match(music.src, /hornet_queen\.mp3$/);
+  audio.playResult(true);
+  assert.match(music.src, /stage_clear_01\.mp3$/);
+});

@@ -1500,7 +1500,8 @@ async function mountHoneyBeeGirl() {
         accumulator -= STEP;
       }
 
-      if (game.sounds.has('boss-warning') && game.boss?.kind !== HORNET_QUEEN) audio.playBossTrack();
+      if (game.stage === 5 && game.phase === 'awakening' && game.sounds.has('boss-defeat')) audio.playFinalBattle();
+      else if (game.sounds.has('boss-warning') && game.boss?.kind !== HORNET_QUEEN) audio.playBossTrack();
       else if (game.stage !== 5 && game.sounds.has('boss-defeat') && !game.victory) audio.playRoadTrack(game.stage);
       audio.play(game.sounds, 0, game.web?.soundX);
       game.sounds.clear();
