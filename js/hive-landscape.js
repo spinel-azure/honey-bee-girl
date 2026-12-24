@@ -1,5 +1,5 @@
 // Canvas projection from the supplied QUEEN'S HIVE 0.4, driven by the live encounter.
-function createHiveLandscape(g, images) {
+function createHiveLandscape(g, images, reducedMotion) {
 const [art,room,seat,body,wings,...frames]=images
 const PI=Math.PI,s=Math.sin,c=Math.cos
 let phase,age,up,travel,offset,duration,T,speed,engaged,transition
@@ -94,7 +94,12 @@ function mine(t,a,up){
  g.scale(scale,scale)
  let shift=up?0:-110-hallRun(HIVE_ROUTE.underground)*HIVE_ROUTE.underground.scroll-190*clamp((gap-190)/460)
  hall(shift,true,t);if(up)cap(-319)
- rect(-330,-520,660,1040,'rgba(6,4,21,'+(.96*ease((gap-320)/1930))+')')
+ const darkness=up?.96*ease((gap-320)/1930):ease((gap-320)/4200)
+ rect(-330,-520,660,1040,'rgba(6,4,21,'+darkness+')')
+ if(!up){
+  g.globalAlpha*=(1-darkness)*ease((gap-190)/700)
+  glow(0,0,460,'#438dc1')
+ }
  g.restore()
  }
  for(let face=0;face<4;face++){
@@ -245,6 +250,38 @@ function corridor(t,{x,y,angle}=tunnelPose(t)){
  }
  g.restore()
 }
+// Composite at source resolution so the moving strips share pixel edges.
+let poseCanvas
+function royalPose(t){
+ if(reducedMotion?.matches)return body
+ if(!poseCanvas){
+  poseCanvas=document.createElement('canvas')
+  poseCanvas.width=poseCanvas.height=1254
+ }
+ const p=poseCanvas.getContext('2d')
+ p.clearRect(0,0,1254,1254)
+ p.drawImage(body,0,0)
+ const phase=2*PI*t*1.42
+ const lift=10*s(phase-.8)+3*s(2*phase-1.6)
+ for(let x=546;x<754;x+=4){
+  const split=409+Math.round(lift*ease(Math.min(x-546,750-x)/40))
+  p.drawImage(body,x,330,4,79,x,330,4,split-330)
+  p.drawImage(body,x,409,4,53,x,split,4,462-split)
+ }
+ // The purple wings end at row 833. Keep the legs and the cape roots fixed.
+ for(const side of [-1,1]){
+  const root=side<0?537:717
+  const x=side<0?137:root
+  p.clearRect(x,840,400,376)
+  for(let y=840;y<1216;y+=4){
+   const u=(y-840)/376
+   const wave=phase-4.6*u+side*.58
+   const width=400+Math.round(ease(u*1.5)*(33*s(wave)+9*s(2*wave+.6)))
+   p.drawImage(body,x,y,400,4,side<0?root-width:root,y,width,4)
+  }
+ }
+ return poseCanvas
+}
 function majesty(x,y,size,t,opacity=1){
  g.save();g.translate(x,y);g.scale(size/1254,size/1254);g.globalAlpha=opacity
  const beat=s(2*PI*t*1.42)
@@ -254,7 +291,7 @@ function majesty(x,y,size,t,opacity=1){
   g.drawImage(wings,side===1?627:0,0,627,1254,side===1?0:-627,-447,627,1254)
   g.restore()
  }
- g.drawImage(body,-627,-447)
+ g.drawImage(royalPose(t),-627,-447)
  g.restore()
 }
 function shock(pos,u){
@@ -263,6 +300,95 @@ function shock(pos,u){
  for(let i=0;i<42;i++){const a=i*2.4,r=u*(330+130*s(i*7)**2)
  line([r*c(a),r*s(a)],[(r+26)*c(a),(r+26)*s(a)],i%2?'#ffce50':'#fff',3)}
  ring(u*500);g.strokeStyle='#ffd45a';g.lineWidth=5;g.stroke();g.restore()
+}
+// Cache the complete plaque so each fragment carries its part of the lettering.
+let plaque
+function makePlaque(){
+ const canvas=document.createElement('canvas')
+ canvas.width=540;canvas.height=120
+ const p=canvas.getContext('2d'),supply=HIVE_ROUTE.awakening
+ p.fillStyle='#120923dc';p.fillRect(0,0,540,120)
+ p.textAlign='center'
+ const shift=supply.enabled?0:16
+ const label='THE AWAKENING',y=25+shift
+ p.font='18px "THS VRAM", monospace'
+ // Threshold just the shadow, before laying it over the translucent panel.
+ const shadow=document.createElement('canvas')
+ shadow.width=540;shadow.height=32
+ const ink=shadow.getContext('2d')
+ ink.textAlign='center';ink.font=p.font;ink.fillStyle='#a12a95'
+ ink.fillText(label,270,24)
+ const mask=ink.getImageData(0,0,540,32)
+ for(let i=3;i<mask.data.length;i+=4)mask.data[i]=mask.data[i]>=128?255:0
+ ink.putImageData(mask,0,0)
+ p.drawImage(shadow,3,y-21)
+ p.fillStyle='#ffc8fa';p.fillText(label,270,y)
+ p.font='40px "THS VRAM", monospace'
+ p.lineWidth=5;p.strokeStyle='#a54324'
+ p.strokeText('TRUE QUEEN',270,76+shift)
+ p.fillStyle='#ffe099';p.fillText('TRUE QUEEN',270,76+shift)
+ if(supply.enabled){
+  p.fillStyle='#fff5dc';p.font='16px "THS VRAM", monospace'
+  p.fillText(`HP +${supply.hp} / BOMB +${supply.bombs} / POWER MAX`,270,104)
+ }
+ return canvas
+}
+// Cut the rectangle along perpendicular bisectors between fixed impact seeds.
+// The same boundaries form the cracks and the edges of the flying pieces.
+function fracturePanel(){
+ const {hits}=HIVE_ROUTE.panel
+ const seeds=[]
+ for(const [,x,y] of hits){
+  for(let i=0;i<18;i++){
+   const angle=i*2.4+x,r=i<6?8+4*s(i):i<12?36+12*c(i):80+18*s(i)
+   seeds.push([x+r*c(angle),clamp((y+r*s(angle))/120)*118+1])
+  }
+ }
+ return seeds.map(([x,y],i)=>{
+  let points=[[0,0],[540,0],[540,120],[0,120]]
+  for(const [a,b] of seeds){
+   const distance=([u,v])=>(u-(x+a)/2)*(a-x)+(v-(y+b)/2)*(b-y)
+   const clipped=[]
+   points.forEach((start,j)=>{
+    const end=points[(j+1)%points.length],d=distance(start),e=distance(end)
+    if(d<=0)clipped.push(start)
+    if((d<=0)!==(e<=0))clipped.push([mix(start[0],end[0],d/(d-e)),mix(start[1],end[1],d/(d-e))])
+   })
+   points=clipped
+  }
+  const at=Math.min(...hits.map(([t,h,k])=>t+Math.hypot(x-h,y-k)/720))
+  return {x,y,points,at,vx:(x-270)*1.4+130*s(i*7),vy:(y-60)*4-165+170*c(i*3),spin:9*s(i*11)}
+ })
+}
+let fragments
+function drawPanel(u){
+ if(u<=2.72||u>=5.32)return
+ if(!plaque)plaque=makePlaque()
+ const t=u-HIVE_ROUTE.panel.shatter
+ g.save();g.translate(0,518)
+ g.globalAlpha=ease((u-2.72)/.5)
+ if(reducedMotion?.matches){
+  g.globalAlpha*=1-ease((u-4.54)/.7)
+  g.drawImage(plaque,0,0);g.restore();return
+ }
+ if(!fragments)fragments=fracturePanel()
+ if(t<0)g.drawImage(plaque,0,0)
+ for(const {x,y,points,at,vx,vy,spin} of fragments){
+  if(u<at&&t<0)continue
+  g.save()
+  if(t>=0){
+   g.globalAlpha=1-ease((t-.16)/.55)
+   g.translate(x+vx*t,y+vy*t+680*t*t)
+   g.rotate(spin*t);g.scale(c(spin*t*.72),1);g.translate(-x,-y)
+   path(points);g.clip();g.drawImage(plaque,0,0)
+  }else{
+   g.globalAlpha=.48+.52*(1-ease((u-at)/.11))
+  }
+  path(points);g.strokeStyle='#fff1ba';g.lineWidth=t>=0?2:1.15;g.stroke()
+  g.restore()
+ }
+ if(t>=0&&t<.14)rect(0,0,540,120,'rgba(255,241,199,'+(.85*(1-t/.14))+')')
+ g.restore()
 }
 function awakening(){
  const u=T-transition.t
@@ -279,13 +405,7 @@ function awakening(){
  if(u>2.12){
   const a=ease((u-2.12)/1.25),b=ease((u-4.1)/1.3)
   majesty(270,310-b*52, mix(62,420,a)-118*b,u,a)
-  if(u<5.28){
-   g.save();g.globalAlpha=ease((u-2.72)/.5)*(1-ease((u-4.54)/.7))
-   rect(0,518,540,120,'#120923dc');g.textAlign='center'
-   g.fillStyle='#ffc8fa';g.font='bold 16px Georgia';g.fillText('◆   A W A K E N I N G   ◆',270,548)
-   g.fillStyle='#ffe099';g.font='bold 40px Georgia';g.fillText('TRUE QUEEN',270,591)
-   g.fillStyle='#fff5dc';g.font='bold 16px sans-serif';g.fillText(`HP +${HIVE_ROUTE.awakening.hp}    /    BOMB +${HIVE_ROUTE.awakening.bombs}    /    POWER MAX`,270,622);g.restore()
-  }
+  drawPanel(u)
  }
  rect(0,0,540,960,'rgba(255,231,161,'+.82*Math.exp(-(((u-2.25)/.22)**2))+')')
 }
@@ -382,8 +502,8 @@ function drawHiveRescues(ctx, game, bumble) {
     ctx.translate(cage.anchor,cage.y-132*Math.cos(cage.angle));
     ctx.lineCap='round';
     const side=cage.anchor<270?-1:1;
-    // Bracket projects from the nearest pillar.
-    ctx.beginPath();ctx.moveTo(side*39,-7);ctx.lineTo(0,0);
+    const wall=(side<0?0:540)-cage.anchor;
+    ctx.beginPath();ctx.moveTo(wall,-7);ctx.lineTo(0,0);
     ctx.strokeStyle='#26182d';ctx.lineWidth=10;ctx.stroke();
     ctx.strokeStyle='#bf8657';ctx.lineWidth=5;ctx.stroke();
     oval(0,0,8,8,'#f9bc57','#200e22',3);

@@ -8,10 +8,10 @@ const HIVE_ROUTE = {
   // cages は回廊に入ってからの出現秒と鎖の中心X。1つの鳥かごに1匹。
   cageHp: 8,
   opening: { seconds: 12, scroll: 175, cages: [{at:3.8,x:99},{at:5.25,x:441}], waves: [
-    { at: 0.4, formation: 'hornetV', spacing: 60, rise: 89 }
+    { at: 1.2, formation: 'hornetV', spacing: 60, rise: 89 }
   ] },
   guard: { hp: 30, size: 96, radius: 28, points: 600 },
-  underground: { seconds: 8.4, scroll: 175, cages: [{at:0,x:441},{at:1.45,x:99}], waves: [] },
+  underground: { seconds: 9.85, scroll: 175, cages: [{at:0,x:441},{at:1.45,x:99},{at:2.9,x:441,recovery:true}], waves: [] },
 
   // 再戦順。各方向に最低1人。上昇区間の最後にブルーメと再戦。
   descent: ['claris', 'ace'],
@@ -22,8 +22,10 @@ const HIVE_ROUTE = {
   battleSpeed: 0.6, // 通常降下速度に対する倍率
 
   // 各補給時にショットも最大まで回復
-  betweenBosses: { hp: 2, bombs: 1 },
-  afterShaft: { hp: 4, bombs: 2 },
-  awakening: { hp: 3, bombs: 2 }
+  betweenBosses: { enabled: false, hp: 2, bombs: 1 },
+  afterShaft: { enabled: false, hp: 4, bombs: 2 },
+  // Panel impacts [seconds, x, y] relative to the awakening and the title strip.
+  panel: { hits: [[4.03,104,57],[4.21,440,72],[4.37,270,38]], shatter:4.61 },
+  awakening: { enabled: false, hp: 3, bombs: 2 }
 };
 if (typeof module !== 'undefined') module.exports = HIVE_ROUTE;

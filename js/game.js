@@ -1197,6 +1197,26 @@ const HoneyBeeGame = (() => {
       }
     }
 
+    advanceRecovery(dt) {
+      const item = this.recovery;
+      if (item) {
+        item.age += dt;
+        item.y += (item.fallSpeed ?? 90) * dt;
+        item.x = item.origin + 40 * Math.sin(item.age * 2);
+        if (overlaps(item, this.player, 32)) {
+          if (this.hp === this.pilot.maxHp) {
+            this.score += 50000;
+            this.specialBonusTimer = 2;
+            this.sounds.add('special-bonus');
+          } else {
+            this.hp = Math.min(this.pilot.maxHp, this.hp + 5);
+            this.sounds.add('hp-recovery');
+          }
+          this.recovery = null;
+        } else if (item.y > HEIGHT + 28) this.recovery = null;
+      }
+    }
+
     update(dt, input = {}) {
       if (this.outcome || (this.defeatedQueen && this.escapeTime === null) || (this.defeatedAce && this.aceRetreatTime === null)) return;
       this.advanceEffects(dt);
@@ -1277,23 +1297,7 @@ const HoneyBeeGame = (() => {
         if (web.update(this, dt, fromX, fromY)) return;
       } else if (this.bridgePasses.length) this.advanceBridges(dt);
       if (this.gems.length) this.advanceGems(dt);
-      const item = this.recovery;
-      if (item) {
-        item.age += dt;
-        item.y += 90 * dt;
-        item.x = item.origin + 40 * Math.sin(item.age * 2);
-        if (overlaps(item, this.player, 32)) {
-          if (this.hp === this.pilot.maxHp) {
-            this.score += 50000;
-            this.specialBonusTimer = 2;
-            this.sounds.add('special-bonus');
-          } else {
-            this.hp = Math.min(this.pilot.maxHp, this.hp + 5);
-            this.sounds.add('hp-recovery');
-          }
-          this.recovery = null;
-        } else if (item.y > HEIGHT + 28) this.recovery = null;
-      }
+      this.advanceRecovery(dt);
 
       this.advancePowerHoneys(dt);
       if (!this.capture) this.advanceAutoFire(dt, input.slow);

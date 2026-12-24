@@ -105,35 +105,39 @@ test('opening guards enter in a V, telegraph, fire and break formation', () => {
   const game = new HiveGame({powerEnabled:true});
   game.setPowerLevel(4);
   const until = time => { while(game.environmentTime < time) game.update(dt); };
-  until(1.8);
+  until(1);
+  assert.ok(game.shots.length);
+  assert.equal(game.enemies.length,0);
+  until(2.6);
   const guards = [...game.enemies];
   assert.equal(guards.length,5);
-  assert.ok(guards.every(e=>e.guard && e.kind===1 && e.hp===route.guard.hp && e.charge>0));
+  assert.ok(guards.every(e=>e.guard && e.kind===1 && e.maxHp===route.guard.hp && e.charge>0));
+  assert.ok(guards.some(e=>e.hp<e.maxHp));
   assert.deepEqual(guards.map(e=>e.rank),[2,1,0,1,2]);
   assert.ok(guards[2].y>guards[1].y && guards[1].y>guards[0].y);
   assert.equal(game.bullets.length,0);
-  until(2.15);
+  until(2.95);
   assert.equal(game.bullets.length,15);
-  until(5);
+  until(5.8);
   assert.ok(guards.some(e=>e.targetX!=null));
   until(route.opening.seconds+.1);
   assert.equal(game.phase,'dive');
   assert.equal(game.enemies.length+game.bullets.length,0);
   game.reset();
-  until(1.8);
+  until(1.3);
   game.bomb();
   assert.equal(game.enemies.length,0);
   assert.equal(game.gems.length,15);
 });
 
-test('both pilots can free both captives in each corridor without scoring enemy kills', () => {
+test('both pilots can free all captives in each corridor without scoring enemy kills', () => {
   for (const pilot of [0,1]) for (const up of [false,true]) {
     const game = new HiveGame({powerEnabled:true});
     game.reset(pilot);
     game.up=up;
     game.enter('hall');
     game.setPowerLevel(4);
-    assert.equal(game.cages.length,2);
+    assert.equal(game.cages.length,up?3:2);
     let freed=0;
     const seen=new Set();
     while(game.phase==='hall'){
@@ -143,7 +147,7 @@ test('both pilots can free both captives in each corridor without scoring enemy 
       for(const bee of game.freedBees) seen.add(bee);
       if(game.powerHoneys.length>freed) freed++;
     }
-    assert.equal(seen.size,2);
+    assert.equal(seen.size,up?3:2);
     assert.equal(freed,2);
     assert.equal(game.cages.length,0);
     assert.equal(game.powerCourier(),null);
@@ -153,7 +157,7 @@ test('both pilots can free both captives in each corridor without scoring enemy 
   }
 });
 
-test('cages ignore body contact and each release one normal power honey', () => {
+test('power cages ignore body contact and each release one normal power honey', () => {
   const game=new HiveGame({powerEnabled:true});
   game.up=true;
   game.enter('hall');
@@ -175,6 +179,67 @@ test('cages ignore body contact and each release one normal power honey', () => 
     assert.equal(game.powerLevel,i===0?3:4);
     assert.equal(game.score,i===0?0:10000);
   }
+});
+
+test('the third underground rescue drops recovery, only collected on contact', () => {
+  for(const hp of [2,10]){
+    const game=new HiveGame({powerEnabled:true});
+    game.up=true;
+    game.enter('hall');
+    game.hp=hp;
+    assert.deepEqual(game.cages.map(c=>c.anchor),[441,99,441]);
+    const cage=game.cages[2];
+    game.age=cage.at+1;
+    game.moveCages(dt);
+    game.damageByShot(cage,cage.hp);
+    assert.equal(game.hp,hp);
+    assert.equal(game.powerHoneys.length,0);
+    assert.ok(game.recovery);
+    game.player.x=cage.anchor;
+    game.player.y=750;
+    while(game.phase==='hall' && game.recovery){
+      const dx=game.recovery.x-game.player.x;
+      game.update(dt,{dx:Math.sign(dx),slow:true});
+    }
+    assert.equal(game.phase,'hall');
+    assert.equal(game.recovery,null);
+    assert.equal(game.hp,hp===2?7:10);
+    assert.equal(game.score,hp===2?0:50000);
+  }
+});
+
+test('Stage 5 supplies are opt-in at every transition',()=>{
+  const game=new HiveGame({powerEnabled:true});
+  game.hp=2;
+  game.bombs=0;
+  game.setPowerLevel(1);
+  for(const phase of ['burst','exit','awakening']){
+    game.enter(phase);
+    game.age=6;
+    game.fightIndex=0;
+    game.duration=4;
+    game.startDist=0;
+    game.goal=7110;
+    game.advanceRoute(dt);
+    assert.notEqual(game.phase,phase);
+    assert.deepEqual([game.hp,game.bombs,game.powerLevel],[2,0,1]);
+  }
+  game.supply({...route.awakening,enabled:true});
+  assert.deepEqual([game.hp,game.bombs,game.powerLevel],[5,2,4]);
+});
+
+test('the awakening panel cracks three times and breaks before the final fight',()=>{
+  const game=new HiveGame();
+  game.enter('awakening');
+  const cues=[];
+  for(let i=0;i<330 && game.phase==='awakening';i++){
+    game.sounds.clear();
+    game.update(dt);
+    for(const sound of game.sounds)if(sound.startsWith('queen-'))cues.push(sound);
+  }
+  assert.deepEqual(cues,['queen-crack-1','queen-crack-2','queen-crack-3','queen-shatter']);
+  assert.equal(game.bossName,'TRUE QUEEN');
+  assert.equal(game.phase,'fight');
 });
 
 test('Queen waits on the throne through dialogue, then launches once with music restored', () => {

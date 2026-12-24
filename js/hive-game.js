@@ -87,8 +87,8 @@ function royalVolley(duel,b){
       this.enter('hall');
     }
     enter(phase) {
-      this.cages=phase==='hall'?(this.hall.cages||[]).map(({at,x})=>({
-        at,anchor:x,x,y:-100,hp:route.cageHp,radius:43,hit:0
+      this.cages=phase==='hall'?(this.hall.cages||[]).map(({at,x,recovery})=>({
+        at,recovery,anchor:x,x,y:-100,hp:route.cageHp,radius:43,hit:0
       })):[];
       this.phase=phase;
       this.age=0;
@@ -161,7 +161,8 @@ function royalVolley(duel,b){
       this.explosion(x,y,18,'#ffe19b');
       this.freedBees.push({x,y,age:0,side:x<270?-1:1});
       this.sounds.add('queen-escape');
-      if(this.powerEnabled)this.powerHoneys.push({x,y,age:0,origin:{x,y}});
+      if(target.recovery)this.recovery={x,y,age:0,origin:x,fallSpeed:this.hall.scroll};
+      else if(this.powerEnabled)this.powerHoneys.push({x,y,age:0,origin:{x,y}});
     }
     advancePowerHoneys(dt){
       for(const item of this.powerHoneys){
@@ -172,12 +173,6 @@ function royalVolley(duel,b){
         item.y=mix(y,Math.max(y,595),u)-50*s(PI*u);
       }
       super.advancePowerHoneys(dt);
-    }
-    advanceAutoFire(dt,slow){
-      // Let the opening V enter together before the first player volley.
-      const first=this.hall.waves[0];
-      if(this.phase==='hall'&&first?.formation==='hornetV'&&this.age<first.at+1.28)return;
-      super.advanceAutoFire(dt,slow);
     }
     advanceGuard(enemy,dt){
       const t=enemy.age;
@@ -254,7 +249,8 @@ function royalVolley(duel,b){
       this.speed=.1;
       this.enter(this.slot===3?'awakening':'burst');
     }
-    supply({hp,bombs}) {
+    supply({enabled,hp,bombs}) {
+      if(!enabled)return;
       this.hp=Math.min(this.pilot.maxHp,this.hp+hp);
       this.bombs=Math.min(3,this.bombs+bombs);
       this.setPowerLevel(4);
@@ -332,7 +328,14 @@ function royalVolley(duel,b){
           if(this.throneTime>=8.1)this.engage(3);
           break;
         case 'awakening':
-          if(a>=5.4){this.supply(route.awakening);this.engage(4);}
+          for(const [i,[at]] of route.panel.hits.entries()){
+            if(a>=at&&a-dt<at)this.sounds.add('queen-crack-'+(i+1));
+          }
+          if(a>=route.panel.shatter&&a-dt<route.panel.shatter)this.sounds.add('queen-shatter');
+          if(a>=5.4){
+            this.supply(route.awakening);
+            this.engage(4);
+          }
           break;
       }
     }
@@ -371,6 +374,7 @@ function royalVolley(duel,b){
         this.burst=Math.max(0,this.burst-dt);
         this.player.invincible=Math.max(0,this.player.invincible-dt);
         this.moveWithInput(dt,input);
+        if(this.recovery)this.advanceRecovery(dt);
         if(this.powerHoneys.length)this.advancePowerHoneys(dt);
         if(this.gems.length)this.advanceGems(dt);
       }

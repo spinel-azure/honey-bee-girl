@@ -334,7 +334,7 @@ const HoneyBeeRenderer = (() => {
         const royal = Array.from({length:6}, (_, i) =>
           rasterize(queen, [i*362,45,362,650],180,180,[43,6,94,168]));
         hive = {
-          draw: createHiveLandscape(ctx, images),
+          draw: createHiveLandscape(ctx, images, reducedMotion),
           guards: [0,1,2].map(pose => {
             const frame = document.createElement('canvas');
             const size = frame.width = frame.height = HIVE_ROUTE.guard.size;
@@ -858,7 +858,8 @@ const HoneyBeeRenderer = (() => {
         else if (game.stage === 4) greenhouse.enemy(ctx, game, enemy);
         else {
           const image = enemyImage(enemy, stream, game.stage, game.slot);
-          if (game.stage === 1 && enemy.kind === HORNET_QUEEN) drawQueen(enemy, null, image);
+          const hiveQueen = game.stage === 5 && (game.slot === 0 || game.slot === 3);
+          if ((game.stage === 1 || hiveQueen) && enemy.kind === HORNET_QUEEN) drawQueen(enemy, null, image);
           else if (enemy.land) {
             ctx.save();
             ctx.translate(enemy.x, enemy.y);
