@@ -1,5 +1,5 @@
 // Canvas projection from the supplied QUEEN'S HIVE 0.4, driven by the live encounter.
-function createHiveLandscape(g, images, throneV3=null, royalHall=null, reducedMotion) {
+function createHiveLandscape(g, images, throneV3=null, royalHall=null, reducedMotion, imperialShaft=null) {
 const [art,room,seat,body,wings,...frames]=images
 const PI=Math.PI,s=Math.sin,c=Math.cos
 let phase,age,up,travel,offset,duration,T,speed,engaged,transition
@@ -141,7 +141,9 @@ function mine(t,a,up){
  }
  g.restore()
  }
- for(let face=0;face<4;face++){
+ // Keep the existing floor, pollen, aperture, cap and throne camera.
+ const shaftDrawn=imperialShaft?.draw(g,{depth,F,sway,dy,vx,vy,lookDown,L,up,exiting,t})
+ if(!shaftDrawn)for(let face=0;face<4;face++){
  let side=face%2,sign=face<2?-1:1,W=side?307:202,D=side?202:307
  function P(x,z,b=0){return side?project(sign*(D-b),x,z):project(x,sign*(D-b),z)}
  function panel(x,X,z,Z,b,col){

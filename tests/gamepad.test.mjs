@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import createGamepad from '../js/gamepad.js';
 
 function fixture() {
@@ -93,4 +95,34 @@ test('escape input fires on horizontal edges after the pad returns to neutral', 
   pad.buttons[14].pressed = true;
   assert.equal(controller.poll().horizontalPress, -1);
   assert.equal(controller.poll().horizontalPress, undefined);
+});
+
+test('boss intro preserves held movement without repeating bomb or action on replay and skip', () => {
+  const main = readFileSync(new URL('../js/main.js', import.meta.url), 'utf8');
+  const finish = main.slice(main.indexOf('  function finishBossEvent('), main.indexOf('  function pause()'));
+  for (const skipped of [false, true]) for (const stage of [1, 2]) {
+    const { pad, controller } = fixture();
+    if (stage === 1) pad.axes[0] = .8;
+    else pad.buttons[15].pressed = true;
+    for (const id of [1, 2, 4]) pad.buttons[id].pressed = true;
+    const held = controller.poll();
+    const noop = () => {};
+    const context = {
+      skipped, queenEventTime: 1, queenEvent: { close: noop },
+      queenDefeat: {}, aceDefeat: {}, weaverDefeat: {}, blumeDefeat: {},
+      gamepad: controller, game: { stage, protectBossEntrance: noop },
+      audio: { stopVoice: noop, finishQueenIntro: noop }, input: { reset: noop },
+      eventScenes: { complete: noop }, bossSceneId: noop, accumulator: 0, screen: 'queen-event',
+    };
+    vm.runInNewContext(finish + '\nfinishBossEvent({ skipped });', context);
+    assert.equal(context.screen, 'play');
+    const resumed = controller.poll();
+    assert.ok(resumed.dx > 0);
+    assert.equal(resumed.dx, held.dx);
+    assert.equal(resumed.slow, true);
+    assert.equal(resumed.secondary, false);
+    assert.equal(resumed.action, false);
+    pad.buttons[9].pressed = true;
+    assert.equal(controller.poll().pause, true);
+  }
 });

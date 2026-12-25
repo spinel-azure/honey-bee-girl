@@ -61,7 +61,7 @@ test('stage-aware 13-character codes preserve all score digits and both pilots',
       }
     }
   }
-  for (const stage of [null,0,7,-1,1.5,'2']) assert.throws(()=>codec.encode({...sample,stage}));
+  for (const stage of [null,0,9,-1,1.5,'2']) assert.throws(()=>codec.encode({...sample,stage}));
 });
 test('old and new records coexist without guessing a stage for old scores', () => {
   const ranking=JSON.parse(readFileSync(new URL('../ranking.json',import.meta.url),'utf8'));
@@ -98,4 +98,20 @@ test('Demo 1.2 preserves old clears and records both new stages and 2nd clear', 
       assert.equal(decoded.timestamp, Math.floor(timestamp / step) * step);
     }
   }
+});
+
+test('1.3 distinguishes Stage 5 from both old and new clears at full score precision', () => {
+  for (const [stage,label] of [[7,'STAGE 5'],[8,'ALL CLEAR']]) {
+    for (const characterId of [0,1]) for (const score of [0,19999999,20000000,99999999]) {
+      const record = {...sample, stage, characterId, score, name:characterId ? '@@@' : 'A'};
+      const code = codec.encode(record);
+      assert.equal(code.length,14);
+      const decoded = codec.decode(code);
+      assert.equal(codec.stageLabel(decoded.stage),label);
+      assert.deepEqual(decoded,{...record, code, timestamp:Math.floor(record.timestamp/60000)*60000, jst:decoded.jst});
+      assert.equal(codec.encode(decoded),code);
+      assert.throws(()=>codec.decode((code[0]==='A'?'B':'A')+code.slice(1)));
+    }
+  }
+  assert.throws(()=>codec.decode('A'+codec.encode({...sample,stage:6})));
 });

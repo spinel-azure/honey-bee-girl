@@ -10,7 +10,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <title>HONEY★BEE★GIRL</title>
   <link rel="preload" as="image" href="./assets/splash/spinel_logo.avif">
-  <link rel="stylesheet" href="./css/style.css?v=20261223-1">
+  <link rel="stylesheet" href="./css/style.css?v=1.3-1">
   <script defer src="./js/pot-lurker.js?v=20261222-5"></script>
   <script defer src="./js/glass-rain.js?v=20261222-10"></script>
   <script defer src="./js/glass-rain-art.js?v=20261222-10"></script>
@@ -26,7 +26,8 @@
   <script defer src="./js/hive-game.js?v=20261224-4"></script>
   <script defer src="./js/throne-v3.js?v=20261224-6"></script>
   <script defer src="./royal-hall/hall.js?v=20261224-2"></script>
-  <script defer src="./js/hive-landscape.js?v=20261224-7"></script>
+  <script defer src="./royal-shaft/shaft.js?v=1"></script>
+  <script defer src="./js/hive-landscape.js?v=shaft-1"></script>
   <script defer src="./js/input.js?v=20261221-5"></script>
   <script defer src="./js/gamepad.js?v=20261221-5"></script>
   <script defer src="./js/audio.js?v=20261224-8"></script>
@@ -36,10 +37,10 @@
   <script defer src="./js/silk-web-art.js?v=20261223-1"></script>
   <script defer src="./js/silkwood.js?v=20261222-12"></script>
   <script defer src="./js/enemy-flight.js?v=20261221-3"></script>
-  <script defer src="./js/renderer.js?v=20261224-7"></script>
-  <script defer src="./js/score-code.js?v=20261223-1"></script>
+  <script defer src="./js/renderer.js?v=1.3-1"></script>
+  <script defer src="./js/score-code.js?v=1.3-1"></script>
   <script defer src="./js/name-entry.js"></script>
-  <script defer src="./js/attract.js?v=20261223-1"></script>
+  <script defer src="./js/attract.js?v=1.3-1"></script>
   <script defer src="./js/game-over.js"></script>
   <script defer src="./js/character-select.js"></script>
   <script defer src="./js/event-scenes.js"></script>
@@ -51,9 +52,9 @@
   <script defer src="./js/hive-access.js?v=20261223-1"></script>
   <script defer src="./js/honeycomb-indicator.js"></script>
   <script defer src="./js/sky-rewards.js?v=20261217-2"></script>
-  <script defer src="./js/violet-scene.js?v=20261223-2"></script>
+  <script defer src="./js/violet-scene.js?v=1.3-1"></script>
   <script defer src="./js/stage-best.js?v=20261221-2"></script>
-  <script defer src="./js/main.js?v=20261224-8"></script>
+  <script defer src="./js/main.js?v=1.3-2"></script>
 </head>
 <body>
   <div id="studio-splash"><canvas width="540" height="960" role="img" aria-label="Spinel Game Studio"></canvas></div>
@@ -109,7 +110,7 @@
       <span id="gamepad-status" role="status" hidden>ゲームパッド接続中</span>
       <div class="title-brand">
         <h1><img class="logo" src="./assets/images/avif/title_logo.avif" alt="HONEY★BEE★GIRL"></h1>
-        <p>PLAYABLE DEMO Ver.1.2.1</p>
+        <p>PLAYABLE DEMO Ver.1.3</p>
       </div>
       <canvas id="title-honey" class="title-honey" width="448" height="500" aria-hidden="true"></canvas>
       <nav class="title-menu" aria-label="メインメニュー">
@@ -238,6 +239,7 @@
           <div class="option-row" data-channel="bgm"><button class="toggle">BGM ON</button><button data-delta="-1" aria-label="BGM音量を下げる">−</button><output></output><button data-delta="1" aria-label="BGM音量を上げる">＋</button></div>
           <div class="option-row" data-channel="se"><button class="toggle">SE ON</button><button data-delta="-1" aria-label="SE音量を下げる">−</button><output></output><button data-delta="1" aria-label="SE音量を上げる">＋</button></div>
           <button id="event-scene-option" type="button">EVENT SCENE<br><span>FIRST ONLY</span></button>
+          <button id="hive-background" type="button">STAGE 5 背景　<span>3D</span></button>
           <button id="touch-layout" type="button">スマホ操作ボタン：右側</button>
         </div>
         <span id="share-record"></span>
@@ -249,7 +251,7 @@
         <div id="share-form" hidden>
           <div id="share-output">
             <label for="share-code">登録用管理コード</label>
-            <input id="share-code" readonly size="13" spellcheck="false">
+            <input id="share-code" readonly size="14" spellcheck="false">
             <button id="share-copy" type="button" aria-label="登録用管理コードをコピー">コピー</button>
           </div>
           <span id="share-status" role="status"></span>

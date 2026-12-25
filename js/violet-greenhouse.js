@@ -689,7 +689,7 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
     g.restore();
   }
 
-  function draw(departure=0, demoFinal=false, departureEnd=5.5){
+  function draw(departure=0, departureEnd=5.5){
     if(mode==='play'){
       const visible=intro>0?[]:projectGems();
       garden(visible);
@@ -702,13 +702,6 @@ async function createVioletGreenhouse(c, characterId, audio, fileImages, onResul
     else night(a,departure);
     if(!reported)return;
     if(departure>=.5){
-      if (demoFinal && departure > 4.5) {
-        g.save();
-        g.globalAlpha = easeOutSky((departure - 4.5) / .35);
-        g.textBaseline = 'middle';
-        txt('To be continued...', 270, 480, 27, gold);
-        g.restore();
-      }
       const fadeAt = departureEnd - .5;
       if (departure > fadeAt) box(0,0,540,960,'rgba(0,0,0,'+easeOutSky((departure-fadeAt)/.5)+')');
       return;

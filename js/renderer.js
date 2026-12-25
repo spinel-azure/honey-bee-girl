@@ -311,19 +311,23 @@ const HoneyBeeRenderer = (() => {
       });
       return stageTwoLoad;
     }
-    let hive, hiveLoad;
-    function loadHive() {
-      if (hiveLoad) return hiveLoad;
+    let hive, hiveLoad, hive2D;
+    function loadHive(original = false) {
+      if (hiveLoad && hive2D === original) return hiveLoad;
+      hive2D = original;
       const files = ['hall','room','seat','body','wings', ...Array.from({length:12}, (_, i) => 'queen-' + i)];
-      // Skip both new assets for immediate comparison or rollback.
+      // The lightweight setting overrides all three individual preview flags.
       const options = new URLSearchParams(location.search);
-      const originalRoom = options.get('throne') === 'original';
-      const hallReady = options.get('hall') === 'original' ? null : globalThis.RoyalHall?.load().catch(error => {
+      const shaftMode = original ? 'original' : options.get('shaft');
+      const shaftReady = shaftMode === 'original' || (reducedMotion.matches && !shaftMode)
+        ? null : globalThis.HBGShaft?.prepare(shaftMode === 'half');
+      const originalRoom = original || options.get('throne') === 'original';
+      const hallReady = original || options.get('hall') === 'original' ? null : globalThis.RoyalHall?.load().catch(error => {
         console.warn('Using original corridors', error);
         return null;
       });
       const throneReady = originalRoom ? null : globalThis.HBGThroneV3?.prepare();
-      hiveLoad = Promise.all([
+      const pending = hiveLoad = Promise.all([
         loadStageTwo(), loadSilkwood(), loadBlume(), loadImage(art + 'hornet_queen_02.avif'),
         loadBossFaces('queen', '_01'),
         Promise.all(['01','02'].map(id => loadImage(art + 'queen_portrait_' + id + '.avif'))),
@@ -341,8 +345,10 @@ const HoneyBeeRenderer = (() => {
         }
         const royal = Array.from({length:6}, (_, i) =>
           rasterize(queen, [i*362,45,362,650],180,180,[43,6,94,168]));
+        const [room, hall, shaft] = await Promise.all([throneReady, hallReady, shaftReady]);
+        if (pending !== hiveLoad) return false;
         hive = {
-          draw: createHiveLandscape(ctx, images, await throneReady, await hallReady, reducedMotion),
+          draw: createHiveLandscape(ctx, images, room, hall, reducedMotion, shaft),
           guards: [0,1,2].map(pose => {
             const frame = document.createElement('canvas');
             const size = frame.width = frame.height = HIVE_ROUTE.guard.size;
@@ -362,7 +368,7 @@ const HoneyBeeRenderer = (() => {
         return true;
       }).catch(error => {
         console.warn('Stage 5 assets could not load', error);
-        hiveLoad = null;
+        if (pending === hiveLoad) hiveLoad = null;
         return false;
       });
       return hiveLoad;

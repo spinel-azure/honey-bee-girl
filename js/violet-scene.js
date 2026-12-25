@@ -1,4 +1,4 @@
-// Stage 4 -> Violet Greenhouse -> demo results or debug Stage 5.
+// Stage 4 -> Violet Greenhouse -> Stage 5.
 function violetTransfer(source, maxHp, onContinue) {
   let next, closed = false;
   return {
@@ -22,7 +22,7 @@ function violetTransfer(source, maxHp, onContinue) {
   };
 }
 
-async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExit, onContinue, onTally, preview, demoFinal = false, autoContinue = false}) {
+async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExit, onContinue, onTally, preview, autoContinue = false}) {
   const canvas = root.querySelector('canvas');
   const panel = root.querySelector('#sky-panel');
   const pauseButton = root.querySelector('#sky-pause');
@@ -36,7 +36,7 @@ async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExi
   const jingleEnd = 4.5;
   let departure = 0, resultTime = 0;
   // Only the playable demo holds on the castle for a closing title.
-  const departureEnd = demoFinal ? 7.25 : 5.5;
+  const departureEnd = 5.5;
   const transfer = violetTransfer(source, maxHp, onContinue);
   const abort = new AbortController();
   const on = (node, type, fn) => node.addEventListener(type, fn, {signal:abort.signal});
@@ -51,7 +51,7 @@ async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExi
     guard = .4;
     next.hidden = false;
     next.disabled = true;
-    next.textContent = demoFinal ? 'FINISH' : 'INTO THE HIVE!';
+    next.textContent = 'INTO THE HIVE!';
     root.querySelector('#violet-carry').textContent = 'HP ' + carry.hp + ' / ' + maxHp +
       '    BOMB ' + carry.bombs + ' / 3';
     summary.hidden = false;
@@ -180,7 +180,7 @@ async function mountViolet(root, {source, maxHp, audio, sky, drawHoneyGem, onExi
         summary.style.opacity = String(1-fade*fade*(3-2*fade));
         summary.hidden = departure>=.5;
         session.step(dt,0,0);
-        session.draw(departure, demoFinal, departureEnd);
+        session.draw(departure, departureEnd);
         if (departure>=departureEnd-1e-7) transfer.confirm();
         return;
       }

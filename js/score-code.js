@@ -11,12 +11,16 @@ const HbgScoreCode = (() => {
   const preciseSpan = 4000000n * players * seconds;
   const stageSpan = preciseSpan + 100000000n * players * minutes;
   // ID 3 is a completed run in the previous demo. Never relabel existing records.
-  const stages = ['STAGE 1', 'STAGE 2', 'BONUS CLEAR', 'STAGE 3', 'STAGE 4', '2ND CLEAR'];
+  const stages = ['STAGE 1', 'STAGE 2', 'BONUS CLEAR', 'STAGE 3', 'STAGE 4', '2ND CLEAR', 'STAGE 5', 'ALL CLEAR'];
   const oldLimit = legacyLimit + 3n * stageSpan;
   const minuteSpan = 20000000n * players * minutes;
   const lateSpan = minuteSpan + 80000000n * players * (minutes / 15n);
   const limit = oldLimit + 3n * lateSpan;
   if (limit > 1n << 72n) throw Error('Score code capacity exceeded');
+  // Use an extra character for new records only. Preserve all 13-character codes.
+  const finalSpan = 100000000n * players * minutes;
+  const finalLimit = limit + 2n * finalSpan;
+  if (finalLimit > 1n << 78n) throw Error('Score code capacity exceeded');
   const precise = score => score < 20000000 && score % 5 === 0;
   const stageLabel = stage => stages[stage - 1] ?? '---';
 
@@ -40,9 +44,9 @@ const HbgScoreCode = (() => {
     return name;
   }
 
-  function crc6(payload) {
+  function crc6(payload, bits) {
     let crc = 0;
-    for (let i = 71; i >= 0; i--) {
+    for (let i = bits - 1; i >= 0; i--) {
       const feedback = (crc >> 5) ^ Number((payload >> BigInt(i)) & 1n);
       crc = ((crc << 1) & 63) ^ (feedback ? 3 : 0);
     }
@@ -58,7 +62,9 @@ const HbgScoreCode = (() => {
     let p;
     if (stage === undefined) {
       p = (BigInt(score) * players + player) * seconds + BigInt(elapsed);
-    } else if (Number.isInteger(stage) && stage >= 4 && stage <= stages.length) {
+    } else if (stage === 7 || stage === 8) {
+      p = limit + BigInt(stage - 7) * finalSpan + (BigInt(score) * players + player) * minutes + BigInt(Math.floor(elapsed / 60));
+    } else if (Number.isInteger(stage) && stage >= 4 && stage <= 6) {
       // Reserve the remaining 13-character space for the longer course, keeping scores exact.
       const base = oldLimit + BigInt(stage - 4) * lateSpan;
       p = score < 20000000
@@ -72,21 +78,27 @@ const HbgScoreCode = (() => {
         ? base + (BigInt(score / 5) * players + player) * seconds + BigInt(elapsed)
         : base + preciseSpan + (BigInt(score) * players + player) * minutes + BigInt(Math.floor(elapsed / 60));
     }
-    let v = p * 64n + BigInt(crc6(p));
+    const length = p >= limit ? 14 : 13;
+    let v = p * 64n + BigInt(crc6(p, (length - 1) * 6));
     let code = '';
-    for (let i = 0; i < 13; i++, v >>= 6n) code = alphabet[Number(v & 63n)] + code;
+    for (let i = 0; i < length; i++, v >>= 6n) code = alphabet[Number(v & 63n)] + code;
     return code;
   }
 
   function decode(code) {
-    if (typeof code !== 'string' || code.length !== 13 || /[^A-Za-z0-9_-]/.test(code)) throw Error('コードは半角13文字で入力してください。');
+    if (typeof code !== 'string' || ![13, 14].includes(code.length) || /[^A-Za-z0-9_-]/.test(code)) throw Error('コードは半角13文字または14文字で入力してください。');
     let v = 0n;
     for (const c of code) v = v * 64n + BigInt(alphabet.indexOf(c));
     let p = v >> 6n;
-    if (p >= limit || crc6(p) !== Number(v & 63n)) throw Error('無効なコードです。文字と大文字・小文字を確認してください。');
+    const final = code.length === 14;
+    if ((final ? p < limit || p >= finalLimit : p >= limit) || crc6(p, (code.length - 1) * 6) !== Number(v & 63n)) throw Error('無効なコードです。文字と大文字・小文字を確認してください。');
     let stage;
     const late = p >= oldLimit;
-    if (late) {
+    if (final) {
+      p -= limit;
+      stage = Number(p / finalSpan) + 7;
+      p %= finalSpan;
+    } else if (late) {
       p -= oldLimit;
       stage = Number(p / lateSpan) + 4;
       p %= lateSpan;
@@ -95,7 +107,7 @@ const HbgScoreCode = (() => {
       stage = Number(p / stageSpan) + 1;
       p %= stageSpan;
     }
-    const quarter = late && p >= minuteSpan;
+    const quarter = !final && late && p >= minuteSpan;
     const coarse = !late && stage !== undefined && p >= preciseSpan;
     if (quarter) p -= minuteSpan;
     if (coarse) p -= preciseSpan;

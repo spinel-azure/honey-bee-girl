@@ -73,7 +73,7 @@ async function mountHoneyBeeGirl() {
   let runRecord;
   const shareRun = byId('share-run');
   const sectionScores = new Map();
-  let bonusTally = null;
+  const allClear = () => runRecord?.stage === 8;
   let resultInputsAfter = 0;
   let transition = null;
   const nextCue = byId('next-cue');
@@ -106,7 +106,7 @@ async function mountHoneyBeeGirl() {
       byId('share-record').textContent = name;
       shareStatus.textContent = error.message;
     }
-    if (!HbgRanking.save({ ...record, code: shareCode.value }, !bonusTally)) shareStatus.textContent += ' 自己記録を保存できませんでした。';
+    if (!HbgRanking.save({ ...record, code: shareCode.value }, !allClear())) shareStatus.textContent += ' 自己記録を保存できませんでした。';
     resultInputsAfter = performance.now() + 300;
     showResult();
   });
@@ -361,7 +361,7 @@ async function mountHoneyBeeGirl() {
     stageSelect.hidden = true;
     stageRequest = null;
     game = new Game();
-    runRecord = bonusTally = null;
+    runRecord = null;
     shareRun.hidden = true;
     sectionScores.clear();
     debugRun = false;
@@ -404,7 +404,6 @@ async function mountHoneyBeeGirl() {
         game.bombs = previous.bombs;
       } else {
         sectionScores.clear();
-        bonusTally = null;
       }
       skyPilot = useSkyFlight ? render.skyFlights[characterId] : null;
       if (debugRun) flightMeter.reset();
@@ -465,7 +464,9 @@ async function mountHoneyBeeGirl() {
     accumulator = 0;
     screen = 'play';
     input.reset();
-    gamepad.suspend();
+    // The pad is polled throughout dialogue. Keep movement and button edges
+    // intact on entry instead of waiting for every control to return to neutral.
+    if (defeated) gamepad.suspend();
     if (!skipped) eventScenes.complete(game.stage, bossSceneId(), defeated ? 'after' : 'before');
     if (defeated) {
       if (game.stage === 2) game.beginAceEscape({ voiced: !skipped });
@@ -491,7 +492,7 @@ async function mountHoneyBeeGirl() {
   }
 
   function recordRun(cleared, timestamp = Date.now()) {
-    runRecord = { score: game.score, characterId: game.characterId, timestamp, stage: cleared ? 6 : game.stage >= 3 ? game.stage + 1 : game.stage };
+    runRecord = { score: game.score, characterId: game.characterId, timestamp, stage: cleared ? 8 : [0, 1, 2, 4, 5, 7][game.stage] };
     if (!cleared) HbgRanking.save({ ...runRecord, name: previousName || '---', code: '' });
     runBestText = HbgStageBest.saveRun(game.score, padded);
   }
@@ -532,18 +533,24 @@ async function mountHoneyBeeGirl() {
       return;
     }
     audio.playResult(true);
+    if (!debugRun && game.stage === 5) {
+      resultArt.querySelector('img').src = './assets/images/avif/end_card.avif';
+      controls.hidden = hud.hidden = true;
+      recordRun(true);
+      openScoreEntry();
+      return;
+    }
     showResult();
   }
 
   function showEnding() {
     screen = overlay.dataset.screen = 'art';
-    audio.playResult(true);
     controls.hidden = true;
     overlay.hidden = resultArt.hidden = false;
     byId('overlay-heading').textContent = 'THANK YOU FOR PLAYING';
     const illustration = resultArt.querySelector('img');
     resultArt.querySelector('span').textContent = 'TITLE';
-    illustration.alt = 'THANK YOU FOR PLAYING! 手をつなぎ、満月に浮かぶ女王の居城を見上げるハニービー姉妹';
+    illustration.alt = 'THANK YOU FOR PLAYING! 女王の間で空の玉座を背に立つハニーとシスター';
     resultArt.focus();
   }
 
@@ -552,15 +559,21 @@ async function mountHoneyBeeGirl() {
   });
 
   function showResult() {
-    if (!debugRun && runRecord && !bonusTally) {
+    if (!debugRun && runRecord && !allClear()) {
       showPanel('over', 'GAME OVER', HbgScoreCode.stageLabel(runRecord.stage) + ' / ' + game.pilot.name
         + '\n\nSCORE  ' + padded(runRecord.score) + '\nBEST   ' + runBestText, 'RETRY');
       return;
     }
-    if (!debugRun && bonusTally) {
-      const rows = Array.from(sectionScores, ([name, score]) => name.padEnd(10) + padded(score));
-      showPanel('clear', 'TOTAL SCORE', rows.join('\n')
-        + '\n\nTOTAL     ' + padded(game.score) + '\nBEST      ' + runBestText, 'NEXT');
+    if (!debugRun && allClear()) {
+      showPanel('clear', 'ALL CLEAR!', '', 'NEXT');
+      const scores = byId('overlay-text');
+      for (const [label, value] of [...sectionScores, ['TOTAL', game.score], ['BEST', runBestText]]) {
+        const name = document.createElement('span');
+        const points = document.createElement('span');
+        name.textContent = label;
+        points.textContent = typeof value === 'number' ? padded(value) : value;
+        scores.append(name, points);
+      }
       backTitle.hidden = true;
       return;
     }
@@ -738,18 +751,8 @@ async function mountHoneyBeeGirl() {
       stageStatus.textContent = '2nd  /  ' + padded(carry.score) + '   HP ' + carry.hp + '   BOMB ' + carry.bombs;
       return;
     }
-    if (seamless) return advanceFromBonus(5, carry);
-    closeSkyDash();
-    stageResult = null;
-    // Load the full-screen card while the player enters their name.
-    resultArt.querySelector('img').src = './assets/images/avif/endcard_2nd.avif';
     sectionScores.set('BONUS 2ND', carry.score - game.score);
-    bonusTally = carry;
-    game.score = carry.score;
-    game.hp = carry.hp;
-    game.bombs = carry.bombs;
-    recordRun(true);
-    openScoreEntry();
+    advanceFromBonus(5, carry);
   }
 
   function makeStage(stage) {
@@ -778,7 +781,7 @@ async function mountHoneyBeeGirl() {
       }
       if (stage === 3) return await stageAssets(render.loadSilkwood(), weaverEntrance.load(), weaverDefeat.load());
       if (stage === 4) return await stageAssets(render.loadGreenhouse(), blumeEntrance.load(), blumeDefeat.load());
-      if (stage === 5) return await render.loadHive();
+      if (stage === 5) return await render.loadHive(hive2D);
       return stage === 1;
     } catch (error) {
       console.warn('Stage load failed', stage, error);
@@ -818,7 +821,7 @@ async function mountHoneyBeeGirl() {
     if (typeof createVioletGreenhouse !== 'function') {
       await new Promise((resolve,reject) => {
         const script = document.createElement('script');
-        script.src = './js/violet-greenhouse.js?v=20261223-2';
+        script.src = './js/violet-greenhouse.js?v=1.3-1';
         script.onload = resolve;
         script.onerror = reject;
         document.head.append(script);
@@ -831,7 +834,7 @@ async function mountHoneyBeeGirl() {
       onTally: !debugRun || seamless ? score => {
         HbgStageBest.render(byId('violet-best'), settleBest('bonus-2', score), false);
       } : null,
-      preview:debugRun && !seamless, demoFinal:!debugRun, autoContinue:seamless || !debugRun, onExit:leaveSkyDash, onContinue:continueAfterViolet});
+      preview:debugRun && !seamless, autoContinue:seamless || !debugRun, onExit:leaveSkyDash, onContinue:continueAfterViolet});
     return true;
   }
 
@@ -915,7 +918,7 @@ async function mountHoneyBeeGirl() {
         preview.enter('throne');
         bgm ??= new Audio('./assets/bgm/hornet_queen.mp3');
         wing ??= new Audio('./assets/stage05/wing.wav');
-        return render.loadHive();
+        return render.loadHive(hive2D);
       },
       draw(t, paused) {
         canvas.hidden = false;
@@ -1189,6 +1192,20 @@ async function mountHoneyBeeGirl() {
     eventMode.textContent = eventScenes.mode;
     audio.play(['menu-confirm']);
   });
+  const hiveBackground = byId('hive-background');
+  const backgroundKey = 'hbg-stage5-background';
+  let hive2D = false;
+  try { hive2D = localStorage.getItem(backgroundKey) === '2D'; } catch { /* Session only. */ }
+  function refreshBackground() {
+    hiveBackground.querySelector('span').textContent = hive2D ? '2D' : '3D';
+  }
+  refreshBackground();
+  hiveBackground.addEventListener('click', () => {
+    hive2D = !hive2D;
+    refreshBackground();
+    try { localStorage.setItem(backgroundKey, hive2D ? '2D' : '3D'); } catch { /* Session only. */ }
+    audio.play(['menu-confirm']);
+  });
   const touchLayout = byId('touch-layout');
   const TOUCH_SIDE_KEY = 'hbg-touch-side';
   function setTouchSide(side) {
@@ -1246,7 +1263,7 @@ async function mountHoneyBeeGirl() {
       else if (game.stage === 1 || game.stage === 3) enterNextStage(game.stage + 1);
       else openSkyDash(game.characterId);
     }
-    else if (screen === 'clear' && !debugRun && bonusTally) showEnding();
+    else if (screen === 'clear' && !debugRun && allClear()) showEnding();
     else if ((seamless || !debugRun) && screen === 'clear') {
       const id = game.characterId;
       checkpoint = null;
